@@ -1816,6 +1816,8 @@ export interface CrmConfig {
   quotationValidityDays: number;
   vatPct: number;
   quotationApprovalTypeCode: string;
+  /** ราคามาตรฐานล้วน (ไม่มีส่วนลด ไม่แก้ราคา margin ผ่าน) อนุมัติทันที ไม่ยื่นคำขอ. */
+  autoApproveStandardPrice?: boolean;
   /** CD-202 — margin ขั้นต่ำต่อประเภทงาน; ประเภทที่ไม่มี = minMarginPct. */
   minMarginByWorkType?: Record<string, number>;
   /** CD-206 — ต้นทุนคู่ค้าจาก SAP ที่เก่ากว่านี้ (วัน) ถูกเตือน. */
