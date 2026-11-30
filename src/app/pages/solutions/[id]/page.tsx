@@ -34,7 +34,11 @@ export default async function SolutionPage({
       key={`${solution.version.id}:${solution.version.updatedAt}`}
       solution={solution}
       quotations={quotations.ok ? quotations.data : []}
-      canQuote={canAny(session, ["pricing.price.manage", "crm.sales.manage"])}
+      canQuote={canAny(session, [
+        "pricing.price.manage",
+        "crm.sales.manage",
+        "crm.quotation.manage",
+      ])}
     />
   );
 }

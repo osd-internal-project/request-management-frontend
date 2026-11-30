@@ -30,7 +30,7 @@ export default async function OpportunitiesPage({
   }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.deal.read")) redirect(HOME_PATH);
 
   const query = await searchParams;
   const page = Number(query.page) || 1;
@@ -38,7 +38,7 @@ export default async function OpportunitiesPage({
     query.layout === "board" ? "board" : "table";
   // กระดานต้องเห็นทุกขั้นพร้อมกัน จึงดึงเต็มเพดานของ API (`MAX_PAGE_SIZE` = 100)
   const pageSize = layout === "board" ? 100 : 50;
-  const canManage = can(session, "crm.sales.manage");
+  const canManage = can(session, "crm.deal.manage");
   const followUp: "overdue" | "stale" | undefined =
     query.follow_up === "overdue" || query.follow_up === "stale"
       ? query.follow_up
