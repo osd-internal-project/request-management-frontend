@@ -1,7 +1,25 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Alert, App, Button, Card, Empty, Input, Modal, Popconfirm, Space, Spin, Tag, Tooltip } from "antd";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { MoreOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Drawer,
+  Dropdown,
+  Empty,
+  Input,
+  Modal,
+  Popconfirm,
+  Segmented,
+  Select,
+  Space,
+  Spin,
+  Tag,
+  Tooltip,
+} from "antd";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
 import {
@@ -25,6 +43,9 @@ import { messages } from "@/lib/messages";
 import { ORG_UNIT_LEVELS } from "@/lib/org/org-levels";
 import { SearchSelect } from "@/components/ui/search-select";
 import { RolePermissionMatrix } from "./role-permission-matrix";
+import { RolePreviewPanel } from "./role-preview-panel";
+import { adminApi } from "@/lib/api/client";
+import type { OrgMember } from "@/lib/api/types";
 
 /**
  * §5.4 guardrail 1 — the permissions a role holding `admin.*` may not have.
@@ -34,7 +55,7 @@ import { RolePermissionMatrix } from "./role-permission-matrix";
  * API call; this constant going stale would make the screen misleading, never
  * unsafe.
  */
-const FORBIDDEN_WITH_ADMIN = ["approval.decide", "request.sensitive.read"];
+const FORBIDDEN_WITH_ADMIN = ["request.sensitive.read"];
 
 /**
  * The levels a role's view may start at, widest first — the chart's five, in
@@ -52,27 +73,48 @@ const VISIBILITY_LEVELS: readonly OrgUnitNode["kind"][] = ORG_UNIT_LEVELS;
  * CRM menu stayed invisible.
  */
 const GROUPS = [
-  { key: "request", modules: ["request"], label: messages.roleAdmin.groups.request },
+  {
+    key: "request",
+    modules: ["request"],
+    label: messages.roleAdmin.groups.request,
+  },
   {
     key: "approvalReport",
     modules: ["approval", "report", "user", "notification"],
     label: messages.roleAdmin.groups.approvalReport,
   },
   { key: "crm", modules: ["crm"], label: messages.roleAdmin.groups.crm },
+  { key: "agent", modules: ["agent"], label: messages.roleAdmin.groups.agent },
   {
     key: "presales",
     modules: ["presales"],
     label: messages.roleAdmin.groups.presales,
   },
-  { key: "pm", modules: ["pm", "delivery"], label: messages.roleAdmin.groups.pm },
-  { key: "service", modules: ["service"], label: messages.roleAdmin.groups.service },
-  { key: "pricing", modules: ["pricing"], label: messages.roleAdmin.groups.pricing },
+  {
+    key: "pm",
+    modules: ["pm", "delivery"],
+    label: messages.roleAdmin.groups.pm,
+  },
+  {
+    key: "service",
+    modules: ["service"],
+    label: messages.roleAdmin.groups.service,
+  },
+  {
+    key: "pricing",
+    modules: ["pricing"],
+    label: messages.roleAdmin.groups.pricing,
+  },
   {
     key: "disbursement",
     modules: ["disbursement"],
     label: messages.roleAdmin.groups.disbursement,
   },
-  { key: "legal", modules: ["legal", "esign"], label: messages.roleAdmin.groups.legal },
+  {
+    key: "legal",
+    modules: ["legal", "esign"],
+    label: messages.roleAdmin.groups.legal,
+  },
   { key: "hr", modules: ["hr"], label: messages.roleAdmin.groups.hr },
   { key: "kb", modules: ["kb"], label: messages.roleAdmin.groups.kb },
   {
@@ -108,7 +150,8 @@ function columnsFor(
   // กรองด้วย `type` ไม่ใช่ชื่อ module: module เป็นที่เก็บ `type` เป็นคำตอบ
   // P5: `system.*` belongs to system roles (/system/roles); a company role holding it is a 422.
   const human = permissions.filter(
-    (permission) => permission.type !== "service" && permission.module !== "system",
+    (permission) =>
+      permission.type !== "service" && permission.module !== "system",
   );
 
   const placed = new Set<string>(GROUPS.flatMap((group) => [...group.modules]));
@@ -146,6 +189,10 @@ interface Props {
   readonly companyId: string;
   readonly initialHolders: RoleHolder[];
   readonly initialAudit: AuditLogRow[];
+  /** Units, for adding a whole unit's people to a role at once. */
+  readonly units: OrgUnitNode[];
+  /** Keycloak Mapping, kept behind ⋯ — Keycloak grants nothing since 29 ก.ย. 2569. */
+  readonly keycloakPanel: ReactNode;
 }
 
 /**
@@ -165,6 +212,8 @@ export function RolePermissionAdmin({
   companyId,
   initialHolders,
   initialAudit,
+  units,
+  keycloakPanel,
 }: Props) {
   // antd's `message` from context, so it inherits the app theme.
   const { message } = App.useApp();
@@ -199,10 +248,24 @@ export function RolePermissionAdmin({
   const selected = roles.find((role) => role.id === selectedId) ?? null;
   const holdsAdmin = checked.some((code) => code.startsWith("admin."));
   const columns = useMemo(() => columnsFor(permissions), [permissions]);
+  const [query, setQuery] = useState("");
+  const [keycloakOpen, setKeycloakOpen] = useState(false);
+  const labels: Readonly<Record<string, string>> =
+    messages.roleAdmin.permission;
+  // ค้นหาด้วยชื่อหน้าจอหรือรหัส — 60 แถวหาด้วยตาไม่ทัน
+  const matches = (code: string) => {
+    const term = query.trim().toLowerCase();
+    return (
+      !term ||
+      code.toLowerCase().includes(term) ||
+      (labels[code] ?? "").toLowerCase().includes(term)
+    );
+  };
 
   function mappedRole(roleId: string): string | null {
     return (
-      mappings.find((mapping) => mapping.roleId === roleId)?.keycloakRole ?? null
+      mappings.find((mapping) => mapping.roleId === roleId)?.keycloakRole ??
+      null
     );
   }
 
@@ -340,9 +403,27 @@ export function RolePermissionAdmin({
       <Card
         title={messages.roleAdmin.listTitle(roles.length)}
         extra={
-          <Button size="small" onClick={() => setCreating(true)}>
-            {messages.roleAdmin.newRole}
-          </Button>
+          <Space size={4}>
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  { key: "keycloak", label: messages.roleAdmin.keycloakMenu },
+                ],
+                onClick: () => setKeycloakOpen(true),
+              }}
+            >
+              <Button
+                size="small"
+                type="text"
+                icon={<MoreOutlined />}
+                aria-label={messages.roleAdmin.more}
+              />
+            </Dropdown>
+            <Button size="small" onClick={() => setCreating(true)}>
+              {messages.roleAdmin.newRole}
+            </Button>
+          </Space>
         }
       >
         {roles.length ? (
@@ -368,14 +449,8 @@ export function RolePermissionAdmin({
                   </span>
                   <Text type="secondary" className="block text-xs">
                     {role.code === "employee"
-                      ? messages.roleAdmin.everyone
-                      : `${messages.roleAdmin.holders(role._count.users)} · ${
-                          mappedRole(role.id)
-                            ? messages.roleAdmin.mappedFrom(
-                                mappedRole(role.id) as string,
-                              )
-                            : messages.roleAdmin.unmapped
-                        }`}
+                      ? messages.roleAdmin.everyone(role._count.users)
+                      : messages.roleAdmin.holders(role._count.users)}
                   </Text>
                 </button>
               </li>
@@ -412,7 +487,9 @@ export function RolePermissionAdmin({
               >
                 <Button
                   size="small"
-                  onClick={selected.active ? undefined : () => void toggleActive()}
+                  onClick={
+                    selected.active ? undefined : () => void toggleActive()
+                  }
                 >
                   {selected.active
                     ? messages.roleAdmin.disable
@@ -440,9 +517,7 @@ export function RolePermissionAdmin({
             <Alert
               type="info"
               showIcon
-              title={messages.roleAdmin.membershipNote(
-                mappedRole(selected.id),
-              )}
+              title={messages.roleAdmin.membershipNote(mappedRole(selected.id))}
             />
 
             <div>
@@ -483,8 +558,17 @@ export function RolePermissionAdmin({
               {messages.roleAdmin.serviceScopeHint}
             </Paragraph>
 
+            <Input.Search
+              allowClear
+              placeholder={messages.roleAdmin.searchPermissions}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+
             {columns.map((group) => {
-              const { rows } = group;
+              const rows = group.rows.filter((permission) =>
+                matches(permission.code),
+              );
+              if (!rows.length) return null;
 
               return (
                 <div key={group.key}>
@@ -514,6 +598,7 @@ export function RolePermissionAdmin({
       </Card>
 
       <div className="space-y-4">
+        {selected && <RolePreviewPanel permissions={checked} />}
         <Card
           title={messages.roleAdmin.holdersTitle(holders.length)}
           extra={
@@ -562,9 +647,7 @@ export function RolePermissionAdmin({
                         </Button>
                       </Popconfirm>
                     ) : (
-                      <Tooltip
-                        title={messages.roleAdmin.keycloakNotRevocable}
-                      >
+                      <Tooltip title={messages.roleAdmin.keycloakNotRevocable}>
                         <Text type="secondary" className="text-xs">
                           —
                         </Text>
@@ -604,19 +687,29 @@ export function RolePermissionAdmin({
         </Card>
       </div>
 
+      <Drawer
+        open={keycloakOpen}
+        onClose={() => setKeycloakOpen(false)}
+        size="large"
+        title={messages.roleAdmin.keycloakMenu}
+      >
+        {keycloakPanel}
+      </Drawer>
+
       {selected && (
         <BindUserDialog
           open={binding}
           roleId={selected.id}
           companyId={companyId}
+          units={units}
           boundUserIds={holders.map((holder) => holder.userId)}
           onClose={() => setBinding(false)}
-          onBound={() => {
+          onBound={(added) => {
             setBinding(false);
             setRoles((current) =>
               current.map((role) =>
                 role.id === selected.id
-                  ? { ...role, _count: { users: role._count.users + 1 } }
+                  ? { ...role, _count: { users: role._count.users + added } }
                   : role,
               ),
             );
@@ -691,9 +784,7 @@ function NewRoleDialog({
       confirmLoading={busy}
       okButtonProps={{ disabled: !code.trim() || !name.trim() }}
     >
-      {error && (
-        <Alert type="error" showIcon title={error} className="mb-3!" />
-      )}
+      {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
 
       <Space orientation="vertical" className="flex">
         <label className="block">
@@ -736,6 +827,7 @@ function BindUserDialog({
   open,
   roleId,
   companyId,
+  units,
   boundUserIds,
   onClose,
   onBound,
@@ -743,16 +835,22 @@ function BindUserDialog({
   open: boolean;
   roleId: string;
   companyId: string;
+  units: OrgUnitNode[];
   boundUserIds: string[];
   onClose: () => void;
-  onBound: () => void;
+  /** How many people actually got the role. */
+  onBound: (added: number) => void;
 }) {
+  const [mode, setMode] = useState<"person" | "unit">("person");
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<
     { id: string; username: string; displayName: string }[]
   >([]);
+  const [unitId, setUnitId] = useState<string | null>(null);
+  const [members, setMembers] = useState<OrgMember[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<string[]>([]);
 
   async function look() {
     setBusy(true);
@@ -783,8 +881,45 @@ function BindUserDialog({
     if (result.ok) {
       setTerm("");
       setFound([]);
-      onBound();
+      onBound(1);
     } else setError(result.message);
+  }
+
+  async function pickUnit(next: string) {
+    setUnitId(next);
+    setFailures([]);
+    setBusy(true);
+    const result = await adminApi<OrgMember[]>(`org-units/${next}/members`);
+    setBusy(false);
+    if (result.ok) setMembers(result.data);
+    else setError(result.message);
+  }
+
+  const fresh = members.filter((member) => !boundUserIds.includes(member.id));
+
+  async function bindUnit() {
+    setBusy(true);
+    setError(null);
+    const failed: string[] = [];
+    let added = 0;
+    for (const member of fresh) {
+      const result = await grantRole(member.id, {
+        role_id: roleId,
+        company_id: companyId,
+      });
+      if (result.ok) added += 1;
+      else
+        failed.push(
+          messages.org.people.failedFor(member.displayName, result.message),
+        );
+    }
+    setBusy(false);
+    setFailures(failed);
+    if (!failed.length) {
+      setUnitId(null);
+      setMembers([]);
+    }
+    if (added) onBound(added);
   }
 
   return (
@@ -794,43 +929,103 @@ function BindUserDialog({
       onCancel={onClose}
       footer={null}
     >
-      {error && (
-        <Alert type="error" showIcon title={error} className="mb-3!" />
+      {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
+      {failures.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          className="mb-3!"
+          title={messages.org.people.done(
+            fresh.length - failures.length,
+            fresh.length,
+          )}
+          description={
+            <ul className="m-0 list-disc pl-4">
+              {failures.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          }
+        />
       )}
 
       <Space orientation="vertical" className="flex">
-        <Input.Search
-          value={term}
-          placeholder={messages.users.searchPlaceholder}
-          loading={busy}
-          onChange={(event) => setTerm(event.target.value)}
-          onSearch={() => void look()}
+        <Segmented
+          value={mode}
+          onChange={(value) => setMode(value as "person" | "unit")}
+          options={[
+            { value: "person", label: messages.roleAdmin.bindPerson },
+            { value: "unit", label: messages.roleAdmin.bindUnit },
+          ]}
         />
 
-        {found.length ? (
-          <ul className="divide-y divide-black/5">
-            {found.map((user) => (
-              <li
-                key={user.id}
-                className="flex items-center justify-between gap-2 py-2 text-sm"
-              >
-                <span className="min-w-0 truncate">
-                  {user.displayName}{" "}
-                  <Text type="secondary" className="text-xs">
-                    {user.username}
-                  </Text>
-                </span>
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() => void bind(user.id)}
-                >
-                  {messages.org.addRole}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {mode === "person" ? (
+          <>
+            <Input.Search
+              value={term}
+              placeholder={messages.users.searchPlaceholder}
+              loading={busy}
+              onChange={(event) => setTerm(event.target.value)}
+              onSearch={() => void look()}
+            />
+
+            {found.length ? (
+              <ul className="divide-y divide-black/5">
+                {found.map((user) => (
+                  <li
+                    key={user.id}
+                    className="flex items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate">
+                      {user.displayName}{" "}
+                      <Text type="secondary" className="text-xs">
+                        {user.username}
+                      </Text>
+                    </span>
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={() => void bind(user.id)}
+                    >
+                      {messages.org.addRole}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Select
+              showSearch
+              className="w-full"
+              optionFilterProp="label"
+              placeholder={messages.org.people.pickUnit}
+              value={unitId ?? undefined}
+              onChange={(value: string) => void pickUnit(value)}
+              options={units.map((unit) => ({
+                value: unit.id,
+                label: unit.name,
+              }))}
+            />
+            {unitId && (
+              <Text type="secondary" className="text-xs">
+                {messages.org.people.plan(
+                  fresh.length,
+                  members.length - fresh.length,
+                )}
+              </Text>
+            )}
+            <Button
+              type="primary"
+              disabled={!unitId || fresh.length === 0}
+              loading={busy}
+              onClick={() => void bindUnit()}
+            >
+              {messages.roleAdmin.bindUnitAction(fresh.length)}
+            </Button>
+          </>
+        )}
       </Space>
     </Modal>
   );

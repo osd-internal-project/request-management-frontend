@@ -63,6 +63,12 @@ import {
 import { appApi } from "@/lib/api/client";
 import type { LeadFile } from "@/lib/api/sales";
 import type { AgentRecordRow } from "@/lib/api/agent-records";
+
+type AgentRight = { readonly read: boolean; readonly start: boolean };
+/** งาน AI ที่การ์ดบน Lead ใช้ — `agent.<งาน>.read` / `.manage`. */
+export type AgentRights = Readonly<
+  Record<"research" | "products" | "proposal", AgentRight>
+>;
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import type {
@@ -115,6 +121,7 @@ export function LeadDetailView({
   customers,
   canManage,
   canSeeDeals,
+  agentRights,
   canReadCustomers,
   people,
   me,
@@ -133,6 +140,8 @@ export function LeadDetailView({
   me: LeadOwnerOption;
   /** `crm.sales.read` — a lead-only seller keeps the deal's name but not a link to a page that redirects them home */
   canSeeDeals: boolean;
+  /** สิทธิ์งาน AI ต่องาน — ไม่มี `read` = การ์ดหาย, ไม่มี `start` = ปุ่มสั่งหาย */
+  agentRights: AgentRights;
 }) {
   const router = useRouter();
   const { message } = App.useApp();
@@ -462,22 +471,27 @@ export function LeadDetailView({
                     editable={editable}
                     onEdit={() => setDiscovering(true)}
                   />
-                  <LeadFocusCard
-                    leadId={lead.id}
-                    research={research}
-                    suggestions={productSuggestions}
-                    selected={selectedProduct}
-                    running={running}
-                    canStart={editable}
-                  />
-                  <LeadProposalCard
-                    leadId={lead.id}
-                    suggestions={productSuggestions}
-                    selected={selectedProduct}
-                    latest={files.find((file) => file.kind === "proposal")}
-                    running={running}
-                    canStart={editable}
-                  />
+                  {agentRights.research.read && (
+                    <LeadFocusCard
+                      leadId={lead.id}
+                      research={research}
+                      suggestions={productSuggestions}
+                      selected={selectedProduct}
+                      running={running}
+                      canStart={editable && agentRights.research.start}
+                    />
+                  )}
+                  {(agentRights.products.read || agentRights.proposal.read) && (
+                    <LeadProposalCard
+                      leadId={lead.id}
+                      suggestions={productSuggestions}
+                      selected={selectedProduct}
+                      latest={files.find((file) => file.kind === "proposal")}
+                      running={running}
+                      canSuggest={editable && agentRights.products.start}
+                      canWrite={editable && agentRights.proposal.start}
+                    />
+                  )}
                   <LeadQuoteItemsCard
                     leadId={lead.id}
                     product={

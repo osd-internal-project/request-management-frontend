@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function QuotationPrintPage({ params }: Params) {
   const session = await getSession();
   if (!session) redirect(SESSION_EXPIRED_PATH);
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.quotation.read")) redirect(HOME_PATH);
 
   const { id } = await params;
   const result = await getQuotationPrint(id);

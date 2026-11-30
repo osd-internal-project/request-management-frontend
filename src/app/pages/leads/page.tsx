@@ -84,7 +84,8 @@ export default async function LeadsPage({
         layout={layout}
         customers={customersResult?.ok ? customersResult.data.data : []}
         canManage={can(session, "crm.lead.manage")}
-        canSeeDeals={can(session, "crm.sales.read")}
+        canFindLeads={can(session, "agent.find.manage")}
+        canSeeDeals={can(session, "crm.deal.read")}
       />
     </div>
   );

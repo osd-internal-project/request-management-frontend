@@ -1,7 +1,23 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, App, Avatar, Button, Card, Checkbox, Empty, Form, Input, Modal, Spin, Tag } from "antd";
+import { MoreOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  App,
+  Avatar,
+  Button,
+  Card,
+  Checkbox,
+  Drawer,
+  Dropdown,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Spin,
+  Tag,
+} from "antd";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
 import { messages } from "@/lib/messages";
@@ -14,13 +30,20 @@ import {
 } from "@/lib/org/org-levels";
 
 import type {
+  DirectoryUser,
   OrgUnitNode,
+  OrgUnitScopeRow,
   UnassignedUser,
   OrgMember,
   RoleRow,
 } from "@/lib/api/types";
 import { adminApi } from "@/lib/api/client";
 import { PermissionOverridesSection } from "./permission-overrides-section";
+import { GroupScopeAdmin } from "./group-scope-admin";
+import { ScopeRulesAdmin } from "./scope-rules-admin";
+import { fetchScopes } from "@/lib/api/client-org-scopes";
+import { RolePreviewPanel, WhyNotSeen } from "./role-preview-panel";
+import { permissionsOfRoles } from "@/lib/org/role-preview";
 import { grantRole, revokeRole, searchUsers } from "@/lib/api/client-roles";
 export type { OrgUnitNode, UnassignedUser, OrgMember } from "@/lib/api/types";
 
@@ -239,6 +262,7 @@ export function OrgAdmin({
   companyId,
   roles,
   canManageRoles,
+  people,
 }: {
   units: OrgUnitNode[];
   unassigned: UnassignedUser[];
@@ -250,6 +274,8 @@ export function OrgAdmin({
   companyId: string;
   /** System roles of this company, for the per-member role editor. */
   roles: RoleRow[];
+  /** The directory, for granting one person visibility of a unit. */
+  people: DirectoryUser[];
   /**
    * Whether the viewer holds `admin.role.manage`. Editing a member's roles is
    * a different permission from editing the chart, and this screen is reachable
@@ -276,6 +302,7 @@ export function OrgAdmin({
   const [editingUnit, setEditingUnit] = useState(false);
   const [movingMember, setMovingMember] = useState<OrgMember | null>(null);
   const [editingRolesOf, setEditingRolesOf] = useState<OrgMember | null>(null);
+  const [profileOf, setProfileOf] = useState<OrgMember | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   const [treeQuery, setTreeQuery] = useState("");
 
@@ -283,6 +310,19 @@ export function OrgAdmin({
   const [now] = useState(() => Date.now());
 
   const selected = units.find((unit) => unit.id === selectedId) ?? null;
+  // ย้ายจากแท็บ "การมองเห็นข้อมูล" (30 พ.ย. 2569): ตั้งที่แผนกที่กำลังดูอยู่
+  const [visibility, setVisibility] = useState<{
+    unitId: string;
+    scopes: OrgUnitScopeRow[];
+  } | null>(null);
+  async function openVisibility(unitId: string) {
+    const result = await fetchScopes("unit", unitId);
+    if (!result.ok) {
+      void message.error(result.message);
+      return;
+    }
+    setVisibility({ unitId, scopes: result.data });
+  }
 
   /**
    * The lead heads the list, as §16 A3 draws it — the panel is read to answer
@@ -576,6 +616,22 @@ export function OrgAdmin({
                 {nodeDetail(unit)}
               </Text>
             </button>
+            {/* แบบ C: คนของแผนกที่เลือกอยู่ในผัง กดแล้วเปิดโปรไฟล์ */}
+            {unit.id === selectedId && members.length > 0 && (
+              <ul className="ml-3 space-y-0.5 border-l pl-3">
+                {members.map((member) => (
+                  <li key={member.id}>
+                    <button
+                      type="button"
+                      onClick={() => setProfileOf(member)}
+                      className="w-full cursor-pointer rounded px-2 py-0.5 text-left text-sm hover:bg-black/5"
+                    >
+                      {member.displayName}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {renderTree(unit.id, depth + 1)}
           </li>
         ))}
@@ -692,6 +748,12 @@ export function OrgAdmin({
                 </Button>
                 <Button
                   size="small"
+                  onClick={() => void openVisibility(selected.id)}
+                >
+                  {messages.org.visibility}
+                </Button>
+                <Button
+                  size="small"
                   danger={selected.active}
                   onClick={() => toggleActive(selected)}
                 >
@@ -780,30 +842,35 @@ export function OrgAdmin({
                       </Text>
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {canManageRoles && (
-                        <Button
-                          size="small"
-                          onClick={() => setEditingRolesOf(member)}
-                        >
-                          {messages.org.editRoles}
-                        </Button>
-                      )}
-                      <Button
-                        size="small"
-                        onClick={() => setMovingMember(member)}
-                      >
-                        {messages.org.moveMember}
-                      </Button>
+                    {/* one menu per row: three stacked buttons made a 14-person unit 42 buttons */}
+                    <Dropdown
+                      trigger={["click"]}
+                      menu={{
+                        items: [
+                          ...(canManageRoles
+                            ? [{ key: "roles", label: messages.org.editRoles }]
+                            : []),
+                          { key: "move", label: messages.org.moveMember },
+                          {
+                            key: "remove",
+                            label: messages.org.removeFromTeam,
+                            danger: true,
+                          },
+                        ],
+                        onClick: ({ key }) => {
+                          if (key === "roles") setEditingRolesOf(member);
+                          if (key === "move") setMovingMember(member);
+                          if (key === "remove") removeFromTeam(member);
+                        },
+                      }}
+                    >
                       <Button
                         size="small"
                         type="text"
-                        danger
-                        onClick={() => removeFromTeam(member)}
-                      >
-                        {messages.org.removeFromTeam}
-                      </Button>
-                    </div>
+                        icon={<MoreOutlined />}
+                        aria-label={messages.roleAdmin.more}
+                      />
+                    </Dropdown>
                   </li>
                 );
               })}
@@ -920,7 +987,76 @@ export function OrgAdmin({
           void message.success(messages.org.saved);
           reloadMembers();
         }}
+        onPartial={reloadMembers}
       />
+      <Drawer
+        open={Boolean(profileOf)}
+        onClose={() => setProfileOf(null)}
+        size="large"
+        title={profileOf?.displayName}
+        extra={
+          profileOf &&
+          canManageRoles && (
+            <Button
+              size="small"
+              onClick={() => {
+                setEditingRolesOf(profileOf);
+                setProfileOf(null);
+              }}
+            >
+              {messages.org.editRoles}
+            </Button>
+          )
+        }
+      >
+        {profileOf && (
+          <div className="flex flex-col gap-4">
+            <Text type="secondary">
+              {messages.org.manager}: {profileOf.supervisor?.displayName ?? "—"}
+            </Text>
+            <div className="flex flex-wrap gap-1">
+              {profileOf.roles.map((role) => (
+                <Tag key={role.id}>{role.name}</Tag>
+              ))}
+            </div>
+            <RolePreviewPanel
+              title={messages.roleAdmin.preview.personTitle}
+              permissions={permissionsOfRoles(
+                profileOf.roles.map((role) => role.id),
+                roles,
+              )}
+            />
+            <WhyNotSeen
+              permissions={permissionsOfRoles(
+                profileOf.roles.map((role) => role.id),
+                roles,
+              )}
+              roles={roles}
+            />
+          </div>
+        )}
+      </Drawer>
+      <Drawer
+        open={Boolean(visibility)}
+        onClose={() => setVisibility(null)}
+        size="large"
+        title={messages.org.visibilityOf(
+          units.find((unit) => unit.id === visibility?.unitId)?.name ?? "",
+        )}
+      >
+        {visibility && (
+          <div className="flex flex-col gap-4">
+            <GroupScopeAdmin
+              key={visibility.unitId}
+              units={units}
+              people={people}
+              initialViewerId={visibility.unitId}
+              initialScopes={visibility.scopes}
+            />
+            <ScopeRulesAdmin roles={roles} />
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }
@@ -1066,12 +1202,15 @@ function MemberRolesDialog({
   companyId,
   onClose,
   onDone,
+  onPartial,
 }: {
   member: OrgMember | null;
   roles: RoleRow[];
   companyId: string;
   onClose: () => void;
   onDone: () => void;
+  /** Some changes failed: the list behind the dialog must still show what did apply. */
+  onPartial: () => void;
 }) {
   const held = new Map((member?.roles ?? []).map((role) => [role.id, role]));
 
@@ -1098,28 +1237,33 @@ function MemberRolesDialog({
       (id) => !wanted.has(id) && !mapped.has(id),
     );
 
+    // Every change is attempted and each failure named: stopping at the first
+    // one left earlier grants applied with nothing on screen saying so.
+    const nameOf = (id: string) =>
+      roles.find((role) => role.id === id)?.name ?? id;
+    const failures: string[] = [];
     for (const roleId of granted) {
       const result = await grantRole(member.id, {
         role_id: roleId,
         company_id: companyId,
       });
-      if (!result.ok) {
-        setSaving(false);
-        setError(result.message);
-        return;
-      }
+      if (!result.ok)
+        failures.push(messages.org.grantFailed(nameOf(roleId), result.message));
     }
-
     for (const roleId of revoked) {
       const result = await revokeRole(member.id, roleId);
-      if (!result.ok) {
-        setSaving(false);
-        setError(result.message);
-        return;
-      }
+      if (!result.ok)
+        failures.push(
+          messages.org.revokeFailed(nameOf(roleId), result.message),
+        );
     }
 
     setSaving(false);
+    if (failures.length) {
+      setError(failures.join(" · "));
+      onPartial();
+      return;
+    }
     onDone();
   }
 

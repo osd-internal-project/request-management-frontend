@@ -22,7 +22,7 @@ export default async function KeeperPage({
   }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.customer.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.keeper.read")) redirect(HOME_PATH);
 
   const query = await searchParams;
   // "ของฉัน" first: a Keeper opens their own book.

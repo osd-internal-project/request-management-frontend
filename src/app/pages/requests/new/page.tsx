@@ -50,7 +50,7 @@ export default async function NewRequestPage({
     prefill === "solution" &&
     ref_type === "opportunity" &&
     ref_id &&
-    can(session, "crm.sales.read")
+    can(session, "crm.deal.read")
       ? getContractAssumptions(ref_id)
       : Promise.resolve(null),
   ]);

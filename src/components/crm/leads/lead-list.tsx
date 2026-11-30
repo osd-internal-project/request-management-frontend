@@ -23,10 +23,7 @@ import {
   type LostStatus,
 } from "@/components/crm/leads/lead-actions";
 import { LeadBoard } from "@/components/crm/leads/lead-board";
-import {
-  rememberLeadLayout,
-  type LeadLayout,
-} from "@/lib/lead-layout";
+import { rememberLeadLayout, type LeadLayout } from "@/lib/lead-layout";
 import { SearchSelect } from "@/components/ui/search-select";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
@@ -48,6 +45,7 @@ export function LeadList({
   layout,
   customers,
   canManage,
+  canFindLeads,
   canSeeDeals,
 }: {
   rows: LeadRow[];
@@ -64,6 +62,8 @@ export function LeadList({
   layout: LeadLayout;
   customers: CustomerRow[];
   canManage: boolean;
+  /** สั่ง AI หาบริษัท (`agent.find.manage`) — ไม่มีสิทธิ์ = ปุ่มหายไป */
+  canFindLeads: boolean;
   /** `crm.sales.read` — see `LeadDetailView` */
   canSeeDeals: boolean;
 }) {
@@ -148,9 +148,11 @@ export function LeadList({
             <Link href={ROUTES.leadImport}>
               <Button>{m.importer.openButton}</Button>
             </Link>
-            <Button onClick={() => setFinding(true)}>
-              {m.findLead.openButton}
-            </Button>
+            {canFindLeads && (
+              <Button onClick={() => setFinding(true)}>
+                {m.findLead.openButton}
+              </Button>
+            )}
             <Button
               type="primary"
               onClick={() => {
@@ -357,7 +359,9 @@ export function LeadList({
       <FindLeadModal
         open={finding}
         onClose={() => setFinding(false)}
-        onStarted={(recordId) => router.push(ROUTES.agentRecordDetail(recordId))}
+        onStarted={(recordId) =>
+          router.push(ROUTES.agentRecordDetail(recordId))
+        }
       />
       <DisqualifyLeadModal
         key={`${disqualifying?.id ?? "closed"}-${closeAs}`}

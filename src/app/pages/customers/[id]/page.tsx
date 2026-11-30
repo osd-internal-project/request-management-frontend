@@ -26,7 +26,10 @@ export default async function CustomerDetailPage({
   const { id } = await params;
 
   const canReadRequests = can(session, "request.read");
-  const canReadSales = can(session, "crm.sales.read");
+  // แยกตามหน้าจอ (30 พ.ย. 2569) — แต่ละแท็บเห็นตามสิทธิ์ของตัวเอง
+  const canReadDeals = can(session, "crm.deal.read");
+  const canReadQuotations = can(session, "crm.quotation.read");
+  const canReadOrders = can(session, "crm.order.read");
   /* C360-02/C360-04 — ยอดค้างชำระเป็นสิทธิ์แยกจาก crm.customer.read (PO ยืนยัน
      8 ก.ย.): ไม่มีสิทธิ์ = การ์ดหายไปทั้งใบ ไม่ใช่โชว์ "—" ให้เข้าใจผิดว่ารอ SAP. */
   const canReadFinancials = can(session, "crm.customer.financial.read");
@@ -55,15 +58,15 @@ export default async function CustomerDetailPage({
       ? // CD-68 — direct, and via the customer's deals and quotations
         customers.getCustomerRequests(id)
       : Promise.resolve(null),
-    // C360-04: no crm.sales.read → no call, tab hidden.
-    canReadSales
+    // C360-04: no read right → no call, tab hidden.
+    canReadDeals
       ? getOpportunities({ customer_id: id, page_size: 50 })
       : Promise.resolve(null),
     // ฉบับที่ถูกเวอร์ชันใหม่แทนแล้วไม่นับ — ดูประวัติเวอร์ชันได้ในหน้าใบเสนอราคา
-    canReadSales
+    canReadQuotations
       ? getQuotations({ customer_id: id, current: true, page_size: 50 })
       : Promise.resolve(null),
-    canReadSales
+    canReadOrders
       ? getSaleOrders({ customer_id: id, page_size: 50 })
       : Promise.resolve(null),
   ]);
@@ -116,25 +119,28 @@ export default async function CustomerDetailPage({
       customerOpportunities={
         opportunitiesResult?.ok
           ? opportunitiesResult.data.data
-          : canReadSales
+          : canReadDeals
             ? []
             : null
       }
       customerQuotations={
         quotationsResult?.ok
           ? quotationsResult.data.data
-          : canReadSales
+          : canReadQuotations
             ? []
             : null
       }
       customerSaleOrders={
         saleOrdersResult?.ok
           ? saleOrdersResult.data.data
-          : canReadSales
+          : canReadOrders
             ? []
             : null
       }
-      canManageSales={can(session, "crm.sales.manage")}
+      canManageSales={can(session, "crm.deal.manage")}
+      canReadKeeper={can(session, "crm.keeper.read")}
+      // ข้อยกเว้นราคาและเวอร์ชันซอฟต์แวร์ยังอยู่ใต้สิทธิ์ขายรวมจนกว่าโมดูล pricing/pm จะแยก
+      canReadSalesExtras={can(session, "crm.sales.read")}
     />
   );
 }

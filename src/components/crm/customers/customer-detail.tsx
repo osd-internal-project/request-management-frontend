@@ -101,6 +101,8 @@ export function CustomerDetailView({
   customerQuotations,
   customerSaleOrders,
   canManageSales = false,
+  canReadKeeper = false,
+  canReadSalesExtras = false,
   canMerge = false,
   canReadAssets = false,
   canManageAssets = false,
@@ -125,14 +127,18 @@ export function CustomerDetailView({
   relatedRequests: RequestRow[] | null;
   /** CD-68 — the contract request type (CD-81); null = no contracts tab. */
   contractRequestTypeCode?: string | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.deal.read. */
   customerOpportunities: OpportunityRow[] | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.quotation.read. */
   customerQuotations: QuotationRow[] | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.order.read. */
   customerSaleOrders: SaleOrderRow[] | null;
   /** CD-86 — may open an expansion deal from the account tab. */
   canManageSales?: boolean;
+  /** Portfolio ลูกค้าเดิม — แท็บแผนบัญชี (`crm.keeper.read`). */
+  canReadKeeper?: boolean;
+  /** ข้อยกเว้นราคาและเวอร์ชันซอฟต์แวร์ (`crm.sales.read`). */
+  canReadSalesExtras?: boolean;
   /** CD-122 — admin.customer.merge: may fold this duplicate into another. */
   canMerge?: boolean;
   /** CD-236 — the installed base tab. */
@@ -464,7 +470,7 @@ export function CustomerDetailView({
             ),
           },
           // CD-86 — Keeper: plan, health, reviews, what it buys
-          ...(isAlias
+          ...(isAlias || !canReadKeeper
             ? []
             : [
                 {
@@ -532,6 +538,10 @@ export function CustomerDetailView({
                   label: `${m.detail.tabQuotations} · ${customerQuotations.length}`,
                   children: <CustomerQuotationsTab rows={customerQuotations} />,
                 },
+              ]
+            : []),
+          ...(canReadSalesExtras
+            ? [
                 // CD-205 — what this customer was allowed outside the policy.
                 {
                   key: "pricingExceptions",
@@ -655,15 +665,8 @@ export function CustomerDetailView({
               ]
             : []),
           ...Object.entries(m.detail.futureTabs)
-            .filter(
-              ([key]) =>
-                !(key === "opportunities" && customerOpportunities !== null) &&
-                !(key === "quotations" && customerQuotations !== null) &&
-                key !== "contracts" &&
-                key !== "projects" &&
-                !(key === "cases" && relatedRequests !== null) &&
-                key !== "financials",
-            )
+            // a placeholder shows only for what the viewer could read once it ships
+            .filter(([key]) => key === "assets" && canReadAssets)
             .map(([key, tab]) => ({
               key: `future-${key}`,
               label: tab.label,
