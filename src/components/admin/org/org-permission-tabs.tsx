@@ -14,11 +14,16 @@ export function OrgPermissionTabs({
   tree,
   people,
   roles,
+  peopleCount,
+  rolesCount,
   initialTab = "tree",
 }: {
   readonly tree: ReactNode;
   readonly people: ReactNode;
   readonly roles: ReactNode;
+  /** R2: the tab labels carry the counts (คน 76 · บทบาท 21). */
+  readonly peopleCount: number;
+  readonly rolesCount: number;
   /** From `?tab=` — lets an admin link straight to one tab. */
   readonly initialTab?: OrgTabKey;
 }) {
@@ -27,8 +32,16 @@ export function OrgPermissionTabs({
       defaultActiveKey={initialTab}
       items={[
         { key: "tree", label: messages.org.tabs.tree, children: tree },
-        { key: "people", label: messages.org.tabs.people, children: people },
-        { key: "roles", label: messages.org.tabs.roles, children: roles },
+        {
+          key: "people",
+          label: `${messages.org.tabs.people} ${peopleCount}`,
+          children: people,
+        },
+        {
+          key: "roles",
+          label: `${messages.org.tabs.roles} ${rolesCount}`,
+          children: roles,
+        },
       ]}
     />
   );

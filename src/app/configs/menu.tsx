@@ -1084,6 +1084,13 @@ export interface BiMenuDashboard {
   title: string;
 }
 
+/** Every gated CRM entry — P3 "เห็นเมนู CRM" marks each seen or not. */
+export const crmMenuEntries = (): MenuEntry[] =>
+  MENU_ITEMS.filter(
+    (item) =>
+      item.group === messages.nav.crmGroup && Boolean(item.permissions?.length),
+  );
+
 /** Gated entries a permission set opens — the role screen's "what they will see" panel. */
 export const menuEntriesFor = (permissions: readonly string[]): MenuEntry[] =>
   MENU_ITEMS.filter(
