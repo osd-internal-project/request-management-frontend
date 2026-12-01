@@ -79,10 +79,12 @@ export default async function AdminOrgPage({
   // The scope pane opens on the same group as the tree, so its grants come
   // with the first paint too — picking a *different* group loads from the
   // client, like the member panel above.
-  // A unit's visibility now loads when its panel opens it (OrgAdmin drawer).
-  const membersResult = initialSelectedId
-    ? await orgUnits.getOrgUnitMembers(initialSelectedId)
-    : null;
+  const [membersResult, scopesResult] = initialSelectedId
+    ? await Promise.all([
+        orgUnits.getOrgUnitMembers(initialSelectedId),
+        orgUnits.getOrgUnitScopes(initialSelectedId),
+      ])
+    : [null, null];
 
   // The other tabs. Fetched here rather than lazily on tab change so
   // switching tabs is instant and the whole screen fails or succeeds as one —
@@ -156,6 +158,8 @@ export default async function AdminOrgPage({
 
       <OrgPermissionTabs
         initialTab={initialTab}
+        peopleCount={directoryResult.ok ? directoryResult.data.length : 0}
+        rolesCount={roleRows.length}
         tree={
           <OrgAdmin
             units={unitsResult.data}
@@ -166,6 +170,7 @@ export default async function AdminOrgPage({
             roles={roleRows}
             canManageRoles={can(session, "admin.role.manage")}
             people={directoryResult.ok ? directoryResult.data : []}
+            initialUnitScopes={scopesResult?.ok ? scopesResult.data : []}
           />
         }
         people={

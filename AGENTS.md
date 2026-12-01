@@ -75,6 +75,8 @@ components.
 UI work: invoke both `pstack:poteto-mode` and `frontend-design` on every new user message that touches UI (user corrected this repeatedly, 30 Oct 2026).
 Invoking is not using: before proposing a layout, read the whole screen file and its sibling detail pages, and turn the frontend-design output into plan items — the lead-detail "re-layout" shrank to one card title through per-item questions (31 Oct 2026).
 
+An approved mock is the spec, not the existing screen: open the mock file, list every region of the picked view (what shows, where, what a click does), and build that — even when it means replacing the old component. The 3-tab org page kept the old `OrgAdmin` layout and bolted a drawer onto it for the smallest diff, so the approved inline 3-column profile and unit panel never existed (1 Dec 2026).
+
 A redesign that drops a tab or section answers, per item, "removed or moved — to where — why" before asking anything; the permission-screen redesign asked "where should visibility go?" when the user asked where it went (30 Nov 2026).
 
 ## A page must not fetch what its viewer cannot read
