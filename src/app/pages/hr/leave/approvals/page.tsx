@@ -1,13 +1,18 @@
+import { redirect } from "next/navigation";
 import { Card } from "antd";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import { messages } from "@/lib/messages";
 import { LeaveApprovals } from "@/components/hr/leave-approvals";
+import { canAny, getSession } from "@/lib/session";
+import { HOME_PATH } from "@/lib/routes";
+import { MENU_GATES } from "@/app/configs/menu";
 
 const m = messages.hr.leave;
 
 /** CD-232 — leave my people asked for, waiting for me. */
-export default function LeaveApprovalsPage() {
+export default async function LeaveApprovalsPage() {
+  if (!canAny(await getSession(), MENU_GATES.hrTeam)) redirect(HOME_PATH);
   return (
     <div className="space-y-3">
       <div>
