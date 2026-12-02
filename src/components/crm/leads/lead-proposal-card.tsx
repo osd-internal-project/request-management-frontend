@@ -14,7 +14,10 @@ import type { LeadFile } from "@/lib/api/sales";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { useAgentRecordStream } from "@/components/agent-records/use-agent-record-stream";
-import { SelectedProductPicker, type ProductOption } from "./selected-product-picker";
+import {
+  SelectedProductPicker,
+  type ProductOption,
+} from "./selected-product-picker";
 
 const { Text } = Typography;
 const mp = messages.sales.leads.proposal;
@@ -68,14 +71,18 @@ export function LeadProposalCard({
   selected,
   latest,
   running: runningRows,
-  canStart,
+  canSuggest,
+  canWrite,
 }: {
   leadId: string;
   suggestions: unknown;
   selected: unknown;
   latest: LeadFile | undefined;
   running: AgentRecordRow[];
-  canStart: boolean;
+  /** `agent.products.manage` — ขั้น 1 แนะนำสินค้า */
+  canSuggest: boolean;
+  /** `agent.proposal.manage` — ขั้น 2 เขียน proposal */
+  canWrite: boolean;
 }) {
   const router = useRouter();
   const suggestions = suggestionsOf(raw);
@@ -147,7 +154,7 @@ export function LeadProposalCard({
       title={mp.title}
       className="border-[#adc6ff]! bg-[#f0f5ff]!"
       extra={
-        canStart && (
+        canSuggest && (
           <Button
             size="small"
             type="primary"
@@ -172,7 +179,7 @@ export function LeadProposalCard({
             options={suggestions}
             saved={saved}
             disabled={running}
-            canEdit={canStart}
+            canEdit={canSuggest || canWrite}
           />
         )}
         {suggestions.length > 0 && (
@@ -183,17 +190,21 @@ export function LeadProposalCard({
                 <Text className="min-w-0 flex-1">
                   {mp.selected}: <Text strong>{saved}</Text>
                 </Text>
-                {canStart && (
+                {canWrite && (
                   <Button
                     size="small"
                     type="primary"
                     disabled={running || busy}
                     onClick={() =>
-                      void start("proposal", { product: saved }, (recordId) => ({
-                        kind: "write",
-                        recordId,
-                        product: saved,
-                      }))
+                      void start(
+                        "proposal",
+                        { product: saved },
+                        (recordId) => ({
+                          kind: "write",
+                          recordId,
+                          product: saved,
+                        }),
+                      )
                     }
                   >
                     {mp.write}
@@ -248,9 +259,7 @@ export function LeadProposalCard({
           <div className="flex items-center gap-2">
             <Spin size="small" />
             <Text type="secondary">
-              {job.kind === "suggest"
-                ? mp.suggesting
-                : mp.writing(job.product)}
+              {job.kind === "suggest" ? mp.suggesting : mp.writing(job.product)}
             </Text>
             <Link href={ROUTES.agentRecordDetail(job.recordId)}>
               {mp.viewJob}

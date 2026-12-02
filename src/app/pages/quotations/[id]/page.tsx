@@ -15,7 +15,7 @@ export default async function QuotationDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.quotation.read")) redirect(HOME_PATH);
 
   const { id } = await params;
   const result = await getQuotation(id);
@@ -31,7 +31,7 @@ export default async function QuotationDetailPage({
         // saved row, not from what was typed before the save.
         key={`${result.data.id}:${result.data.updatedAt}`}
         quotation={result.data}
-        canManage={can(session, "crm.sales.manage")}
+        canManage={can(session, "crm.quotation.manage")}
         canOverridePrice={can(session, "pricing.price.override")}
       />
     </div>

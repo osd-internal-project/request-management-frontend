@@ -35,12 +35,12 @@ export default async function OpportunityDetailPage({
   searchParams: Promise<{ action?: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.deal.read")) redirect(HOME_PATH);
 
   const { id } = await params;
   const { action } = await searchParams;
   const canReadRequests = can(session, "request.read");
-  const canManage = can(session, "crm.sales.manage");
+  const canManage = can(session, "crm.deal.manage");
 
   const opportunityResult = await getOpportunity(id);
   // SCOPE-03: unseen answers 404 — render the same.

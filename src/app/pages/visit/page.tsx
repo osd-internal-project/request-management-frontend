@@ -19,7 +19,7 @@ export default async function VisitLogPage({
   searchParams: Promise<{ opportunity?: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.manage")) redirect(HOME_PATH);
+  if (!can(session, "crm.visit.manage")) redirect(HOME_PATH);
   const { opportunity } = await searchParams;
 
   const deals = await getOpportunities({

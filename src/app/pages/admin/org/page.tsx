@@ -3,8 +3,7 @@ import Text from "antd/es/typography/Text";
 import { KeycloakMappingAdmin } from "@/components/admin/org/keycloak-mapping-admin";
 import { OrgAdmin } from "@/components/admin/org/org-admin";
 import { OrgPermissionTabs } from "@/components/admin/org/org-permission-tabs";
-import { GroupScopeAdmin } from "@/components/admin/org/group-scope-admin";
-import { ScopeRulesAdmin } from "@/components/admin/org/scope-rules-admin";
+import { PeopleAdmin } from "@/components/admin/org/people-admin";
 import { RolePermissionAdmin } from "@/components/admin/org/role-permission-admin";
 import audit from "@/lib/api/audit";
 import orgUnits from "@/lib/api/org-units";
@@ -73,8 +72,7 @@ export default async function AdminOrgPage({
         unit.kind === "POSITION" ||
         unit.kind === "TEAM" ||
         unit.kind === "DEPARTMENT",
-    )
-      ?.id ??
+    )?.id ??
     units[0]?.id ??
     null;
 
@@ -116,6 +114,19 @@ export default async function AdminOrgPage({
       ])
     : [null, null];
 
+  // แท็บ "คน": who holds what, one call per role (~20), read once here.
+  const holdersByRole = Object.fromEntries(
+    await Promise.all(
+      roleRows.map(async (role) => {
+        const result = await roleApi.getRoleHolders(role.id);
+        return [
+          role.id,
+          result.ok ? result.data.map((row) => row.userId) : [],
+        ] as const;
+      }),
+    ),
+  );
+
   if (!unitsResult.ok) {
     return (
       <Alert
@@ -147,6 +158,8 @@ export default async function AdminOrgPage({
 
       <OrgPermissionTabs
         initialTab={initialTab}
+        peopleCount={directoryResult.ok ? directoryResult.data.length : 0}
+        rolesCount={roleRows.length}
         tree={
           <OrgAdmin
             units={unitsResult.data}
@@ -155,6 +168,18 @@ export default async function AdminOrgPage({
             initialMembers={membersResult?.ok ? membersResult.data : []}
             companyId={session?.active_company_id ?? ""}
             roles={roleRows}
+            canManageRoles={can(session, "admin.role.manage")}
+            people={directoryResult.ok ? directoryResult.data : []}
+            initialUnitScopes={scopesResult?.ok ? scopesResult.data : []}
+          />
+        }
+        people={
+          <PeopleAdmin
+            people={directoryResult.ok ? directoryResult.data : []}
+            units={unitsResult.data}
+            roles={roleRows}
+            initialHolders={holdersByRole}
+            companyId={session?.active_company_id ?? ""}
             canManageRoles={can(session, "admin.role.manage")}
           />
         }
@@ -167,29 +192,14 @@ export default async function AdminOrgPage({
             companyId={session?.active_company_id ?? ""}
             initialHolders={holderResult?.ok ? holderResult.data : []}
             initialAudit={auditResult?.ok ? auditResult.data.data : []}
-          />
-        }
-        scope={
-          <div className="space-y-4">
-            {/*
-              The editable half first: an administrator opening this tab is
-              almost always here to change something, and the rules that
-              cannot be changed are context for that, not the point of it.
-            */}
-            <GroupScopeAdmin
-              units={unitsResult.data}
-              people={directoryResult.ok ? directoryResult.data : []}
-              initialViewerId={initialSelectedId}
-              initialScopes={scopesResult?.ok ? scopesResult.data : []}
-            />
-            <ScopeRulesAdmin roles={roleRows} />
-          </div>
-        }
-        keycloak={
-          <KeycloakMappingAdmin
-            mappings={mappingRows}
-            roles={roleRows}
-            companyId={session?.active_company_id ?? ""}
+            units={unitsResult.data}
+            keycloakPanel={
+              <KeycloakMappingAdmin
+                mappings={mappingRows}
+                roles={roleRows}
+                companyId={session?.active_company_id ?? ""}
+              />
+            }
           />
         }
       />

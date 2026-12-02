@@ -8,6 +8,7 @@ import {
 } from "@/lib/api/sales";
 import { HOME_PATH } from "@/lib/routes";
 import { can, getSession } from "@/lib/session";
+import { visibleCustomerTabs } from "@/lib/customer-tabs";
 
 /**
  * หน้ารายละเอียดลูกค้า (CM-01) — ข้อมูลหลัก + แท็บผู้ติดต่อ / ที่อยู่ /
@@ -25,11 +26,14 @@ export default async function CustomerDetailPage({
 
   const { id } = await params;
 
-  const canReadRequests = can(session, "request.read");
-  const canReadSales = can(session, "crm.sales.read");
-  /* C360-02/C360-04 — ยอดค้างชำระเป็นสิทธิ์แยกจาก crm.customer.read (PO ยืนยัน
-     8 ก.ย.): ไม่มีสิทธิ์ = การ์ดหายไปทั้งใบ ไม่ใช่โชว์ "—" ให้เข้าใจผิดว่ารอ SAP. */
-  const canReadFinancials = can(session, "crm.customer.financial.read");
+  // แต่ละแท็บเห็นตามสิทธิ์ของแท็บนั้น (2 ธ.ค. 2569) — ปิดแท็บ = ไม่ fetch (C360-04)
+  const tabs = visibleCustomerTabs(session?.permissions ?? []);
+  // the requests, cases and contracts tabs are cut from one list
+  const canReadRequests =
+    tabs.has("requests") || tabs.has("cases") || tabs.has("contracts");
+  const canReadDeals = tabs.has("opportunities");
+  const canReadQuotations = tabs.has("quotations");
+  const canReadOrders = tabs.has("saleOrders");
 
   const [
     detailResult,
@@ -44,26 +48,26 @@ export default async function CustomerDetailPage({
     saleOrdersResult,
   ] = await Promise.all([
     customers.getCustomer(id),
-    customers.getCustomerHistory(id),
-    customers.getCustomerTimeline(id),
-    customers.getSegmentOptions(),
+    tabs.has("history") ? customers.getCustomerHistory(id) : null,
+    tabs.has("timeline") ? customers.getCustomerTimeline(id) : null,
+    tabs.has("segments") ? customers.getSegmentOptions() : null,
     customers.getCustomerSummary(id),
-    customers.getContactConsents(id),
+    tabs.has("contacts") ? customers.getContactConsents(id) : null,
     // C360-04: gate-before-fetch — a viewer without request.read never
     // triggers this call, so no guaranteed-403 lands in the logs.
-    canReadRequests
+    canReadRequests && can(session, "request.read")
       ? // CD-68 — direct, and via the customer's deals and quotations
         customers.getCustomerRequests(id)
       : Promise.resolve(null),
-    // C360-04: no crm.sales.read → no call, tab hidden.
-    canReadSales
+    // C360-04: no read right → no call, tab hidden.
+    canReadDeals
       ? getOpportunities({ customer_id: id, page_size: 50 })
       : Promise.resolve(null),
     // ฉบับที่ถูกเวอร์ชันใหม่แทนแล้วไม่นับ — ดูประวัติเวอร์ชันได้ในหน้าใบเสนอราคา
-    canReadSales
+    canReadQuotations
       ? getQuotations({ customer_id: id, current: true, page_size: 50 })
       : Promise.resolve(null),
-    canReadSales
+    canReadOrders
       ? getSaleOrders({ customer_id: id, page_size: 50 })
       : Promise.resolve(null),
   ]);
@@ -93,20 +97,19 @@ export default async function CustomerDetailPage({
             }
           : null
       }
-      history={historyResult.ok ? historyResult.data : []}
-      timeline={timelineResult.ok ? timelineResult.data : []}
-      segmentOptions={optionsResult.ok ? optionsResult.data : []}
+      history={historyResult?.ok ? historyResult.data : []}
+      timeline={timelineResult?.ok ? timelineResult.data : []}
+      segmentOptions={optionsResult?.ok ? optionsResult.data : []}
       canManage={can(session, "crm.customer.manage")}
       canMerge={can(session, "admin.customer.merge")}
-      canReadAssets={can(session, "service.asset.read")}
       canManageAssets={can(session, "service.asset.manage")}
-      canReadFinancials={canReadFinancials}
+      tabs={tabs}
       summary={summaryResult.ok ? summaryResult.data : null}
-      consents={consentsResult.ok ? consentsResult.data : []}
+      consents={consentsResult?.ok ? consentsResult.data : []}
       relatedRequests={
         requestsResult?.ok
           ? requestsResult.data.rows
-          : canReadRequests
+          : canReadRequests && can(session, "request.read")
             ? []
             : null
       }
@@ -116,25 +119,25 @@ export default async function CustomerDetailPage({
       customerOpportunities={
         opportunitiesResult?.ok
           ? opportunitiesResult.data.data
-          : canReadSales
+          : canReadDeals
             ? []
             : null
       }
       customerQuotations={
         quotationsResult?.ok
           ? quotationsResult.data.data
-          : canReadSales
+          : canReadQuotations
             ? []
             : null
       }
       customerSaleOrders={
         saleOrdersResult?.ok
           ? saleOrdersResult.data.data
-          : canReadSales
+          : canReadOrders
             ? []
             : null
       }
-      canManageSales={can(session, "crm.sales.manage")}
+      canManageSales={can(session, "crm.deal.manage")}
     />
   );
 }

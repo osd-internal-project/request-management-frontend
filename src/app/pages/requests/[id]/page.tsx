@@ -215,7 +215,9 @@ export default async function RequestDetailPage({
   // CD-203 — a price approval shows what its discount does to the margin.
   const discountResult =
     request.refType === "quotation" &&
-    (can(session, "approval.decide") || can(session, "crm.sales.read"))
+    (can(session, "approval.decide") ||
+      can(session, "crm.sales.read") ||
+      can(session, "crm.quotation.read"))
       ? await getQuotationApproval(request.id)
       : null;
   const approvalCase = request.approvalCases?.[0];
@@ -521,10 +523,7 @@ export default async function RequestDetailPage({
 
           <div>
             <Card title={messages.requestDetail.infoTitle} size="small">
-              <RequestFacts
-                request={request}
-                withheldSet={withheldSet}
-              />
+              <RequestFacts request={request} withheldSet={withheldSet} />
             </Card>
           </div>
           {/*
@@ -987,7 +986,7 @@ function RequestPeople({ request }: { request: RequestDetail }) {
   return (
     <Descriptions
       size="small"
-      labelStyle={{ width: "30%" }}
+      styles={{ label: { width: "30%" } }}
       column={{ xs: 1, md: known.length > 1 ? 1 : 1 }}
       items={known.map(({ label, person }) => ({
         key: label,

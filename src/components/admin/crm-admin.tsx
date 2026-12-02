@@ -347,6 +347,9 @@ function ConfigSection({
   const [approvalType, setApprovalType] = useState(
     config.quotationApprovalTypeCode,
   );
+  const [autoApprove, setAutoApprove] = useState(
+    config.autoApproveStandardPrice ?? true,
+  );
   const [targetType, setTargetType] = useState(
     config.targetApprovalTypeCode ?? "",
   );
@@ -485,6 +488,7 @@ function ConfigSection({
       dedup_threshold: threshold,
       min_margin_pct: minMargin,
       cost_max_age_days: costMaxAge,
+      auto_approve_standard_price: autoApprove,
       min_margin_by_work_type: Object.fromEntries(
         WORK_TYPES.map((type) => [type, minByType[type] ?? null]),
       ),
@@ -583,6 +587,13 @@ function ConfigSection({
           />
         </div>
       </div>
+      <div className="mt-3 flex items-center gap-2">
+        <Switch checked={autoApprove} onChange={setAutoApprove} />
+        <Text className="text-xs">{m.autoApproveStandardPrice}</Text>
+      </div>
+      <Text type="secondary" className="mt-1 block text-xs">
+        {m.autoApproveStandardPriceHint}
+      </Text>
       <Text type="secondary" className="mt-2 block text-xs">
         {m.quotationHint}
       </Text>

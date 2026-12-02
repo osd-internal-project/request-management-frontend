@@ -1,9 +1,21 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Alert, App, Avatar, Button, Card, Checkbox, Empty, Form, Input, Modal, Spin, Tag } from "antd";
+import { CaretDownOutlined, CaretRightOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  App,
+  Avatar,
+  Button,
+  Card,
+  Drawer,
+  Empty,
+  Form,
+  Input,
+  Modal,
+  Spin,
+} from "antd";
 import Text from "antd/es/typography/Text";
-import Paragraph from "antd/es/typography/Paragraph";
 import { messages } from "@/lib/messages";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import { buildUnitTree } from "@/lib/org/org-tree";
@@ -14,20 +26,20 @@ import {
 } from "@/lib/org/org-levels";
 
 import type {
+  DirectoryUser,
   OrgUnitNode,
+  OrgUnitScopeRow,
   UnassignedUser,
   OrgMember,
   RoleRow,
 } from "@/lib/api/types";
 import { adminApi } from "@/lib/api/client";
-import { PermissionOverridesSection } from "./permission-overrides-section";
-import { grantRole, revokeRole, searchUsers } from "@/lib/api/client-roles";
+import { GroupScopeAdmin } from "./group-scope-admin";
+import { ScopeRulesAdmin } from "./scope-rules-admin";
+import { fetchScopes } from "@/lib/api/client-org-scopes";
+import { PersonPanel, UnitPanel } from "./org-chart-panels";
+import { searchUsers } from "@/lib/api/client-roles";
 export type { OrgUnitNode, UnassignedUser, OrgMember } from "@/lib/api/types";
-
-interface KeycloakIdentity {
-  roles: string[];
-  groups: { id: string; name: string; path: string }[];
-}
 
 /**
  * The two-character avatar §16 A3 puts beside every name — "ปิยะ พ." → "ปพ".
@@ -69,31 +81,6 @@ function firstLoginLabel(iso: string, now: number): string {
   if (dayDiff === 1) return `${messages.org.yesterday} ${time}`;
 
   return `${at.toLocaleDateString("th-TH")} ${time}`;
-}
-
-/**
- * Roles every account in a realm carries regardless of who they are. They say
- * nothing about a person's job, so on an org screen they are pure noise.
- */
-const KEYCLOAK_BUILTIN_ROLES = ["offline_access", "uma_authorization"];
-
-/**
- * The Keycloak roles worth showing next to a name (ROLE-03).
- *
- * `exclude` drops roles already displayed as this system's own role codes —
- * they are the same fact, and printing "employee" twice in two colours reads
- * as two different things.
- */
-function realmRoles(
-  roles: readonly string[] | undefined,
-  exclude: readonly string[] = [],
-): string[] {
-  return (roles ?? []).filter(
-    (role) =>
-      !role.startsWith("default-roles") &&
-      !KEYCLOAK_BUILTIN_ROLES.includes(role) &&
-      !exclude.includes(role),
-  );
 }
 
 /**
@@ -239,6 +226,8 @@ export function OrgAdmin({
   companyId,
   roles,
   canManageRoles,
+  people,
+  initialUnitScopes,
 }: {
   units: OrgUnitNode[];
   unassigned: UnassignedUser[];
@@ -250,6 +239,10 @@ export function OrgAdmin({
   companyId: string;
   /** System roles of this company, for the per-member role editor. */
   roles: RoleRow[];
+  /** The directory, for granting one person visibility of a unit. */
+  people: DirectoryUser[];
+  /** What the unit opened on first paint may see of others (U3). */
+  initialUnitScopes: OrgUnitScopeRow[];
   /**
    * Whether the viewer holds `admin.role.manage`. Editing a member's roles is
    * a different permission from editing the chart, and this screen is reachable
@@ -265,17 +258,12 @@ export function OrgAdmin({
     initialSelectedId,
   );
   const [members, setMembers] = useState<OrgMember[]>(initialMembers);
-  const [identities, setIdentities] = useState<
-    Record<string, KeycloakIdentity>
-  >({});
   const [loading, setLoading] = useState(false);
-  const [keycloakNote, setKeycloakNote] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<UnassignedUser | null>(null);
   const [addingTeam, setAddingTeam] = useState(false);
   const [changingLead, setChangingLead] = useState(false);
   const [editingUnit, setEditingUnit] = useState(false);
   const [movingMember, setMovingMember] = useState<OrgMember | null>(null);
-  const [editingRolesOf, setEditingRolesOf] = useState<OrgMember | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   const [treeQuery, setTreeQuery] = useState("");
 
@@ -283,6 +271,29 @@ export function OrgAdmin({
   const [now] = useState(() => Date.now());
 
   const selected = units.find((unit) => unit.id === selectedId) ?? null;
+  // แท็บผังทีมตามภาพที่อนุมัติ: คอลัมน์ 2 เป็นแผงแผนก (U1–U3) หรือโปรไฟล์คน (P1–P4)
+  const [view, setView] = useState<"unit" | "unassigned">("unit");
+  const [personId, setPersonId] = useState<string | null>(null);
+  const [unitScopes, setUnitScopes] =
+    useState<OrgUnitScopeRow[]>(initialUnitScopes);
+  const [personScopes, setPersonScopes] = useState<OrgUnitScopeRow[]>([]);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [showAllMembers, setShowAllMembers] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => {
+    const open = new Set<string>();
+    let current: string | null = initialSelectedId;
+    while (current) {
+      open.add(current);
+      current =
+        initialUnits.find((unit) => unit.id === current)?.parentId ?? null;
+    }
+    return open;
+  });
+  // drawer แก้การมองเห็นรายคน — เปิดจากปุ่ม "แก้" ใน P4
+  const [visibility, setVisibility] = useState<{
+    unitId: string;
+    scopes: OrgUnitScopeRow[];
+  } | null>(null);
 
   /**
    * The lead heads the list, as §16 A3 draws it — the panel is read to answer
@@ -341,24 +352,6 @@ export function OrgAdmin({
     }
 
     setMembers(result.data);
-
-    const found: Record<string, KeycloakIdentity> = {};
-    let unavailable: string | null = null;
-
-    await Promise.all(
-      result.data.map(async (member) => {
-        const identity = await adminApi<KeycloakIdentity>(
-          `keycloak/users/${encodeURIComponent(member.username)}/identity`,
-        );
-        if (identity.ok) found[member.username] = identity.data;
-        else unavailable = identity.message;
-      }),
-    );
-
-    if (!isCurrent()) return;
-
-    setIdentities(found);
-    setKeycloakNote(Object.keys(found).length ? null : unavailable);
   }, []);
 
   /** Selecting a unit in the tree. */
@@ -499,33 +492,46 @@ export function OrgAdmin({
     [refreshTree, message],
   );
 
-  /**
-   * The tree of §16 A3: name on the left, who runs it on the right.
-   *
-   * A branch prints its head's name alone ("ผอ. ประเสริฐ ท."), a unit people
-   * actually sit in prints "หัวหน้า: … · N คน". That is not decoration — this
-   * tree is the source of truth for "หัวหน้าของผู้ยื่น", so an admin has to be
-   * able to see at a glance which unit has nobody in charge.
-   *
-   * Keyed on the level being one people sit in (แผนก and below) or on the box
-   * actually holding somebody. The kind test used to be `=== "TEAM"`, written
-   * when ทีม was the only level with members; ฝ่าย and แผนก then printed the
-   * branch form for a chart that had no ทีม in it at all.
-   */
-  function nodeDetail(unit: OrgUnitNode): string {
-    if (canHoldMembers(unit.kind) || unit.memberCount > 0) {
-      const lead = unit.managerDisplayName
-        ? `${messages.org.manager}: ${unit.managerDisplayName} · `
-        : "";
-
-      return `${lead}${unit.memberCount} ${messages.org.members}`;
+  function ancestorsOf(unitId: string): string[] {
+    const out: string[] = [];
+    let current = units.find((unit) => unit.id === unitId)?.parentId ?? null;
+    while (current) {
+      out.push(current);
+      current = units.find((unit) => unit.id === current)?.parentId ?? null;
     }
+    return out;
+  }
 
-    return (
-      unit.managerDisplayName ?? `${unit.memberCount} ${messages.org.members}`
+  function toggleExpanded(unitId: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(unitId)) next.delete(unitId);
+      else next.add(unitId);
+      return next;
+    });
+  }
+
+  function openUnit(unitId: string) {
+    setView("unit");
+    setPersonId(null);
+    setShowAllMembers(false);
+    setExpanded(
+      (current) => new Set([...current, unitId, ...ancestorsOf(unitId)]),
+    );
+    selectUnit(unitId);
+    void fetchScopes("unit", unitId).then((result) =>
+      setUnitScopes(result.ok ? result.data : []),
     );
   }
 
+  function selectPerson(memberId: string) {
+    setPersonId(memberId);
+    void fetchScopes("user", memberId).then((result) =>
+      setPersonScopes(result.ok ? result.data : []),
+    );
+  }
+
+  /** R3 — the chart: ▾/▸, name, head count; the open unit lists its people. */
   function renderTree(parentId: string | null, depth = 0) {
     const children = units.filter(
       (unit) =>
@@ -535,297 +541,259 @@ export function OrgAdmin({
     if (!children.length) return null;
 
     return (
-      <ul
-        className={depth === 0 ? "space-y-1" : "ml-3 space-y-1 border-l pl-3"}
-      >
-        {children.map((unit) => (
-          <li key={unit.id}>
-            <button
-              type="button"
-              onClick={() => selectUnit(unit.id)}
-              className={`flex w-full cursor-pointer items-baseline justify-between gap-3 rounded px-2 py-1.5 text-left hover:bg-black/5 ${
-                unit.id === selectedId ? "bg-black/5 font-medium" : ""
-              } ${unit.active ? "" : "opacity-50"}`}
-            >
-              {/*
-                A deactivated unit is dimmed and labelled, never hidden. Hiding
-                it would take a team that still has people in it off the chart
-                while scope and approval went on reading it.
-              */}
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate">{unit.name}</span>
-                {!unit.active && (
-                  <Tag className="m-0! shrink-0">{messages.org.inactive}</Tag>
-                )}
-                {/*
-                  Which level a box sits at is not guessable from its name —
-                  "RND" is a แผนก and "INF" the ฝ่าย above it — and the level
-                  decides what may hang under it and whether people may sit in
-                  it. Printed on every node rather than on selection, because
-                  the question an admin has while reading the tree is where a
-                  new box is allowed to go.
-                */}
-                <Tag className="m-0! shrink-0" color="default">
-                  {messages.org.unitKinds[unit.kind]}
-                </Tag>
-              </span>
-              <Text
-                type="secondary"
-                className="shrink-0 text-xs whitespace-nowrap"
+      <ul className={depth === 0 ? "space-y-0.5" : "ml-4 space-y-0.5"}>
+        {children.map((unit) => {
+          const hasChildren = units.some((each) => each.parentId === unit.id);
+          const open = visibleUnits !== null || expanded.has(unit.id);
+          const isSelected = unit.id === selectedId && view === "unit";
+          const shown = showAllMembers
+            ? orderedMembers
+            : orderedMembers.slice(0, 3);
+          return (
+            <li key={unit.id}>
+              <div
+                className={`flex items-center gap-1 rounded px-1 py-1 hover:bg-black/5 ${
+                  isSelected && !personId
+                    ? "bg-[var(--app-primary-soft)] font-medium"
+                    : ""
+                } ${unit.active ? "" : "opacity-50"}`}
               >
-                {nodeDetail(unit)}
-              </Text>
-            </button>
-            {renderTree(unit.id, depth + 1)}
-          </li>
-        ))}
+                <button
+                  type="button"
+                  aria-label={unit.name}
+                  className="w-4 shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-[var(--app-text-muted)]"
+                  onClick={() => toggleExpanded(unit.id)}
+                >
+                  {hasChildren || unit.memberCount > 0 ? (
+                    open ? (
+                      <CaretDownOutlined />
+                    ) : (
+                      <CaretRightOutlined />
+                    )
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openUnit(unit.id)}
+                  className="flex min-w-0 grow cursor-pointer items-baseline justify-between gap-3 border-0 bg-transparent p-0 text-left"
+                >
+                  <span className="truncate">
+                    {unit.name}
+                    {!unit.active && ` ${messages.org.chart.inactive}`}
+                  </span>
+                  <Text
+                    type="secondary"
+                    className="shrink-0 text-xs tabular-nums"
+                  >
+                    {unit.memberCount}
+                  </Text>
+                </button>
+              </div>
+              {open && unit.id === selectedId && members.length > 0 && (
+                <ul className="ml-9 space-y-0.5">
+                  {shown.map((member) => (
+                    <li key={member.id}>
+                      <button
+                        type="button"
+                        onClick={() => selectPerson(member.id)}
+                        className={`w-full cursor-pointer rounded border-0 px-2 py-0.5 text-left text-sm hover:bg-black/5 ${
+                          personId === member.id
+                            ? "bg-[var(--app-primary-soft)] font-medium text-[var(--app-primary)]"
+                            : "bg-transparent text-[var(--app-text-secondary)]"
+                        }`}
+                      >
+                        {member.displayName}
+                        {member.id === unit.managerUserId &&
+                          ` · ${messages.org.chart.headMark}`}
+                      </button>
+                    </li>
+                  ))}
+                  {!showAllMembers && members.length > 3 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMembers(true)}
+                        className="cursor-pointer border-0 bg-transparent px-2 py-0.5 text-sm text-[var(--app-text-muted)]"
+                      >
+                        {messages.org.chart.more(members.length - 3)}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+              {open && renderTree(unit.id, depth + 1)}
+            </li>
+          );
+        })}
       </ul>
     );
   }
 
+  const term = treeQuery.trim().toLowerCase();
+  const personMatches = term
+    ? people
+        .filter((person) => person.displayName.toLowerCase().includes(term))
+        .slice(0, 8)
+    : [];
+  const person = personId
+    ? (members.find((member) => member.id === personId) ?? null)
+    : null;
+  const peopleNames = new Map(
+    people.map((each) => [each.id, each.displayName]),
+  );
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <Card
-        title={messages.org.treeTitle}
-        extra={
-          <Button size="small" onClick={() => setAddingTeam(true)}>
-            {messages.org.addTeam}
-          </Button>
-        }
-      >
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <Card size="small">
         <Input.Search
           allowClear
           className="mb-3"
-          placeholder={messages.org.searchTeam}
+          placeholder={messages.org.chart.search}
           value={treeQuery}
           onChange={(event) => setTreeQuery(event.target.value)}
         />
-        <div className="max-h-[calc(100vh-50px)] overflow-y-auto pr-2">
+        {personMatches.length > 0 && (
+          <ul className="mb-3 space-y-0.5 border-b border-black/5 pb-2">
+            {personMatches.map((match) => (
+              <li key={match.id}>
+                <button
+                  type="button"
+                  className="w-full cursor-pointer rounded border-0 bg-transparent px-2 py-0.5 text-left text-sm hover:bg-black/5"
+                  onClick={() => {
+                    if (match.orgUnitId) {
+                      openUnit(match.orgUnitId);
+                      selectPerson(match.id);
+                    } else setView("unassigned");
+                  }}
+                >
+                  {match.displayName}{" "}
+                  <Text type="secondary" className="text-xs">
+                    {match.orgUnitName ?? messages.org.chart.noUnit}
+                  </Text>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="max-h-[calc(100vh-50px)] overflow-y-auto pr-1">
           {!units.length ? (
             <Empty />
-          ) : visibleUnits?.size === 0 ? (
+          ) : visibleUnits?.size === 0 && personMatches.length === 0 ? (
             <Empty description={messages.org.searchNoMatch} />
           ) : (
             renderTree(null)
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setView("unassigned");
+              setPersonId(null);
+            }}
+            className={`mt-1 flex w-full cursor-pointer items-baseline justify-between rounded border-0 px-2 py-1 text-left text-[var(--app-warning)] hover:bg-black/5 ${
+              view === "unassigned"
+                ? "bg-[var(--app-primary-soft)]"
+                : "bg-transparent"
+            }`}
+          >
+            <span>{messages.org.chart.noUnit}</span>
+            <span className="text-xs tabular-nums">{unassigned.length}</span>
+          </button>
         </div>
-        <Paragraph type="secondary" className="mt-4! mb-0! text-xs">
-          {messages.org.truthNote}
-        </Paragraph>
+        <Button
+          size="small"
+          className="mt-3"
+          onClick={() => setAddingTeam(true)}
+        >
+          {messages.org.chart.addUnit}
+        </Button>
       </Card>
 
-      <div className="space-y-4">
-        {/*
-          AUTH-04. The count and the consequence sit in the heading together,
-          because "2 คน" alone does not tell an admin that those two people
-          cannot raise anything until this queue is cleared.
-        */}
-        <Card
-          title={
-            <span className="text-sm font-normal">
-              <Text strong>
-                {messages.org.unassignedTitle} · {unassigned.length}{" "}
-                {messages.org.members}
-              </Text>{" "}
-              <Text type="secondary">— {messages.org.unassignedHint}</Text>
-            </span>
-          }
-        >
-          {unassigned.length ? (
-            <ul className="divide-y divide-black/5">
-              {unassigned.map((user) => (
-                <li
-                  key={user.id}
-                  className="flex flex-wrap items-center gap-3 py-2"
-                >
-                  <Initials name={user.displayName} />
-
-                  <div className="min-w-0 grow">
-                    <div className="truncate">
-                      {user.displayName} ·{" "}
-                      <Text type="secondary">{user.username}</Text>
-                    </div>
-                    <Text type="secondary" className="text-xs">
-                      {user.firstLoginAt
-                        ? `${messages.org.firstLogin} ${firstLoginLabel(user.firstLoginAt, now)}`
-                        : ""}
-                      {realmRoles(user.keycloakRoles).length
-                        ? ` · ${messages.org.keycloakRole}: ${realmRoles(user.keycloakRoles).join(", ")}`
-                        : ""}
-                    </Text>
-                  </div>
-
-                  <Button
-                    size="small"
-                    type="primary"
-                    onClick={() => setAssigning(user)}
+      <div className="min-w-0">
+        {view === "unassigned" ? (
+          <Card
+            size="small"
+            title={`${messages.org.unassignedTitle} · ${unassigned.length} ${messages.org.members}`}
+          >
+            <Text type="secondary" className="mb-2 block text-xs">
+              {messages.org.unassignedHint}
+            </Text>
+            {unassigned.length ? (
+              <ul className="divide-y divide-black/5">
+                {unassigned.map((user) => (
+                  <li
+                    key={user.id}
+                    className="flex flex-wrap items-center gap-3 py-2"
                   >
-                    {messages.org.assign}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty description={messages.org.unassignedEmpty} />
-          )}
-        </Card>
-
-        <Card
-          title={
-            <span className="text-sm">
-              <Text strong>{selected?.name ?? messages.org.treeTitle}</Text>
-              {selected?.managerDisplayName && (
-                <Text type="secondary" className="ml-2 font-normal">
-                  {messages.org.teamLead}: {selected.managerDisplayName}
-                </Text>
-              )}
-            </span>
-          }
-          extra={
-            selected && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="small" onClick={() => setAddingMember(true)}>
-                  {messages.org.addMember}
-                </Button>
-                <Button size="small" onClick={() => setEditingUnit(true)}>
-                  {messages.org.editTeam}
-                </Button>
-                <Button
-                  size="small"
-                  danger={selected.active}
-                  onClick={() => toggleActive(selected)}
-                >
-                  {selected.active
-                    ? messages.org.deactivateTeam
-                    : messages.org.activateTeam}
-                </Button>
-                {/*
-                  Deleting is offered beside deactivating rather than instead of
-                  it: the backend refuses while anything points at the unit, so
-                  the two are genuinely different answers to "retire this".
-                */}
-                <Button
-                  size="small"
-                  danger
-                  onClick={() => deleteUnit(selected)}
-                >
-                  {messages.org.deleteTeam}
-                </Button>
-                <Button
-                  type="primary"
-                  size="small"
-                  onClick={() => setChangingLead(true)}
-                >
-                  {messages.org.changeLead}
-                </Button>
-              </div>
-            )
-          }
-        >
-          {loading ? (
-            <Spin />
-          ) : members.length ? (
-            <ul className="divide-y divide-black/5">
-              {orderedMembers.map((member) => {
-                const identity = identities[member.username];
-                const keycloak = realmRoles(
-                  identity?.roles ?? member.keycloakRoles,
-                  member.roles.map((role) => role.code),
-                );
-
-                /**
-                 * The unit's own lead reports *upwards*, out of this unit —
-                 * §16 words that "รายงานตรงต่อ" and everyone else "หัวหน้า".
-                 * Same field, and the distinction is the point: it shows an
-                 * admin where this team hangs off the rest of the chart.
-                 */
-                const isLead = member.id === selected?.managerUserId;
-
-                return (
-                  <li key={member.id} className="flex gap-3 py-2">
-                    <Initials name={member.displayName} />
-
+                    <Initials name={user.displayName} />
                     <div className="min-w-0 grow">
-                      <div className="flex flex-wrap items-center gap-x-2">
-                        <span>{member.displayName}</span>
-                        {member.roles[0]?.name && (
-                          <Text type="secondary">{member.roles[0].name}</Text>
-                        )}
+                      <div>
+                        {user.displayName} ·{" "}
+                        <Text type="secondary">{user.username}</Text>
                       </div>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        {member.roles.map((role) => (
-                          <Tag key={role.code}>
-                            {role.name}{" "}
-                            <span className="text-xs text-[var(--app-text-secondary)]">
-                              {role.code}
-                            </span>
-                          </Tag>
-                        ))}
-                        {keycloak.map((role) => (
-                          <Tag key={role} color="gold">
-                            {role}
-                          </Tag>
-                        ))}
-                        {identity?.groups?.map((group) => (
-                          <Tag key={group.id} color="cyan">
-                            {group.name}
-                          </Tag>
-                        ))}
-                      </div>
-
                       <Text type="secondary" className="text-xs">
-                        {isLead ? messages.org.reportsTo : messages.org.manager}
-                        : {member.supervisor?.displayName ?? "—"}
+                        {user.firstLoginAt
+                          ? `${messages.org.firstLogin} ${firstLoginLabel(user.firstLoginAt, now)}`
+                          : ""}
                       </Text>
                     </div>
-
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {canManageRoles && (
-                        <Button
-                          size="small"
-                          onClick={() => setEditingRolesOf(member)}
-                        >
-                          {messages.org.editRoles}
-                        </Button>
-                      )}
-                      <Button
-                        size="small"
-                        onClick={() => setMovingMember(member)}
-                      >
-                        {messages.org.moveMember}
-                      </Button>
-                      <Button
-                        size="small"
-                        type="text"
-                        danger
-                        onClick={() => removeFromTeam(member)}
-                      >
-                        {messages.org.removeFromTeam}
-                      </Button>
-                    </div>
+                    <Button
+                      size="small"
+                      type="primary"
+                      onClick={() => setAssigning(user)}
+                    >
+                      {messages.org.assign}
+                    </Button>
                   </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <Empty description={messages.org.noMembers} />
-          )}
-
-          <Paragraph type="secondary" className="mt-4! mb-0! text-xs">
-            {messages.org.roleNote}
-          </Paragraph>
-
-          {keycloakNote && (
-            <Alert
-              className="mt-3!"
-              type="info"
-              showIcon
-              title={messages.org.keycloakUnavailable}
-              description={keycloakNote}
-            />
-          )}
-        </Card>
+                ))}
+              </ul>
+            ) : (
+              <Empty description={messages.org.unassignedEmpty} />
+            )}
+          </Card>
+        ) : loading ? (
+          <Card size="small">
+            <Spin />
+          </Card>
+        ) : person ? (
+          <PersonPanel
+            member={person}
+            unit={selected}
+            position={
+              people.find((each) => each.id === person.id)?.position ?? null
+            }
+            roles={roles}
+            units={units}
+            scopes={personScopes}
+            peopleNames={peopleNames}
+            canManageRoles={canManageRoles}
+            companyId={companyId}
+            onChanged={reloadMembers}
+            onMove={() => setMovingMember(person)}
+            onRemove={() => removeFromTeam(person)}
+            onEditScopes={() => setVisibility({ unitId: "", scopes: [] })}
+          />
+        ) : selected ? (
+          <UnitPanel
+            unit={selected}
+            parent={units.find((each) => each.id === selected.parentId) ?? null}
+            members={orderedMembers}
+            units={units}
+            scopes={unitScopes}
+            peopleNames={peopleNames}
+            onAddPerson={() => setAddingMember(true)}
+            onEdit={() => setEditingUnit(true)}
+            onToggleActive={() => toggleActive(selected)}
+            onDelete={() => deleteUnit(selected)}
+            onChangeHead={() => setChangingLead(true)}
+            onPickPerson={selectPerson}
+            onScopesSaved={setUnitScopes}
+            onOpenRules={() => setRulesOpen(true)}
+          />
+        ) : (
+          <Card size="small">
+            <Empty />
+          </Card>
+        )}
       </div>
 
       <AssignDialog
@@ -909,18 +877,33 @@ export function OrgAdmin({
         }}
       />
 
-      <MemberRolesDialog
-        key={`roles-${editingRolesOf?.id ?? "none"}`}
-        member={editingRolesOf}
-        roles={roles}
-        companyId={companyId}
-        onClose={() => setEditingRolesOf(null)}
-        onDone={() => {
-          setEditingRolesOf(null);
-          void message.success(messages.org.saved);
-          reloadMembers();
-        }}
-      />
+      <Drawer
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        size="large"
+        title={messages.org.chart.unit.rules}
+      >
+        <ScopeRulesAdmin roles={roles} />
+      </Drawer>
+      <Drawer
+        open={Boolean(visibility)}
+        onClose={() => setVisibility(null)}
+        size="large"
+        title={messages.org.visibility}
+      >
+        {visibility && (
+          <div className="flex flex-col gap-4">
+            <GroupScopeAdmin
+              key={visibility.unitId}
+              units={units}
+              people={people}
+              initialViewerId={visibility.unitId || null}
+              initialScopes={visibility.scopes}
+            />
+            <ScopeRulesAdmin roles={roles} />
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }
@@ -1048,125 +1031,6 @@ function AddMemberDialog({
           />
         </Form.Item>
       </Form>
-    </Modal>
-  );
-}
-
-/**
- * The system roles one member holds in this company.
- *
- * Roles arrive two ways (ROLE-02/ROLE-03) and only one of them is editable
- * here: a grant mapped from a Keycloak claim is re-derived on every login, so
- * revoking it would last until the person next signed in. Those are shown
- * locked with their source, and the checkbox only governs manual grants.
- */
-function MemberRolesDialog({
-  member,
-  roles,
-  companyId,
-  onClose,
-  onDone,
-}: {
-  member: OrgMember | null;
-  roles: RoleRow[];
-  companyId: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const held = new Map((member?.roles ?? []).map((role) => [role.id, role]));
-
-  const [checked, setChecked] = useState<string[]>([...held.keys()]);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const mapped = new Set(
-    (member?.roles ?? [])
-      .filter((role) => role.source !== "MANUAL")
-      .map((role) => role.id),
-  );
-
-  async function submit() {
-    if (!member) return;
-    setSaving(true);
-    setError(null);
-
-    const wanted = new Set(checked);
-    const granted = [...wanted].filter((id) => !held.has(id));
-    // A mapped grant cannot be revoked here, so it is never in the diff even
-    // if the box somehow came back unchecked.
-    const revoked = [...held.keys()].filter(
-      (id) => !wanted.has(id) && !mapped.has(id),
-    );
-
-    for (const roleId of granted) {
-      const result = await grantRole(member.id, {
-        role_id: roleId,
-        company_id: companyId,
-      });
-      if (!result.ok) {
-        setSaving(false);
-        setError(result.message);
-        return;
-      }
-    }
-
-    for (const roleId of revoked) {
-      const result = await revokeRole(member.id, roleId);
-      if (!result.ok) {
-        setSaving(false);
-        setError(result.message);
-        return;
-      }
-    }
-
-    setSaving(false);
-    onDone();
-  }
-
-  return (
-    <Modal
-      open={Boolean(member)}
-      title={messages.org.editRolesTitle(member?.displayName ?? "")}
-      onCancel={onClose}
-      onOk={submit}
-      confirmLoading={saving}
-      okText={messages.org.confirmOk}
-      cancelText={messages.org.confirmCancel}
-    >
-      {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
-
-      <Paragraph type="secondary" className="mb-3! text-xs">
-        {messages.org.editRolesHint}
-      </Paragraph>
-
-      <div className="space-y-2">
-        {roles.map((role) => (
-          <div key={role.id} className="flex items-center gap-2">
-            <Checkbox
-              checked={checked.includes(role.id)}
-              disabled={mapped.has(role.id)}
-              onChange={(event) =>
-                setChecked((current) =>
-                  event.target.checked
-                    ? [...current, role.id]
-                    : current.filter((id) => id !== role.id),
-                )
-              }
-            >
-              {role.name} <Text type="secondary">({role.code})</Text>
-            </Checkbox>
-            {held.has(role.id) && (
-              <Tag color={mapped.has(role.id) ? "blue" : "orange"}>
-                {mapped.has(role.id)
-                  ? messages.org.fromKeycloak
-                  : messages.org.manualGrant}
-              </Tag>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {member && <PermissionOverridesSection userId={member.id} />}
     </Modal>
   );
 }

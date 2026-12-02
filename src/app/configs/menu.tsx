@@ -212,7 +212,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.crmDashboard,
     href: ROUTES.crmDashboard,
     icon: "crmDashboard",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
   /** CRM ระยะ 1 (CD-59) — หน้ารายละเอียดลูกค้าจะโตเป็นมุมมอง 360°. */
@@ -228,7 +228,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.keeper,
     href: ROUTES.keeper,
     icon: "keeper",
-    permissions: ["crm.customer.read"],
+    permissions: ["crm.keeper.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-85 — บริษัทเป้าหมายของแกน Getter: เล็ง จัดลำดับ แล้วเริ่มเข้าหาเป็น Lead. */
@@ -236,7 +236,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.targetAccounts,
     href: ROUTES.targetAccounts,
     icon: "targetAccount",
-    permissions: ["crm.lead.read"],
+    permissions: ["crm.targetaccount.read"],
     group: messages.nav.crmGroup,
   },
   {
@@ -251,14 +251,19 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.agentRecords,
     href: ROUTES.agentRecords,
     icon: "agentRecord",
-    permissions: ["crm.lead.read"],
+    permissions: [
+      "agent.find.read",
+      "agent.research.read",
+      "agent.products.read",
+      "agent.proposal.read",
+    ],
     group: messages.nav.crmGroup,
   },
   {
     label: messages.nav.visitLog,
     href: ROUTES.visitLog,
     icon: "visitLog",
-    permissions: ["crm.sales.manage"],
+    permissions: ["crm.visit.manage"],
     group: messages.nav.crmGroup,
   },
   /** CD-84 — ทีมที่รับงานไม่จำเป็นต้องมีสิทธิ์ CRM; หน้าเองแสดงเฉพาะงานของทีม. */
@@ -272,7 +277,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.opportunities,
     href: ROUTES.opportunities,
     icon: "opportunity",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.deal.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-76 — ใบเสนอราคาทุกเวอร์ชัน; สร้างจากหน้ารายละเอียดโอกาสการขาย. */
@@ -280,7 +285,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.quotations,
     href: ROUTES.quotations,
     icon: "quotation",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.quotation.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-88 — ใบสั่งขายทุกใบในขอบเขตที่เห็น พร้อมสถานะส่ง SAP; เปิดใบจากหน้าโอกาสการขาย. */
@@ -288,7 +293,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.saleOrders,
     href: ROUTES.saleOrders,
     icon: "saleOrder",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.order.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-82 — เป้ารายเดือนเทียบยอดจริงและพยากรณ์. */
@@ -296,7 +301,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.salesTargets,
     href: ROUTES.salesTargets,
     icon: "salesTarget",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-83 — ยอดขาย อัตราการปิด เหตุผลที่แพ้ ผลงานรายบุคคล (ตามขอบเขตที่เห็น). */
@@ -304,7 +309,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.salesReport,
     href: ROUTES.salesReport,
     icon: "salesReport",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
 
@@ -1078,6 +1083,23 @@ export interface BiMenuDashboard {
   key: string;
   title: string;
 }
+
+/** Every gated CRM entry — P3 "เห็นเมนู CRM" marks each seen or not. */
+export const crmMenuEntries = (): MenuEntry[] =>
+  MENU_ITEMS.filter(
+    (item) =>
+      item.group === messages.nav.crmGroup && Boolean(item.permissions?.length),
+  );
+
+/** Gated entries a permission set opens — the role screen's "what they will see" panel. */
+export const menuEntriesFor = (permissions: readonly string[]): MenuEntry[] =>
+  MENU_ITEMS.filter(
+    (item) =>
+      !item.systemPermissions?.length &&
+      (item.permissions ?? []).some((permission) =>
+        permissions.includes(permission),
+      ),
+  );
 
 /**
  * The menu this session may see (ROLE-06).

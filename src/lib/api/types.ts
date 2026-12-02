@@ -1187,14 +1187,15 @@ export interface CustomerDetail extends CustomerRow {
 
 /** C360-01 — ตัวเลขการ์ดหน้า 360° (GET /customers/:id/summary). */
 export interface CustomerSummary {
-  contacts: number;
-  locations: number;
-  branchCustomers: number;
-  /** null = viewer has no crm.sales.read — hide the card (C360-04). */
+  /** null = viewer cannot open that tab — hide the card (2 ธ.ค. 2569). */
+  contacts: number | null;
+  locations: number | null;
+  branchCustomers: number | null;
+  /** null = viewer cannot open the deals tab — hide the card (C360-04). */
   opportunities: { open: number; openAmount: number } | null;
-  /** null = viewer has no request.read — hide the card (C360-04). */
+  /** null = viewer cannot open the requests tab — hide the card (C360-04). */
   requests: { total: number; open: number | null } | null;
-  /** เคสของลูกค้า — นับชุดเดียวกับแท็บเคส; null เมื่อไม่มี request.read. */
+  /** เคสของลูกค้า — นับชุดเดียวกับแท็บเคส; null เมื่อเปิดแท็บเคสไม่ได้. */
   cases?: { total: number; open: number | null } | null;
   /** C360-02 — cached from SAP by the hourly sync; null = never synced. */
   financials: {
@@ -1816,6 +1817,8 @@ export interface CrmConfig {
   quotationValidityDays: number;
   vatPct: number;
   quotationApprovalTypeCode: string;
+  /** ราคามาตรฐานล้วน (ไม่มีส่วนลด ไม่แก้ราคา margin ผ่าน) อนุมัติทันที ไม่ยื่นคำขอ. */
+  autoApproveStandardPrice?: boolean;
   /** CD-202 — margin ขั้นต่ำต่อประเภทงาน; ประเภทที่ไม่มี = minMarginPct. */
   minMarginByWorkType?: Record<string, number>;
   /** CD-206 — ต้นทุนคู่ค้าจาก SAP ที่เก่ากว่านี้ (วัน) ถูกเตือน. */
