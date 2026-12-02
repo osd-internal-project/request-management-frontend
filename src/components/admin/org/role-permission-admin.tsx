@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { MoreOutlined } from "@ant-design/icons";
+import { DownOutlined, MoreOutlined, RightOutlined } from "@ant-design/icons";
 import {
   Alert,
   App,
@@ -83,7 +83,8 @@ const GROUPS = [
     modules: ["approval", "report", "user", "notification"],
     label: messages.roleAdmin.groups.approvalReport,
   },
-  { key: "crm", modules: ["crm"], label: messages.roleAdmin.groups.crm },
+  // c360 = แท็บหน้าลูกค้า แสดงเป็นปุ่มใต้แถว "ลูกค้า" ในหมวดเดียวกัน
+  { key: "crm", modules: ["crm", "c360"], label: messages.roleAdmin.groups.crm },
   { key: "agent", modules: ["agent"], label: messages.roleAdmin.groups.agent },
   {
     key: "presales",
@@ -249,9 +250,22 @@ export function RolePermissionAdmin({
   const holdsAdmin = checked.some((code) => code.startsWith("admin."));
   const columns = useMemo(() => columnsFor(permissions), [permissions]);
   const [query, setQuery] = useState("");
+  // ทุกหมวดพับไว้ก่อน: เปิดหน้ามาเห็นทั้งบทบาทในจอเดียว แล้วกางเฉพาะหมวดที่จะแก้
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [keycloakOpen, setKeycloakOpen] = useState(false);
   const labels: Readonly<Record<string, string>> =
     messages.roleAdmin.permission;
+
+  function toggleGroup(key: string) {
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
   // ค้นหาด้วยชื่อหน้าจอหรือรหัส — 60 แถวหาด้วยตาไม่ทัน
   const matches = (code: string) => {
     const term = query.trim().toLowerCase();
@@ -564,35 +578,68 @@ export function RolePermissionAdmin({
               onChange={(event) => setQuery(event.target.value)}
             />
 
-            {columns.map((group) => {
-              const rows = group.rows.filter((permission) =>
-                matches(permission.code),
-              );
-              if (!rows.length) return null;
+            <div className="divide-y divide-[var(--app-border-soft)] rounded-lg border border-[var(--app-border-soft)]">
+              {columns.map((group) => {
+                const rows = group.rows.filter((permission) =>
+                  matches(permission.code),
+                );
+                if (!rows.length) return null;
 
-              return (
-                <div key={group.key}>
-                  <Text strong className="text-xs tracking-wide">
-                    {group.label}
-                  </Text>
+                const held = group.rows.filter((permission) =>
+                  checked.includes(permission.code),
+                ).length;
+                // a search opens every group it found something in
+                const open = query.trim() !== "" || openGroups.has(group.key);
 
-                  <RolePermissionMatrix
-                    codes={rows.map((permission) => permission.code)}
-                    checked={checked}
-                    isForbidden={(code) =>
-                      holdsAdmin && FORBIDDEN_WITH_ADMIN.includes(code)
-                    }
-                    onToggle={toggle}
-                  />
+                return (
+                  <section key={group.key}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => toggleGroup(group.key)}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--app-surface-sunken)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--app-primary)]"
+                    >
+                      {open ? (
+                        <DownOutlined aria-hidden className="text-xs text-[var(--app-text-muted)]" />
+                      ) : (
+                        <RightOutlined aria-hidden className="text-xs text-[var(--app-text-muted)]" />
+                      )}
+                      <Text strong className="flex-1">
+                        {group.label}
+                      </Text>
+                      <Text
+                        type="secondary"
+                        className={`text-xs tabular-nums ${held ? "text-[var(--app-primary)]!" : ""}`}
+                      >
+                        {messages.roleAdmin.groupCount(held, group.rows.length)}
+                      </Text>
+                    </button>
 
-                  {group.key === "adminAudit" && holdsAdmin && (
-                    <Paragraph type="secondary" className="mt-2! mb-0! text-xs">
-                      {messages.roleAdmin.adminLocked}
-                    </Paragraph>
-                  )}
-                </div>
-              );
-            })}
+                    {open && (
+                      <div className="px-3 pb-3">
+                        <RolePermissionMatrix
+                          codes={rows.map((permission) => permission.code)}
+                          checked={checked}
+                          isForbidden={(code) =>
+                            holdsAdmin && FORBIDDEN_WITH_ADMIN.includes(code)
+                          }
+                          onToggle={toggle}
+                        />
+
+                        {group.key === "adminAudit" && holdsAdmin && (
+                          <Paragraph
+                            type="secondary"
+                            className="mt-2! mb-0! text-xs"
+                          >
+                            {messages.roleAdmin.adminLocked}
+                          </Paragraph>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
           </Space>
         )}
       </Card>

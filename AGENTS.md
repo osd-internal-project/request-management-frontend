@@ -79,6 +79,8 @@ An approved mock is the spec, not the existing screen: open the mock file, list 
 
 A redesign that drops a tab or section answers, per item, "removed or moved — to where — why" before asking anything; the permission-screen redesign asked "where should visibility go?" when the user asked where it went (30 Nov 2026).
 
+"Let admins adjust X" means a control on the Role screen for every X the user named, checked item by item against their picture before calling it done — the BCD work split only the customer tabs BCD had to lose, so 9 tabs had no permission and the Role screen had no per-tab setting at all (2 Dec 2026).
+
 ## A page must not fetch what its viewer cannot read
 
 Gate every call with `can()` / `canAny()` from `@/lib/session` before making it.
