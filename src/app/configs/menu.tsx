@@ -129,6 +129,25 @@ export interface MenuEntry {
 }
 
 /**
+ * เมนูที่เคยเปิดทุกคนในโค้ด — admin ถอดได้บนหน้าบทบาท (2 ธ.ค. 2569). หน้าเดียวกันตรวจชุดเดียวกัน;
+ * route backend ยัง `@Authenticated` (คุมแค่การเห็นเมนูและหน้า).
+ */
+export const MENU_GATES = {
+  handover: ["crm.handover.read", "crm.deal.manage"],
+  brand: ["crm.brand.read", "crm.campaign.manage"],
+  hrSelf: ["hr.self.read"],
+  hrTeam: ["hr.team.read", "hr.employee.manage"],
+  projects: ["pm.workspace.read", "pm.project.read", "pm.project.manage"],
+  kb: ["kb.article.read", "kb.article.manage"],
+  disbursement: [
+    "disbursement.list.read",
+    "disbursement.read.any",
+    "disbursement.verify",
+    "disbursement.pay",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+/**
  * The navigation from the §16 mockups, each entry tagged with the permission
  * that reveals it.
  */
@@ -271,6 +290,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.handovers,
     href: ROUTES.handovers,
     icon: "handover",
+    permissions: MENU_GATES.handover,
     group: messages.nav.crmGroup,
   },
   {
@@ -327,7 +347,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projects,
     href: ROUTES.projects,
     icon: "project",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 
@@ -402,6 +422,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrMe,
     href: ROUTES.hrMe,
     icon: "hrMe",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-230 — the people below me (supervisors). */
@@ -409,6 +430,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTeam,
     href: ROUTES.hrTeam,
     icon: "hrTeam",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-231 — everyone logs their week. */
@@ -416,6 +438,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTimesheet,
     href: ROUTES.hrTimesheet,
     icon: "hrTimesheet",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-231 — supervisors (and HR) approve or return submitted weeks. */
@@ -423,6 +446,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTimesheetApprovals,
     href: ROUTES.hrTimesheetApprovals,
     icon: "hrTimesheetApproval",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — everyone asks for leave and sees what is left. */
@@ -430,6 +454,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrLeave,
     href: ROUTES.hrLeave,
     icon: "hrLeave",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — supervisors (and HR) decide on leave. */
@@ -437,6 +462,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrLeaveApprovals,
     href: ROUTES.hrLeaveApprovals,
     icon: "hrLeaveApproval",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — who is free when (the backend decides whom one sees). */
@@ -444,6 +470,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrAvailability,
     href: ROUTES.hrAvailability,
     icon: "hrAvailability",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-233 — manday plan against actual (PM, Pricing, HR). */
@@ -654,7 +681,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.disbursementList,
     href: ROUTES.disbursements,
     icon: "disbursementList",
-    permissions: ["request.read"],
+    permissions: MENU_GATES.disbursement,
     group: messages.nav.financeGroup,
   },
   {
@@ -679,6 +706,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kb,
     href: ROUTES.kb,
     icon: "kb",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-260 — drafts waiting for review, and articles due for review. */
@@ -686,6 +714,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kbReview,
     href: ROUTES.kbReview,
     icon: "kbReview",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-262 — closed service jobs waiting to become knowledge. */
@@ -713,6 +742,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kbGaps,
     href: ROUTES.kbGaps,
     icon: "kbGaps",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-259 — process categories, kept by the knowledge owners. */
@@ -744,6 +774,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.brandLibrary,
     href: ROUTES.brandLibrary,
     icon: "brandLibrary",
+    permissions: MENU_GATES.brand,
     group: messages.nav.macomGroup,
   },
   /** CD-274 — ผลแคมเปญถึงรายได้จริง (Data Mart). */
@@ -769,7 +800,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projectWorkload,
     href: ROUTES.projectWorkload,
     icon: "projectWorkload",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 
@@ -778,7 +809,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projectConfigs,
     href: ROUTES.projectConfigs,
     icon: "projectConfig",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 

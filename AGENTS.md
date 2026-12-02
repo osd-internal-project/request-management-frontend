@@ -81,6 +81,8 @@ A redesign that drops a tab or section answers, per item, "removed or moved — 
 
 "Let admins adjust X" means a control on the Role screen for every X the user named, checked item by item against their picture before calling it done — the BCD work split only the customer tabs BCD had to lose, so 9 tabs had no permission and the Role screen had no per-tab setting at all (2 Dec 2026).
 
+"Staff see only X" includes the menus `menu.tsx` opens to everyone (no `permissions`, or `notification.read` / `request.read`): give each its own code instead of listing them as a risk — prod's permission SQL shipped with 16 such menus noted under ความเสี่ยง, and the user had to ask twice (2 Dec 2026).
+
 A deck or any new visual surface runs impeccable's whole path — `init` (PRODUCT.md) → `new-work.md` direction roll → rendered previews the user picks from — before code, and carries only what the brief and the user's picked option name: the CRM booth deck shipped as plain bordered boxes after only `craft-floor.md` was read, with a CR-01…16 slide from an option the user had not chosen (23 Nov 2026).
 
 ## A page must not fetch what its viewer cannot read
