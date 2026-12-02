@@ -5,8 +5,9 @@ import Text from "antd/es/typography/Text";
 import { getProjects } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
 import { HOME_PATH } from "@/lib/routes";
-import { can, getSession } from "@/lib/session";
+import { can, canAny, getSession } from "@/lib/session";
 import { AvailabilityBoard } from "@/components/hr/availability-board";
+import { MENU_GATES } from "@/app/configs/menu";
 
 const m = messages.hr.availability;
 
@@ -20,7 +21,7 @@ function bangkokToday() {
  */
 export default async function AvailabilityPage() {
   const session = await getSession();
-  if (!session) redirect(HOME_PATH);
+  if (!session || !canAny(session, MENU_GATES.hrTeam)) redirect(HOME_PATH);
   const projects = await getProjects({ status: "active" });
   return (
     <div className="space-y-3">

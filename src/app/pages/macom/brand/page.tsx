@@ -1,8 +1,11 @@
+import { redirect } from "next/navigation";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import { BrandLibrary } from "@/components/macom/brand-library";
 import { messages } from "@/lib/messages";
-import { can, getSession } from "@/lib/session";
+import { can, canAny, getSession } from "@/lib/session";
+import { HOME_PATH } from "@/lib/routes";
+import { MENU_GATES } from "@/app/configs/menu";
 
 const m = messages.brand;
 
@@ -13,6 +16,7 @@ const m = messages.brand;
  */
 export default async function BrandLibraryPage() {
   const session = await getSession();
+  if (!canAny(session, MENU_GATES.brand)) redirect(HOME_PATH);
   return (
     <div className="space-y-4">
       <div>
