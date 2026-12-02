@@ -1,33 +1,9 @@
 import { menuEntriesFor, type MenuEntry } from "@/app/configs/menu";
 import type { RoleRow } from "@/lib/api/types";
+import { CUSTOMER_TABS, visibleCustomerTabs } from "@/lib/customer-tabs";
 import { messages } from "@/lib/messages";
 
 const mp = messages.roleAdmin.preview;
-
-/**
- * Customer-detail tabs and the right each needs — mirrors the gates in
- * `components/crm/customers/customer-detail.tsx`; `null` = every viewer.
- */
-const CUSTOMER_TABS: readonly { label: string; needs: string | null }[] = [
-  { label: mp.tabs.contacts, needs: null },
-  { label: mp.tabs.addresses, needs: null },
-  { label: mp.tabs.groups, needs: null },
-  { label: mp.tabs.accountPlan, needs: "crm.keeper.read" },
-  { label: mp.tabs.opportunities, needs: "crm.deal.read" },
-  { label: mp.tabs.quotations, needs: "crm.quotation.read" },
-  { label: mp.tabs.pricingExceptions, needs: "crm.sales.read" },
-  { label: mp.tabs.versions, needs: "crm.sales.read" },
-  { label: mp.tabs.installed, needs: "service.asset.read" },
-  { label: mp.tabs.saleOrders, needs: "crm.order.read" },
-  { label: mp.tabs.requests, needs: "request.read" },
-  { label: mp.tabs.contracts, needs: null },
-  { label: mp.tabs.projects, needs: null },
-  { label: mp.tabs.cases, needs: "request.read" },
-  { label: mp.tabs.history, needs: null },
-  { label: mp.tabs.timeline, needs: null },
-  { label: mp.tabs.kyc, needs: null },
-  { label: mp.tabs.financials, needs: "crm.customer.financial.read" },
-];
 
 const AGENT_JOBS: readonly { label: string; read: string }[] = [
   { label: mp.agentJobs.find, read: "agent.find.read" },
@@ -70,10 +46,14 @@ export function previewOf(permissions: readonly string[]): Preview {
   }
   const can = (code: string | null) =>
     code === null || permissions.includes(code);
+  const visibleTabs = visibleCustomerTabs(permissions);
   return {
     menus: [...groups].map(([group, entries]) => ({ group, entries })),
     customerTabs: permissions.includes("crm.customer.read")
-      ? CUSTOMER_TABS.map((tab) => ({ label: tab.label, seen: can(tab.needs) }))
+      ? CUSTOMER_TABS.map((tab) => ({
+          label: tab.label,
+          seen: visibleTabs.has(tab.key),
+        }))
       : [],
     agents: AGENT_JOBS.map((job) => ({
       label: job.label,
