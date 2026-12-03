@@ -215,6 +215,11 @@ export function LeadList({
               render: (name: string, row) => (
                 <div>
                   <Link href={ROUTES.leadDetail(row.id)}>{name}</Link>
+                  {row.leadCode && (
+                    <Text type="secondary" className="block text-xs">
+                      {row.leadCode}
+                    </Text>
+                  )}
                   {row.customer && (
                     <Link href={ROUTES.customerDetail(row.customer.id)}>
                       <Text type="secondary" className="block text-xs">
@@ -229,7 +234,7 @@ export function LeadList({
               title: m.columns.contact,
               dataIndex: "contactName",
               render: (contactName: string | null, row) =>
-                [contactName, row.phone, row.email]
+                [contactName, row.phone, row.mobile, row.email]
                   .filter(Boolean)
                   .join(" · ") || "—",
             },
