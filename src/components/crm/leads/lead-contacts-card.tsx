@@ -13,6 +13,7 @@ import {
   Form,
   Input,
   Modal,
+  Tag,
   Tooltip,
 } from "antd";
 import Text from "antd/es/typography/Text";
@@ -33,7 +34,9 @@ interface ContactValues {
   name: string;
   position?: string;
   phone?: string;
+  mobile?: string;
   email?: string;
+  is_decision_maker?: boolean;
   is_primary?: boolean;
 }
 
@@ -50,7 +53,9 @@ function body(values: ContactValues, isPrimary: boolean) {
     name: values.name.trim(),
     position: values.position?.trim() || undefined,
     phone: values.phone?.trim() || undefined,
+    mobile: values.mobile?.trim() || undefined,
     email: values.email?.trim() || undefined,
+    ...(values.is_decision_maker ? { is_decision_maker: true } : {}),
     ...(isPrimary ? { is_primary: true } : {}),
   });
 }
@@ -87,7 +92,9 @@ export function LeadContactsCard({
           name: nameOf(contact),
           position: contact.position ?? undefined,
           phone: contact.phone ?? undefined,
+          mobile: contact.mobile ?? undefined,
           email: contact.email ?? undefined,
+          is_decision_maker: contact.isDecisionMaker,
         },
         true,
       ),
@@ -158,6 +165,11 @@ export function LeadContactsCard({
                       <span className="text-amber-500">★</span>
                     </Tooltip>
                   )}
+                  {contact.isDecisionMaker && (
+                    <Tag color="blue" bordered={false} className="ml-1 text-xs">
+                      {mc.decisionMaker}
+                    </Tag>
+                  )}
                 </div>
                 {contact.position && (
                   <Text type="secondary" className="block">
@@ -170,6 +182,7 @@ export function LeadContactsCard({
                   </div>
                 )}
                 {contact.phone && <div>{contact.phone}</div>}
+                {contact.mobile && <div>{contact.mobile}</div>}
               </div>
               {editable && (
                 <Dropdown
@@ -302,7 +315,9 @@ function ContactModal({
           name: contact ? (contact.name ?? leadName) : "",
           position: contact?.position ?? "",
           phone: contact?.phone ?? "",
+          mobile: contact?.mobile ?? "",
           email: contact?.email ?? "",
+          is_decision_maker: contact?.isDecisionMaker ?? false,
           is_primary: false,
         }}
       >
@@ -322,6 +337,9 @@ function ContactModal({
           <Form.Item name="phone" label={mc.fields.phone}>
             <Input maxLength={50} inputMode="tel" />
           </Form.Item>
+          <Form.Item name="mobile" label={mc.fields.mobile}>
+            <Input maxLength={50} inputMode="tel" />
+          </Form.Item>
           <Form.Item
             name="email"
             label={mc.fields.email}
@@ -330,6 +348,13 @@ function ContactModal({
             <Input maxLength={255} inputMode="email" />
           </Form.Item>
         </div>
+        <Form.Item
+          name="is_decision_maker"
+          valuePropName="checked"
+          className="mb-2!"
+        >
+          <Checkbox>{mc.fields.isDecisionMaker}</Checkbox>
+        </Form.Item>
         {first ? (
           <Text type="secondary" className="text-xs">
             {mc.firstIsPrimary}

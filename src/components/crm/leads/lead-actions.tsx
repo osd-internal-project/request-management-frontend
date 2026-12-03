@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   App,
+  Checkbox,
   Col,
   Divider,
   Form,
@@ -46,8 +47,11 @@ export interface LeadFormValues {
   contact_name?: string | null;
   contact_position?: string | null;
   phone?: string | null;
+  mobile?: string | null;
   email?: string | null;
+  contact_is_decision_maker?: boolean | null;
   source_code?: string | null;
+  source_detail?: string | null;
   /** CD-71 — รหัสแคมเปญ; ว่าง = ไม่ผูก. */
   campaign_code?: string | null;
   note?: string | null;
@@ -72,8 +76,11 @@ export function leadToFormValues(lead: LeadRow): LeadFormValues {
     contact_name: lead.contactName,
     contact_position: lead.contactPosition,
     phone: lead.phone,
+    mobile: lead.mobile,
     email: lead.email,
+    contact_is_decision_maker: lead.contactIsDecisionMaker ?? false,
     source_code: lead.sourceCode,
+    source_detail: lead.sourceDetail,
     campaign_code: lead.campaign?.code ?? null,
     note: lead.note,
     name_en: lead.nameEn,
@@ -211,6 +218,14 @@ export function LeadFormModal({
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
+            <Form.Item name="source_detail" label={m.form.sourceDetail}>
+              <Input
+                maxLength={120}
+                placeholder={m.form.sourceDetailPlaceholder}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
             <Form.Item
               name="campaign_code"
               label={messages.campaigns.leadField}
@@ -252,12 +267,27 @@ export function LeadFormModal({
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
+            <Form.Item name="mobile" label={m.form.mobile}>
+              <Input maxLength={50} inputMode="tel" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
             <Form.Item
               name="email"
               label={m.form.email}
               rules={[{ type: "email", message: m.form.emailInvalid }]}
             >
               <Input maxLength={255} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="contact_is_decision_maker"
+              valuePropName="checked"
+              label=" "
+              colon={false}
+            >
+              <Checkbox>{m.form.contactIsDecisionMaker}</Checkbox>
             </Form.Item>
           </Col>
           <Col span={24}>
