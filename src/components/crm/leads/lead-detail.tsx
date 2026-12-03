@@ -33,6 +33,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   MailOutlined,
+  MobileOutlined,
   PhoneOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
@@ -286,6 +287,11 @@ export function LeadDetailView({
             {lead.name}
           </Title>
           <Space size={6} wrap>
+            {lead.leadCode && (
+              <Text type="secondary" className="text-xs">
+                {lead.leadCode}
+              </Text>
+            )}
             <Tag color={m.statusColor[lead.status]}>
               {m.status[lead.status] ?? lead.status}
             </Tag>
@@ -393,6 +399,11 @@ export function LeadDetailView({
                     {lead.contactPosition}
                   </Text>
                 )}
+                {lead.contactIsDecisionMaker && (
+                  <Tag color="blue" bordered={false} className="mt-1 text-xs">
+                    {md.contactCard.decisionMaker}
+                  </Tag>
+                )}
               </div>
             </div>
             <div className="mt-3 space-y-1 text-xs">
@@ -412,6 +423,12 @@ export function LeadDetailView({
                 <div className="flex items-start gap-2">
                   <PhoneOutlined className="mt-0.5 text-gray-400" />
                   <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+                </div>
+              )}
+              {lead.mobile && (
+                <div className="flex items-start gap-2">
+                  <MobileOutlined className="mt-0.5 text-gray-400" />
+                  <a href={`tel:${lead.mobile}`}>{lead.mobile}</a>
                 </div>
               )}
             </div>
@@ -530,6 +547,11 @@ export function LeadDetailView({
                       <Descriptions.Item label={m.columns.source}>
                         {dash(lead.sourceCode)}
                       </Descriptions.Item>
+                      {lead.sourceDetail && (
+                        <Descriptions.Item label={md.fields.sourceDetail}>
+                          {lead.sourceDetail}
+                        </Descriptions.Item>
+                      )}
                       <Descriptions.Item label={md.fields.customer}>
                         {lead.customer ? (
                           <Link href={ROUTES.customerDetail(lead.customer.id)}>
@@ -559,6 +581,11 @@ export function LeadDetailView({
                           "—"
                         )}
                       </Descriptions.Item>
+                      {lead.convertedAt && (
+                        <Descriptions.Item label={md.fields.convertedAt}>
+                          {formatWhen(lead.convertedAt)}
+                        </Descriptions.Item>
+                      )}
                       <Descriptions.Item
                         label={md.fields.updatedAt}
                         span="filled"
