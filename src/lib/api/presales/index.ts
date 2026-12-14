@@ -426,6 +426,24 @@ export async function getDealSolutions(
   return apiGet(`opportunities/${opportunityId}/solutions`);
 }
 
+/** CD-297 — what a submitted Pre-Sales request is about, by request id. */
+export interface DealPresalesRequest {
+  requestId: string;
+  title: string;
+  projectTypeCode: string | null;
+  projectTypeName: string | null;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT" | null;
+  customerBudget: string | null;
+  expectedCloseDate: string | null;
+  requiredDate: string | null;
+}
+
+export async function getDealPresalesRequests(
+  opportunityId: string,
+): Promise<ApiResult<DealPresalesRequest[]>> {
+  return apiGet(`opportunities/${opportunityId}/presales-requests`);
+}
+
 /** CD-133 — the contract request's assumptions, from the deal's approved Solution. */
 export interface ContractAssumptions {
   solution: { id: string; title: string; versionNo: number } | null;

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CostCenterSelect } from "./cost-center-select";
+import { ProjectTypeSelect } from "./project-type-select";
 import {
   Alert,
   App,
@@ -45,7 +46,7 @@ import {
   isRequiredDoc,
   isSensitiveField,
 } from "@/lib/api/types";
-import type { ClientResult } from "@/lib/api/client";
+import { failureText, type ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
@@ -369,7 +370,7 @@ export function RequestForm({
     });
 
     if (!created.ok) {
-      setError(created.message);
+      setError(failureText(created));
       return null;
     }
 
@@ -497,7 +498,7 @@ export function RequestForm({
             minute: "2-digit",
           }),
         );
-      } else setError(saved.message);
+      } else setError(failureText(saved));
     }
 
     setBusy(false);
@@ -571,7 +572,7 @@ export function RequestForm({
         return;
       }
 
-      setError(sent.message);
+      setError(failureText(sent));
     }
 
     setBusy(false);
@@ -1074,6 +1075,10 @@ function kindInput(
 
   if (property["x-options-source"] === "cost_centers") {
     return <CostCenterSelect value={text} onChange={onChange} />;
+  }
+  // CD-297 — ประเภทโครงการของคำขอ Pre-Sales
+  if (property["x-options-source"] === "presales_project_types") {
+    return <ProjectTypeSelect value={text} onChange={onChange} />;
   }
 
   switch (kind) {

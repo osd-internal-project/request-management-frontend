@@ -2410,11 +2410,9 @@ export const messages = {
     assigneeLabel: "ผู้ดำเนินการ",
     createdAt: "สร้างเมื่อ",
     cancelReasonLabel: "เหตุผลการยกเลิก",
-    infoTitle: "ข้อมูลคำขอ",
     requester: "ผู้ยื่น",
     submittedAt: "ยื่นเมื่อ",
     reference: "อ้างอิง",
-    attachments: (count: number) => `เอกสารแนบ (${count})`,
     noFile: "ไม่มีไฟล์ — บันทึกไว้ก่อนเปิดใช้การเก็บไฟล์",
     timelineTitle: "ไทม์ไลน์ (บันทึกทุกการเปลี่ยนสถานะ)",
     timelineEmpty: "ยังไม่มีการเปลี่ยนสถานะ",
@@ -2483,9 +2481,75 @@ export const messages = {
       "approval.requested": "ขออนุมัติ",
       "sla.breached": "เกินกำหนด SLA",
       "sla.response_overdue": "ตอบรับช้ากว่ากำหนด",
+      "request.edited": "แก้ไขข้อมูล",
+      "request.edit_acknowledged": "รับทราบการแก้ไข",
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
+    edit: {
+      /* §16 หน้าที่ 4 names this box "ข้อมูลคำขอ"; the suffix says who edits it. */
+      requestCardTitle: "ข้อมูลคำขอ · ผู้ขอแก้ได้",
+      workCardTitle: "ผลงาน · ผู้รับแก้ได้",
+      editButton: "แก้ไข",
+      requestModalTitle: "แก้ไขคำขอ",
+      workModalTitle: "แก้ไขผลงาน",
+      save: "บันทึกการแก้ไข",
+      close: "ปิด",
+      saved: "บันทึกการแก้ไขแล้ว",
+      requestLiveHint:
+        "ผู้รับงานจะได้รับแจ้ง และไทม์ไลน์เก็บค่าเดิมของทุกช่องที่แก้ไว้",
+      workLiveHint: "งานแจ้งเสร็จแล้ว ผู้ขอจะได้รับแจ้งทุกครั้งที่แก้",
+      /* A draft another screen raised, or a returned request, is fixed here before sending. */
+      requestDraftHint: "แก้แล้วกดบันทึก จากนั้นกดยื่นคำขอที่ด้านบนของหน้า",
+      lockReason: {
+        bound: "ใบเบิกใช้ช่องนี้ แก้หลังส่งไม่ได้",
+        approval_condition: "สายอนุมัติใช้ช่องนี้เป็นเงื่อนไข แก้หลังส่งไม่ได้",
+        computed: "ระบบคำนวณจากช่องอื่น",
+      } as Record<string, string>,
+      lockedPendingApproval: "ล็อกระหว่างรออนุมัติ",
+      lockedFinished: "ล็อกแล้ว งานจบ",
+      stale: "มีคนบันทึกคำขอนี้หลังจากที่คุณเปิดดู ค่าที่คุณแก้ยังไม่ถูกบันทึก",
+      staleReload: "โหลดข้อมูลล่าสุด",
+      editedTag: "แก้ไขแล้ว",
+      editedBefore: (value: string) => `ค่าเดิม: ${value}`,
+      editedSensitive: "แก้ไขหลังส่ง ช่องนี้ไม่เก็บค่าเดิม",
+      bannerByRequester: (name: string) => `${name} แก้ไขคำขอหลังคุณรับงาน`,
+      bannerByReceiver: (name: string) => `${name} แก้ไขผลงานหลังแจ้งเสร็จ`,
+      bannerFields: (count: number) => `${count} ช่อง`,
+      bannerFilesAdded: (count: number) => `แนบ ${count} ไฟล์`,
+      bannerFilesRemoved: (count: number) => `ลบ ${count} ไฟล์`,
+      bannerAt: (at: string) => `ล่าสุด ${at}`,
+      viewChanges: "ดูการเปลี่ยนแปลง",
+      acknowledge: "รับทราบ",
+      acknowledged: "รับทราบแล้ว",
+      confirmCompleteTitle: "ผู้ขอแก้ไขคำขอที่คุณยังไม่ได้ดู",
+      confirmCompleteBody: (count: number) =>
+        `มีการแก้ไข ${count} ครั้งหลังคุณรับงาน ดูในไทม์ไลน์ก่อนแจ้งเสร็จได้`,
+      confirmCompleteOk: "แจ้งเสร็จเลย",
+      saveDraft: "บันทึกร่าง",
+      draftSaved: "บันทึกร่างแล้ว",
+      requestFiles: (count: number) => `เอกสารของผู้ขอ (${count})`,
+      workFiles: (count: number) => `ไฟล์ผลงาน (${count})`,
+      noFiles: "ยังไม่มีไฟล์",
+      attachWork: "แนบไฟล์ผลงาน",
+      removeFile: "ลบไฟล์",
+      removeFileConfirm: (name: string) => `ลบไฟล์ ${name}`,
+      timelineRequester: (count: number) => `ผู้ขอแก้ไข ${count} รายการ`,
+      timelineReceiver: (count: number) => `ผู้รับแก้ไขผลงาน ${count} รายการ`,
+      fileAdded: (name: string) => `แนบไฟล์ ${name}`,
+      fileRemoved: (name: string) => `ลบไฟล์ ${name}`,
+      sensitiveValue: "ช่องข้อมูลลับ ไม่แสดงค่า",
+      rows: (count: number) => `${count} แถว`,
+      /** Columns a draft or returned edit may change besides the form. */
+      settings: {
+        severity: "ระดับความรุนแรง",
+        ref_type: "ประเภทอ้างอิง",
+        ref_id: "เลขอ้างอิง",
+        receiver_user_id: "ผู้รับเรื่อง",
+        receiver_org_unit_id: "ทีมผู้รับ",
+      } as Record<string, string>,
+    },
   },
 
   /** APV-06 (CD-45) */
@@ -4259,6 +4323,12 @@ export const messages = {
     dueIn: (text: string) => `เหลือ ${text}`,
     /** A finished request whose clock stopped inside its SLA (`state: met`). */
     onTime: "ทันกำหนด",
+    /** Finished late; the type has no hour budget to measure the overrun by. */
+    late: "เกินกำหนด",
+    /** Finished late: working time past the SLA budget, fixed at the finish. */
+    lateByWork: (text: string) => `เกิน ${text} (เวลาทำงาน)`,
+    /** An imported request with no clock: Mon–Fri days past its due date. */
+    lateByWorkdays: (days: number) => `เกิน ${days} วันทำงาน`,
     /** REQ-02 issues the number at submit, so a draft has none yet. */
     noNumber: "ยังไม่ออกเลข",
     /** Shown under the assignee when the ticket was handed on from someone else. */
@@ -4557,6 +4627,31 @@ export const messages = {
   /** CD-53 — กติกาแจ้งเตือนจากเหตุการณ์ ต่อบริษัท. */
   /** CD-132 — ออกแบบ Solution (Pre-Sales) */
   presales: {
+    /** CD-297 — คำขอ Pre-Sales */
+    requests: {
+      priority: {
+        LOW: "ต่ำ",
+        MEDIUM: "ปานกลาง",
+        HIGH: "สูง",
+        URGENT: "เร่งด่วน",
+      } as Record<string, string>,
+      requiredBy: (date: string) => `ต้องการ ${date}`,
+    },
+    /** CD-297 — ประเภทโครงการที่ฟอร์มคำขอ Pre-Sales ให้เลือก */
+    projectTypes: {
+      title: "ประเภทโครงการ (คำขอ Pre-Sales)",
+      hint: "รายการที่ฟอร์ม \"ขอ Solution\" ให้เลือก · หนึ่งดีลขอได้หลายคำขอ แยกตามประเภทโครงการ · ปิดใช้งานแทนการลบ เพราะคำขอเก่ายังอ้างถึงอยู่",
+      code: "รหัส",
+      name: "ชื่อ",
+      active: "ใช้งาน",
+      inactive: "ปิดใช้งาน",
+      add: "เพิ่มประเภทโครงการ",
+      save: "บันทึก",
+      saved: "บันทึกแล้ว",
+      empty: "ยังไม่มีประเภทโครงการ",
+      codeHint: "ตัวพิมพ์ใหญ่ ตัวเลข และ _ ไม่เกิน 30 ตัว แก้ภายหลังไม่ได้",
+      pick: "เลือกประเภทโครงการ",
+    },
     title: "ออกแบบ Solution",
     /** CD-198 — handoff 3 Pre-Sales → Pricing */
     quotation: {
@@ -8613,9 +8708,10 @@ export const messages = {
         solutions: {
           title: "Solution (Pre-Sales)",
           design: "แบบ Solution",
+          subject: "หัวข้อ",
           raise: "ขอ Solution และประเมินต้นทุน",
           empty:
-            "ยังไม่ได้ขอ Solution — ต้องกรอกความต้องการ ขอบเขต ไซต์ กำหนดเวลา ผู้ตัดสินใจ และกรอบงบประมาณให้ครบจึงยื่นได้",
+            "ยังไม่ได้ขอ Solution — หนึ่งดีลขอได้หลายคำขอ แยกตามประเภทโครงการ · ต้องกรอกหัวข้อ ประเภทโครงการ ความสำคัญ วันที่ต้องการ ความต้องการ ขอบเขต ไซต์ กำหนดเวลา ผู้ตัดสินใจ และกรอบงบประมาณให้ครบจึงยื่นได้",
           cannotRaise: "คุณยังยื่นคำขอ Solution ไม่ได้ — ติดต่อผู้ดูแลระบบ",
           draftNo: "(ร่าง)",
           columns: {

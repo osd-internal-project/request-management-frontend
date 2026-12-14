@@ -738,6 +738,10 @@ export interface RequestDetail extends Omit<
   stepRuns?: RequestStepRun[];
   /** Where `advance` may go from the current step; null without a flow. */
   flow_moves?: FlowMoves | null;
+  /** Sent back as `expected_updated_at` so a save over someone else's answers `REQ_STALE`. */
+  updatedAt?: string;
+  /** Who may edit which side now, from the rules the save routes run. */
+  edit_rules?: EditRules;
   attachments?: RequestAttachment[];
   events?: RequestEventRow[];
   comments?: RequestComment[];
@@ -754,6 +758,40 @@ export interface RequestAttachment {
   mimeType: string;
   sizeBytes: number;
   deletedAt: string | null;
+  /** Splits the requester's documents from the work's files on the detail page. */
+  uploadedById?: string | null;
+}
+
+/** Why a field keeps its submitted value: another module reads it, a ladder tests it, or it is computed. */
+export type LockReason = "bound" | "approval_condition" | "computed";
+
+export interface EditRules {
+  requester_can_edit: boolean;
+  receiver_can_edit: boolean;
+  /** Filled only while the requester edits a request already sent. */
+  locked_fields: Record<string, LockReason>;
+}
+
+/** Whose data an edit touched: the request's (form, documents) or the work's. */
+export type EditSide = "requester" | "receiver";
+
+/** One changed answer in a `request.edited` event; a sensitive one carries no values. */
+export interface FieldChange {
+  field: string;
+  title: string;
+  before?: unknown;
+  after?: unknown;
+  sensitive?: true;
+}
+
+/** `RequestEvent.data` of `request.edited`. */
+export interface RequestEditData {
+  side: EditSide;
+  /** The request's status when it was edited. */
+  status: string;
+  fields?: FieldChange[];
+  files_added?: string[];
+  files_removed?: string[];
 }
 
 /**
@@ -801,6 +839,8 @@ export interface RequestRow {
   refId: string | null;
   status: string;
   dueAt: string | null;
+  /** When the work was done — the badge measures a finished request here, never today. */
+  completedAt?: string | null;
   createdAt: string;
   requestType?: { name: string };
   /**
@@ -811,6 +851,8 @@ export interface RequestRow {
     state: string;
     dueAt: string | null;
     breachedAt?: string | null;
+    /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
+    overrunMs?: number | null;
     /** CD-67 — the response clock, cases only. */
     responseDueAt?: string | null;
     respondedAt?: string | null;
