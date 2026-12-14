@@ -230,6 +230,7 @@ export const ROUTES = {
   /** เอกสารบริษัท — ระบบภายนอกดึงไปผ่าน External API. */
   adminDocuments: `${HOME_PATH}/admin/documents`,
   adminErpSync: `${HOME_PATH}/admin/erp-sync`,
+  adminMigration: `${HOME_PATH}/admin/migration`,
   /** REQ-02 — รูปแบบเลขรันของทุกชนิดเอกสาร. */
   adminRunNumbers: `${HOME_PATH}/admin/run-numbers`,
   /** CD-18 PM — โครงการ. */

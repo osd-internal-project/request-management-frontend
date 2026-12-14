@@ -52,6 +52,7 @@ export type MenuIconKey =
   | "crmSettings"
   | "apiKey"
   | "erpSync"
+  | "migration"
   | "runNumber"
   | "dashboard"
   | "myTask"
@@ -1041,6 +1042,15 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     href: ROUTES.adminErpSync,
     icon: "erpSync",
     permissions: ["admin.integration.manage"],
+    group: messages.nav.adminGroup,
+    section: messages.nav.adminSectionIntegrations,
+  },
+  /** หน้า migrate ข้อมูลเดิม (14 ธ.ค. 2569) — ทางเดียวของการย้ายข้อมูลจากระบบเดิม. */
+  {
+    label: messages.nav.adminMigration,
+    href: ROUTES.adminMigration,
+    icon: "migration",
+    permissions: ["admin.migration.manage"],
     group: messages.nav.adminGroup,
     section: messages.nav.adminSectionIntegrations,
   },
