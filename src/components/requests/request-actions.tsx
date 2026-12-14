@@ -23,6 +23,7 @@ import { failureText } from "@/lib/api/client";
 import type { CodedLabel, FlowMoves } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
+import { personPickLabel } from "@/lib/person-label";
 import {
   ReasonDialog,
   type ReasonAction,
@@ -474,7 +475,12 @@ export function AssignDialog({
   onClose,
 }: {
   readonly requestId: string;
-  readonly people: { id: string; displayName: string; username: string }[];
+  readonly people: {
+    id: string;
+    displayName: string;
+    username: string;
+    employeeId?: string | null;
+  }[];
   readonly open: boolean;
   readonly onClose: () => void;
 }) {
@@ -517,7 +523,7 @@ export function AssignDialog({
         placeholder={messages.requestDetail.assignPlaceholder}
         options={people.map((person) => ({
           value: person.id,
-          label: `${person.displayName} · ${person.username}`,
+          label: personPickLabel(person),
         }))}
       />
     </Modal>

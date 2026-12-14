@@ -10,6 +10,7 @@ import {
 } from "@ant-design/icons";
 import type { RequestEditData, RequestEventRow } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId } from "@/lib/person-label";
 import { editDataOf, valueText } from "@/components/requests/request-edits";
 
 /** Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.` */
@@ -114,7 +115,9 @@ export function RequestTimeline({
         const actor =
           event.actorLabel === "system"
             ? messages.requestDetail.system
-            : (event.actor?.displayName ?? messages.requestDetail.system);
+            : event.actor
+              ? nameWithEmployeeId(event.actor)
+              : messages.requestDetail.system;
         const edit = editDataOf(event);
         const label = edit
           ? editTitle(edit)

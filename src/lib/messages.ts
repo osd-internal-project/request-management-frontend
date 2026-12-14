@@ -4181,6 +4181,12 @@ export const messages = {
       H8X7: "8x7 — นับเฉพาะเวลาทำการ ทุกวัน",
       H8X5: "8x5 — นับเฉพาะเวลาทำการ วันทำงาน",
     } as Record<string, string>,
+    /** When the clock starts — a case type (ระดับความรุนแรง) always counts from ยื่น. */
+    slaStartsAt: "เริ่มนับ",
+    slaStart: {
+      SUBMIT: "ตอนยื่นคำขอ",
+      RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
+    } as Record<string, string>,
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
     /* REQ-03 — `อ้างอิงโอกาสการขาย` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
@@ -4227,6 +4233,11 @@ export const messages = {
     save: "บันทึก",
     saved: "บันทึกแล้ว",
     endBeforeStart: "เวลาปิดต้องอยู่หลังเวลาเปิด",
+    breakStart: "พักเที่ยง เริ่ม",
+    breakEnd: "พักเที่ยง ถึง",
+    /** The break is not counted by the SLA clock, so 08:30–17:30 with 12:00–13:00 off is an 8-hour day. */
+    breakHint: "SLA ไม่นับช่วงพัก เว้นว่างทั้งสองช่อง = ไม่มีพัก",
+    breakInvalid: "เวลาพักต้องใส่ทั้งเริ่มและถึง และอยู่ในช่วงเวลาเปิด–ปิด",
     days: ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"],
   },
 
@@ -4283,7 +4294,8 @@ export const messages = {
     /** The badge beside it: how many are actually waiting on this person. */
     awaitingMe: "รอคุณตัดสิน",
     emptyIncoming: "ไม่มีคำขอที่ส่งมาให้คุณ",
-    search: "ค้นหาเลขที่ / ลูกค้า / โอกาสการขาย",
+    /** What `q` actually matches: number, reference, and the requester/receiver/assignee (14 Dec 2026). */
+    search: "ค้นหาเลขที่ / อ้างอิง / ชื่อ / อีเมล / รหัสพนักงาน",
     filterStatus: "สถานะ",
     filterType: "ประเภท",
     /**
@@ -4318,7 +4330,13 @@ export const messages = {
       "หน้านี้แสดงเฉพาะงานที่คุณเกี่ยวข้อง — คำขอของฉัน คำขอที่ฉันรับเรื่อง และคำขอที่รออนุมัติจากฉัน",
     empty: "ยังไม่มีคำขอ",
     emptyApprovals: "ไม่มีรายการรออนุมัติ",
-    clockPaused: "นาฬิกาหยุด",
+    /** A stopped clock with no hour budget to read. */
+    clockPaused: "หยุด",
+    /** Stopped with budget left / already past it — the figure is frozen while stopped. */
+    pausedLeft: (text: string) => `หยุด / เหลือ ${text}`,
+    pausedOver: (text: string) => `หยุด / เกิน ${text}`,
+    /** The type counts from receipt and no one has received it yet. */
+    waitingBudget: (text: string) => `รอรับ / งบ ${text}`,
     overdueBy: (text: string) => `เกิน ${text}`,
     dueIn: (text: string) => `เหลือ ${text}`,
     /** A finished request whose clock stopped inside its SLA (`state: met`). */

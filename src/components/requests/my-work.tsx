@@ -114,9 +114,14 @@ export function requestColumns(now: number, session: Session | null = null) {
       title: messages.myWork.columns.requester,
       key: "requester",
       render: (_: unknown, row: RequestRow) => (
-        <span className="text-xs">
-          {row.requester?.displayName ?? <Text type="secondary">—</Text>}
-        </span>
+        row.requester ? (
+          <span className="text-xs">
+            <div>{row.requester.displayName}</div>
+            <EmployeeIdLine id={row.requester.employeeId} />
+          </span>
+        ) : (
+          <Text type="secondary">—</Text>
+        )
       ),
     },
     /*
@@ -138,6 +143,7 @@ export function requestColumns(now: number, session: Session | null = null) {
         return (
           <span className="text-xs">
             <div>{holder.displayName}</div>
+            <EmployeeIdLine id={holder.employeeId} />
             {handedOn && (
               <Text type="secondary" className="text-xs">
                 {messages.myWork.handedFrom(row.receiver!.displayName)}
@@ -326,7 +332,7 @@ export function MyWork({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onSearch={(value) => apply("q", value.trim() || undefined)}
-          style={{ width: 260 }}
+          style={{ width: 340 }}
         />
         {/*
           No `allowClear`: clearing would leave the box blank while the server
@@ -439,5 +445,15 @@ export function MyWork({
         ]}
       />
     </Card>
+  );
+}
+
+/** HR's staff number under a name, small and quiet; nothing for accounts without one. */
+function EmployeeIdLine({ id }: { id?: string | null }) {
+  if (!id) return null;
+  return (
+    <Text type="secondary" className="block text-xs">
+      {id}
+    </Text>
   );
 }

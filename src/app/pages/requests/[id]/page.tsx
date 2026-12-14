@@ -46,6 +46,7 @@ import { DisbursementPanel } from "@/components/disbursement/disbursement-panel"
 import { ChatRecordContext } from "@/components/layout/chat/chat-record-context";
 import { ContractRequestPackageCard } from "@/components/legal/contract-request-package-card";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId, personPickLabel } from "@/lib/person-label";
 import { getAllDirectoryUsers } from "@/lib/api/users";
 import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { subtreeIds } from "@/lib/org/org-tree";
@@ -301,7 +302,7 @@ export default async function RequestDetailPage({
           )
           .map((person) => ({
             id: person.id,
-            label: `${person.displayName} · ${person.username}`,
+            label: personPickLabel(person),
           }));
       })()
     : null;
@@ -850,7 +851,7 @@ export default async function RequestDetailPage({
                       title: `${messages.requestDetail.chainStep(step.stepNo)} · ${step.approverRole}`,
                       description: (
                         <span className="text-xs">
-                          {step.approver?.displayName ?? "—"}
+                          {step.approver ? nameWithEmployeeId(step.approver) : "—"}
                           {" · "}
                           {step.status === "skipped"
                             ? messages.requestDetail.stepSkipped(
@@ -1241,7 +1242,12 @@ function PersonCell({ person }: { person: RequestPerson }) {
 
   return (
     <div className="text-xs">
-      <div>{person.displayName}</div>
+      <div>
+        {person.displayName}
+        {person.employeeId && (
+          <Text type="secondary"> · {person.employeeId}</Text>
+        )}
+      </div>
       {role && <Text type="secondary">{role}</Text>}
       {role && contact && <br />}
       {contact && <Text type="secondary">{contact}</Text>}

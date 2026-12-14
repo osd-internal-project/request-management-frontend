@@ -8,6 +8,7 @@ import Title from "antd/es/typography/Title";
 import Paragraph from "antd/es/typography/Paragraph";
 import {
   SLA_COVERAGES,
+  SLA_STARTS,
   type DirectoryUser,
   type OrgUnitNode,
   type RequestType,
@@ -124,6 +125,18 @@ export function TypeDetailForm({
               options={SLA_COVERAGES.map((value) => ({
                 value,
                 label: messages.requestTypes.coverage[value],
+              }))}
+            />
+          </div>
+          <div className="mt-2 flex max-w-xl items-center gap-2">
+            <Text className="shrink-0">{messages.requestTypes.slaStartsAt}</Text>
+            <SearchSelect
+              className="min-w-0 flex-1"
+              value={draft.slaStart}
+              onChange={(slaStart) => onChange({ slaStart })}
+              options={SLA_STARTS.map((value) => ({
+                value,
+                label: messages.requestTypes.slaStart[value],
               }))}
             />
           </div>
