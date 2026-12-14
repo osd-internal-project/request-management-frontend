@@ -180,6 +180,7 @@ export interface OrgMember {
   id: string;
   username: string;
   displayName: string;
+  employeeId: string | null;
   firstName?: string;
   lastName?: string;
   roles: { id: string; code: string; name: string; source: string }[];
