@@ -46,7 +46,7 @@ import {
   isRequiredDoc,
   isSensitiveField,
 } from "@/lib/api/types";
-import type { ClientResult } from "@/lib/api/client";
+import { failureText, type ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
@@ -370,7 +370,7 @@ export function RequestForm({
     });
 
     if (!created.ok) {
-      setError(created.message);
+      setError(failureText(created));
       return null;
     }
 
@@ -498,7 +498,7 @@ export function RequestForm({
             minute: "2-digit",
           }),
         );
-      } else setError(saved.message);
+      } else setError(failureText(saved));
     }
 
     setBusy(false);
@@ -572,7 +572,7 @@ export function RequestForm({
         return;
       }
 
-      setError(sent.message);
+      setError(failureText(sent));
     }
 
     setBusy(false);

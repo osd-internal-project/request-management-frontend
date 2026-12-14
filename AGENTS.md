@@ -58,7 +58,7 @@ The rules are in
 and apply here unchanged: never take one side of a conflict whole, read
 `git show --remerge-diff HEAD` before committing a merge, and keep the diff to
 the task. The frontend check before calling a change done is
-`npx tsc --noEmit` plus `yarn build` — and every page that calls an endpoint
+`npx tsc --noEmit` plus `yarn build` — unless the user chose to skip the build; that choice stands through the deploy, so never re-run it on my own (14 Dec 2026, build started on "deploy" after the user had said skip, disk 2.3 GB → 627 MB) — and every page that calls an endpoint
 you changed, not only the page you were asked about.
 
 ## Screens

@@ -136,3 +136,20 @@ export function adminApi<T>(path: string, init?: RequestInit) {
 export function appApi<T>(path: string, init?: RequestInit) {
   return send<T>("app", path, init);
 }
+
+/**
+ * A failure as one line the person can act on: the message plus each field the
+ * backend named in `details` (e.g. `REQ_FIELD_MISSING` lists the blank ones).
+ */
+export function failureText(result: {
+  message?: string;
+  details?: readonly { field: string; reason: string }[];
+}): string {
+  const text = result.message ?? messages.common.loadError;
+  return result.details?.length
+    ? messages.common.withDetails(
+        text,
+        result.details.map((detail) => detail.reason).join(", "),
+      )
+    : text;
+}

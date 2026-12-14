@@ -1,11 +1,13 @@
-import { Alert, Card, Collapse, Descriptions, Steps, Tag } from "antd";
+import { Alert, Card, Collapse, Descriptions, Steps, Tag, Tooltip } from "antd";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
 import { getRequest, getRequestTree } from "@/lib/api/requests";
 import type {
+  FieldChange,
   FormSchema,
   FormSchemaProperty,
+  RequestAttachment,
   RequestDetail,
   RequestPerson,
 } from "@/lib/api/types";
@@ -13,10 +15,8 @@ import {
   booleanLabelsOf,
   fieldKindOf,
   fieldOrder,
-  hasStoredFile,
   missingRequiredSubRequests,
 } from "@/lib/api/types";
-import { attachmentFileUrl } from "@/lib/api/client-requests";
 import { RequestActions } from "@/components/requests/request-actions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -51,6 +51,50 @@ import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { subtreeIds } from "@/lib/org/org-tree";
 import { DraftAttachments } from "@/components/requests/draft-attachments";
 import { STATUS_COLOR } from "@/components/requests/status";
+import { EditBanner } from "@/components/requests/edit-banner";
+import { RequestEditButton } from "@/components/requests/request-edit-button";
+import {
+  RequestFileList,
+  WorkFileUpload,
+} from "@/components/requests/request-files";
+import {
+  originalValues,
+  pendingEdits,
+  summarize,
+  valueText,
+  viewerSideOf,
+} from "@/components/requests/request-edits";
+
+/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569). */
+const REQUESTER_LIVE = ["submitted", "in_progress", "on_hold"];
+const FINISHED = ["approved", "rejected", "closed", "cancelled"];
+/** Comments stop once a request is over (14 ธ.ค. 2569). */
+const TERMINAL = ["rejected", "closed", "cancelled"];
+
+/** Why a side's card offers no [แก้ไข], for the person who would otherwise edit it. */
+function lockNote(status: string): string | null {
+  if (status === "pending_approval") {
+    return messages.requestDetail.edit.lockedPendingApproval;
+  }
+  return FINISHED.includes(status) || status === "completed"
+    ? messages.requestDetail.edit.lockedFinished
+    : null;
+}
+
+/**
+ * The requester's documents: anything filed under a document code, anything
+ * they uploaded, and rows from before `uploadedById` was read. The rest is the work's.
+ */
+function isRequesterFile(
+  file: RequestAttachment,
+  requesterId: string | undefined,
+): boolean {
+  return (
+    file.docCode !== null ||
+    !file.uploadedById ||
+    file.uploadedById === requesterId
+  );
+}
 
 /**
  * Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.`
@@ -132,12 +176,6 @@ function answerText(property: FormSchemaProperty, value: unknown): string {
   }
 
   return String(value);
-}
-
-function fileSize(bytes: number): string {
-  return bytes >= 1_048_576
-    ? `${(bytes / 1_048_576).toFixed(1)} MB`
-    : `${Math.max(Math.round(bytes / 1024), 1)} KB`;
 }
 
 /** What happened at a rung, read off the step's status (the stored decision is a verb). */
@@ -342,6 +380,57 @@ export default async function RequestDetailPage({
     (entry) => !entry.deletedAt,
   );
 
+  /*
+    Each side edits its own data; the other side is told until it says "seen".
+    `edit_rules` comes from the same checks the save routes run.
+  */
+  const editRules = request.edit_rules;
+  const viewerSide = viewerSideOf(request, viewerId);
+  const unread = pendingEdits(events, viewerSide);
+  const unreadSummary = unread.length ? summarize(unread) : null;
+  const requesterOriginals = originalValues(events, "requester");
+  const receiverOriginals = originalValues(events, "receiver");
+  const requesterFiles = attachments.filter((file) =>
+    isRequesterFile(file, request.requesterId),
+  );
+  const workFiles = attachments.filter(
+    (file) => !isRequesterFile(file, request.requesterId),
+  );
+  const requesterCanEdit =
+    editRules?.requester_can_edit ??
+    (["draft", "returned"].includes(request.status) &&
+      request.requesterId === viewerId);
+  const receiverCanEdit = editRules?.receiver_can_edit ?? false;
+  const requesterLive =
+    requesterCanEdit && REQUESTER_LIVE.includes(request.status);
+  const requesterRemovable = requesterCanEdit
+    ? requesterFiles
+        .filter(
+          (file) =>
+            !REQUESTER_LIVE.includes(request.status) ||
+            file.uploadedById === viewerId,
+        )
+        .map((file) => file.id)
+    : [];
+  const workRemovable = receiverCanEdit
+    ? workFiles
+        .filter((file) => file.uploadedById === viewerId)
+        .map((file) => file.id)
+    : [];
+  const hasReceiverAnswers =
+    Boolean(receiverSchema) &&
+    Object.keys(request.receiverFormData ?? {}).length > 0;
+  const showWorkCard =
+    hasReceiverAnswers || workFiles.length > 0 || receiverCanEdit;
+  const requesterLock =
+    viewerSide === "requester" && !requesterCanEdit
+      ? lockNote(request.status)
+      : null;
+  const receiverLock =
+    viewerSide === "receiver" && !receiverCanEdit
+      ? lockNote(request.status)
+      : null;
+
   // Only what the header already shows: no form values, prices or comments go to the assistant.
   const chatTitle = messages.chat.context.requestTitle(
     request.requestNo ?? messages.myWork.status.draft,
@@ -404,6 +493,7 @@ export default async function RequestDetailPage({
           flowMoves,
           stepNames,
           receiverChoices,
+          unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}
       />
@@ -494,6 +584,42 @@ export default async function RequestDetailPage({
         </span>
       </div>
 
+      {unreadSummary && (
+        <EditBanner
+          requestId={request.id}
+          title={
+            viewerSide === "receiver"
+              ? messages.requestDetail.edit.bannerByRequester(
+                  unreadSummary.actorName,
+                )
+              : messages.requestDetail.edit.bannerByReceiver(
+                  unreadSummary.actorName,
+                )
+          }
+          description={[
+            unreadSummary.fields
+              ? messages.requestDetail.edit.bannerFields(unreadSummary.fields)
+              : null,
+            unreadSummary.filesAdded
+              ? messages.requestDetail.edit.bannerFilesAdded(
+                  unreadSummary.filesAdded,
+                )
+              : null,
+            unreadSummary.filesRemoved
+              ? messages.requestDetail.edit.bannerFilesRemoved(
+                  unreadSummary.filesRemoved,
+                )
+              : null,
+            unreadSummary.at
+              ? messages.requestDetail.edit.bannerAt(when(unreadSummary.at))
+              : null,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          changesAnchor={viewerSide === "receiver" ? "request-card" : "work-card"}
+        />
+      )}
+
       {flowSteps.length > 0 && (
         <RequestStepper
           steps={flowSteps}
@@ -536,9 +662,75 @@ export default async function RequestDetailPage({
             against the viewer's own id.
           */}
 
+          {/*
+            The two sides of the ticket, each with the data its own side edits:
+            what was asked (the requester's form and documents) and what was
+            done (the receiver's answers and the work's files).
+          */}
           <div>
-            <Card title={messages.requestDetail.infoTitle} size="small">
-              <RequestFacts request={request} withheldSet={withheldSet} />
+            <Card
+              id="request-card"
+              className="scroll-mt-4"
+              title={messages.requestDetail.edit.requestCardTitle}
+              size="small"
+              extra={
+                requesterCanEdit && request.requestType?.formSchema ? (
+                  <RequestEditButton
+                    requestId={request.id}
+                    side="requester"
+                    schema={request.requestType.formSchema}
+                    values={request.formData ?? {}}
+                    lockedFields={editRules?.locked_fields ?? {}}
+                    updatedAt={request.updatedAt}
+                    hint={
+                      requesterLive
+                        ? messages.requestDetail.edit.requestLiveHint
+                        : messages.requestDetail.edit.requestDraftHint
+                    }
+                  />
+                ) : requesterLock ? (
+                  <Text type="secondary" className="text-xs">
+                    {requesterLock}
+                  </Text>
+                ) : null
+              }
+            >
+              <div className="flex flex-col gap-4">
+                <RequestFacts
+                  request={request}
+                  withheldSet={withheldSet}
+                  originals={requesterOriginals}
+                />
+                <div>
+                  <p className="mb-1 text-sm font-medium text-gray-500">
+                    {messages.requestDetail.edit.requestFiles(
+                      requesterFiles.length,
+                    )}
+                  </p>
+                  <RequestFileList
+                    requestId={request.id}
+                    side="requester"
+                    files={requesterFiles}
+                    removableIds={requesterRemovable}
+                  />
+                  {/* A draft another screen raised has no form to attach its documents from. */}
+                  {requesterCanEdit && (
+                    <DraftAttachments
+                      requestId={request.id}
+                      requiredDocs={
+                        (request.status === "draft"
+                          ? undefined
+                          : request.typeSnapshot?.requiredDocs) ??
+                        request.requestType?.requiredDocs ??
+                        []
+                      }
+                      attachedCodes={attachments
+                        .map((entry) => entry.docCode)
+                        .filter((code): code is string => Boolean(code))}
+                    />
+                  )}
+                </div>
+              </div>
             </Card>
           </div>
           {/*
@@ -547,64 +739,59 @@ export default async function RequestDetailPage({
             completed request that shows only what was requested asks them to
             approve something they cannot see.
           */}
-          <div>
-            {receiverSchema &&
-              Object.keys(request.receiverFormData ?? {}).length > 0 && (
-                <Card
-                  title={messages.requestDetail.receiverFormTitle}
-                  size="small"
-                >
-                  <SchemaAnswers
-                    schema={receiverSchema}
-                    answers={request.receiverFormData ?? {}}
-                    withheldSet={withheldSet}
-                  />
-                </Card>
-              )}
-          </div>
-          <div>
-            <Card
-              title={messages.requestDetail.attachments(attachments.length)}
-              size="small"
-            >
-              <ul className="divide-y divide-black/5">
-                {attachments.map((entry) => (
-                  <li key={entry.id} className="py-2 text-sm">
-                    {hasStoredFile(entry) ? (
-                      <a href={attachmentFileUrl(request.id, entry.id)}>
-                        {entry.fileName}
-                      </a>
-                    ) : (
-                      entry.fileName
-                    )}{" "}
-                    <Text type="secondary">· {fileSize(entry.sizeBytes)}</Text>
-                    {!hasStoredFile(entry) && (
-                      <Text type="secondary" className="block text-xs">
-                        {messages.requestDetail.noFile}
-                      </Text>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {/* A draft another screen raised has no form to attach its documents from. */}
-              {["draft", "returned"].includes(request.status) &&
-                request.requesterId === viewerId && (
-                  <DraftAttachments
-                    requestId={request.id}
-                    requiredDocs={
-                      (request.status === "returned"
-                        ? request.typeSnapshot?.requiredDocs
-                        : undefined) ??
-                      request.requestType?.requiredDocs ??
-                      []
-                    }
-                    attachedCodes={attachments
-                      .map((entry) => entry.docCode)
-                      .filter((code): code is string => Boolean(code))}
-                  />
-                )}
-            </Card>
-          </div>
+          {showWorkCard && (
+            <div>
+              <Card
+                id="work-card"
+                className="scroll-mt-4"
+                title={messages.requestDetail.edit.workCardTitle}
+                size="small"
+                extra={
+                  receiverCanEdit &&
+                  request.status === "completed" &&
+                  receiverSchema &&
+                  !isFlowV2 ? (
+                    <RequestEditButton
+                      requestId={request.id}
+                      side="receiver"
+                      schema={receiverSchema}
+                      values={request.receiverFormData ?? {}}
+                      lockedFields={{}}
+                      updatedAt={request.updatedAt}
+                      hint={messages.requestDetail.edit.workLiveHint}
+                    />
+                  ) : receiverLock ? (
+                    <Text type="secondary" className="text-xs">
+                      {receiverLock}
+                    </Text>
+                  ) : null
+                }
+              >
+                <div className="flex flex-col gap-4">
+                  {receiverSchema && hasReceiverAnswers && (
+                    <SchemaAnswers
+                      schema={receiverSchema}
+                      answers={request.receiverFormData ?? {}}
+                      withheldSet={withheldSet}
+                      originals={receiverOriginals}
+                    />
+                  )}
+                  <div>
+                    <p className="mb-1 text-sm font-medium text-gray-500">
+                      {messages.requestDetail.edit.workFiles(workFiles.length)}
+                    </p>
+                    <RequestFileList
+                      requestId={request.id}
+                      side="receiver"
+                      files={workFiles}
+                      removableIds={workRemovable}
+                    />
+                    {receiverCanEdit && <WorkFileUpload requestId={request.id} />}
+                  </div>
+                </div>
+              </Card>
+            </div>
+          )}
           {/*
             H2.2 ข้อ 4 — the chain this request sits in. Above the timeline
             because it is about what the request *is*, and the timeline is
@@ -619,6 +806,8 @@ export default async function RequestDetailPage({
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
                   blocked={missingSubRequests > 0}
+                  updatedAt={request.updatedAt}
+                  unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />
               )}
           </div>
@@ -637,7 +826,7 @@ export default async function RequestDetailPage({
               <RequestComments
                 requestId={request.id}
                 comments={request.comments ?? []}
-                canComment={involved}
+                canComment={involved && !TERMINAL.includes(request.status)}
               />
             </Card>
           </div>
@@ -764,12 +953,15 @@ function AnswerField({
   property,
   answers,
   withheldSet,
+  original,
 }: {
   readonly name: string;
   readonly property: FormSchemaProperty;
   readonly answers: Record<string, unknown>;
   /** From `withheldFields`; null falls back to "absent = withheld". */
   readonly withheldSet: ReadonlySet<string> | null;
+  /** Set when this answer changed after submit: its first change, old value included. */
+  readonly original?: FieldChange;
 }) {
   const withheld =
     !(name in answers) && (withheldSet ? withheldSet.has(name) : true);
@@ -794,6 +986,7 @@ function AnswerField({
                 <span className="text-sm font-medium text-gray-500">
                   {label}
                   {rows > 0 && ` · ${messages.requestDetail.tableRows(rows)}`}
+                  {original && <EditedTag original={original} />}
                 </span>
               ),
               children: <FormAnswer property={property} value={value} />,
@@ -806,13 +999,34 @@ function AnswerField({
 
   return (
     <div>
-      <p className="text-sm font-medium text-gray-500">{label}</p>
+      <p className="text-sm font-medium text-gray-500">
+        {label}
+        {original && <EditedTag original={original} />}
+      </p>
       {withheld ? (
         <Text type="secondary">{messages.requestDetail.masked}</Text>
       ) : (
         <FormAnswer property={property} value={value} />
       )}
     </div>
+  );
+}
+
+/** "แก้ไขแล้ว" beside a label; the tooltip names the value it replaced. */
+function EditedTag({ original }: { readonly original: FieldChange }) {
+  const m = messages.requestDetail.edit;
+  return (
+    <Tooltip
+      title={
+        original.sensitive
+          ? m.editedSensitive
+          : m.editedBefore(valueText(original.before))
+      }
+    >
+      <Tag className="ml-2! align-middle" bordered={false}>
+        {m.editedTag}
+      </Tag>
+    </Tooltip>
   );
 }
 
@@ -828,10 +1042,12 @@ function SchemaAnswers({
   schema,
   answers,
   withheldSet,
+  originals,
 }: {
   schema: FormSchema;
   answers: Record<string, unknown>;
   withheldSet: ReadonlySet<string> | null;
+  originals?: ReadonlyMap<string, FieldChange>;
 }) {
   return (
     <div className="grid sm:grid-cols-1 md:grid-cols-3 gap-4">
@@ -842,6 +1058,7 @@ function SchemaAnswers({
           property={property}
           answers={answers}
           withheldSet={withheldSet}
+          original={originals?.get(name)}
         />
       ))}
     </div>
@@ -916,9 +1133,11 @@ function FormAnswer({
 function RequestFacts({
   request,
   withheldSet,
+  originals,
 }: {
   request: RequestDetail;
   withheldSet: ReadonlySet<string> | null;
+  originals?: ReadonlyMap<string, FieldChange>;
 }) {
   const properties = request.requestType?.formSchema?.properties ?? {};
   const formData = request.formData ?? {};
@@ -969,6 +1188,7 @@ function RequestFacts({
           property={property}
           answers={formData}
           withheldSet={withheldSet}
+          original={originals?.get(name)}
         />
       ))}
     </div>

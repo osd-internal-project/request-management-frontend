@@ -46,6 +46,8 @@ export function saveDraft(
     receiver_user_id?: string | null;
     receiver_org_unit_id?: string;
     severity?: RequestSeverity | null;
+    /** The `updatedAt` this edit started from; stale → `REQ_STALE`. */
+    expected_updated_at?: string;
   },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}`, {
@@ -170,6 +172,50 @@ export function removeAttachment(
 ): Promise<ClientResult<void>> {
   return appApi<void>(`requests/${id}/attachments/${attachmentId}`, {
     method: "DELETE",
+  });
+}
+
+/** A file of the work, attached by whoever carries it; no document code. */
+export function uploadWorkAttachment(
+  id: string,
+  file: File,
+): Promise<ClientResult<RequestAttachment>> {
+  const form = new FormData();
+  form.append("file", file);
+
+  return appApi<RequestAttachment>(`requests/${id}/work-attachments`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function removeWorkAttachment(
+  id: string,
+  attachmentId: string,
+): Promise<ClientResult<void>> {
+  return appApi<void>(`requests/${id}/work-attachments/${attachmentId}`, {
+    method: "DELETE",
+  });
+}
+
+/** The receiver form saved without finishing: a draft, or a correction once completed. */
+export function saveReceiverForm(
+  id: string,
+  data: Record<string, unknown>,
+  expectedUpdatedAt?: string,
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver-form`, {
+    method: "PATCH",
+    body: JSON.stringify({ data, expected_updated_at: expectedUpdatedAt }),
+  });
+}
+
+/** The viewer has seen the other side's edits; clears the banner. */
+export function acknowledgeEdits(
+  id: string,
+): Promise<ClientResult<{ acknowledged: true }>> {
+  return appApi<{ acknowledged: true }>(`requests/${id}/edits/ack`, {
+    method: "POST",
   });
 }
 
