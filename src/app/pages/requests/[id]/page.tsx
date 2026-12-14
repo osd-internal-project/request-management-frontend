@@ -28,9 +28,13 @@ import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
 import { ResponseClock, SeverityTag } from "@/components/requests/severity";
 import { can, getSession, type Session } from "@/lib/session";
-import { getSolutionForRequest } from "@/lib/api/presales";
+import {
+  getPresalesRequestStatus,
+  getSolutionForRequest,
+} from "@/lib/api/presales";
 import { getQuotationApproval } from "@/lib/api/pricing";
 import { DiscountImpactCard } from "@/components/pricing/discount-impact-card";
+import { PresalesStatusCard } from "@/components/presales/presales-status-card";
 import { SolutionStartCard } from "@/components/presales/solution-start-card";
 import {
   getContractRequestPackage,
@@ -176,11 +180,14 @@ export default async function RequestDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [result, session, treeResult] = await Promise.all([
-    getRequest(id),
-    getSession(),
-    getRequestTree(id),
-  ]);
+  const [result, session, treeResult, presalesStatusResult] =
+    await Promise.all([
+      getRequest(id),
+      getSession(),
+      getRequestTree(id),
+      // CD-298 — a "ขอ Solution" request shows its Pre-Sales status; any other answers "not one".
+      getPresalesRequestStatus(id),
+    ]);
   // CD-132 — Pre-Sales starts (or reopens) the Solution from its request.
   const solutionResult = can(session, "presales.solution.manage")
     ? await getSolutionForRequest(id)
@@ -420,6 +427,14 @@ export default async function RequestDetailPage({
       )}
 
       {discountResult?.ok && <DiscountImpactCard view={discountResult.data} />}
+
+      {presalesStatusResult.ok &&
+        presalesStatusResult.data.is_presales_request && (
+          <PresalesStatusCard
+            view={presalesStatusResult.data}
+            canManage={can(session, "presales.solution.manage")}
+          />
+        )}
 
       {solutionResult?.ok && (
         <SolutionStartCard view={{ ...solutionResult.data, requestId: id }} />
