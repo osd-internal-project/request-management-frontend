@@ -4,6 +4,7 @@ import type {
   RequiredDoc,
   SeverityTargets,
   SlaCoverage,
+  SlaStart,
   SubRequestTypeRule,
 } from "@/lib/api/types";
 import { rowsFromSchema, toSchema, type FieldRow } from "./schema-rows";
@@ -11,11 +12,15 @@ import { rowsFromSchema, toSchema, type FieldRow } from "./schema-rows";
 /** A type without a coverage counts the clock round the clock, as the backend does. */
 export const DEFAULT_COVERAGE: SlaCoverage = "H24X7";
 
+/** A type without a start counts from the first receive, as the backend does. */
+export const DEFAULT_SLA_START: SlaStart = "RECEIVE";
+
 /** Everything the รายละเอียด tab edits, held as one value until บันทึก. */
 export interface TypeDraft {
   readonly name: string;
   readonly slaHours: number | null;
   readonly coverage: SlaCoverage;
+  readonly slaStart: SlaStart;
   /** CD-67 — set = a case type in the company being edited. */
   readonly severityTargets: SeverityTargets | null;
   readonly receiver: string | null;
@@ -35,6 +40,7 @@ export function draftFrom(type: RequestType | undefined): TypeDraft {
     name: type?.name ?? "",
     slaHours: type?.slaHours ?? null,
     coverage: type?.slaCoverage ?? DEFAULT_COVERAGE,
+    slaStart: type?.slaStartsAt ?? DEFAULT_SLA_START,
     severityTargets: type?.severityTargets ?? null,
     receiver: type?.receiverOrgUnitId ?? null,
     fixedReceiver: type?.receiverUserId ?? null,
@@ -55,6 +61,7 @@ export function draftToPatch(draft: TypeDraft): Record<string, unknown> {
     form_schema: toSchema(draft.rows),
     ...(draft.slaHours === null ? {} : { sla_hours: draft.slaHours }),
     sla_coverage: draft.coverage,
+    sla_starts_at: draft.slaStart,
     // Sent even when null: unticking the case box has to reach the server.
     severity_targets: draft.severityTargets,
     // `null` clears the receiver's form; an empty editor means the type has

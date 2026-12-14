@@ -22,12 +22,18 @@ function workGap(ms: number): string {
   return minutes ? `${hours} ชม. ${minutes} นาที` : `${hours} ชม.`;
 }
 
+/** A budget in whole working days when it divides by the 8-hour day the types are set in. */
+function budgetText(ms: number): string {
+  const hours = ms / 3_600_000;
+  return Number.isInteger(hours) && hours % 8 === 0 ? `${hours / 8} วัน` : workGap(ms);
+}
+
 /**
  * The `ครบกำหนด` badge (§16 หน้าที่ 2 column, หน้าที่ 4 header).
  *
- * Three states, because that is what the clock actually has: stopped while the
- * request sits with its requester, past due, or counting down. Showing a
- * deadline for a paused clock would be a lie — the time is not running.
+ * A stopped clock shows the budget it still owes (frozen, not counting down),
+ * never a deadline — the time is not running. A running one shows past due or
+ * counting down; a finished one its fixed verdict.
  *
  * `now` is passed in rather than read here: reading the clock during render
  * makes the same row render differently on an incidental re-render, so the
@@ -45,6 +51,12 @@ export function DueCell({ row, now }: { row: Deadline; now: number }) {
   switch (verdict.kind) {
     case "paused":
       return <Tag>{messages.myWork.clockPaused}</Tag>;
+    case "waiting":
+      return <Tag>{messages.myWork.waitingBudget(budgetText(verdict.budgetMs))}</Tag>;
+    case "paused_left":
+      return <Tag color="green">{messages.myWork.pausedLeft(workGap(verdict.leftMs))}</Tag>;
+    case "paused_over":
+      return <Tag color="red">{messages.myWork.pausedOver(workGap(verdict.overMs))}</Tag>;
     case "on_time":
       return <Tag color="green">{messages.myWork.onTime}</Tag>;
     case "late":

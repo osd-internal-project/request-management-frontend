@@ -58,6 +58,7 @@ import type {
 } from "@/lib/api/types";
 import { REQUEST_SEVERITIES } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { personPickLabel } from "@/lib/person-label";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import { buildUnitTree, subtreeIds } from "@/lib/org/org-tree";
 import { ROUTES } from "@/lib/routes";
@@ -678,7 +679,7 @@ export function RequestForm({
                     ? [{ value: fixedReceiver.id, label: fixedReceiver.displayName }]
                     : receiverCandidates.map((person) => ({
                         value: person.id,
-                        label: `${person.displayName} · ${person.username}`,
+                        label: personPickLabel(person),
                       }))
                 }
               />

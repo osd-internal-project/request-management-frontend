@@ -7,6 +7,7 @@ import { SendOutlined } from "@ant-design/icons";
 import { addComment } from "@/lib/api/client-requests";
 import type { RequestComment } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId } from "@/lib/person-label";
 
 /** Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.` */
 function when(iso: string): string {
@@ -113,8 +114,9 @@ export function RequestComments({
       {thread.length ? (
         <ul className="m-0 max-h-80 list-none space-y-2 overflow-y-auto p-0 pr-1">
           {thread.map((comment) => {
-            const author =
-              comment.author?.displayName ?? messages.requestDetail.system;
+            const author = comment.author
+              ? nameWithEmployeeId(comment.author)
+              : messages.requestDetail.system;
 
             return (
               <li

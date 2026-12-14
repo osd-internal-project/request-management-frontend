@@ -381,6 +381,8 @@ export interface RequestType {
   slaHours?: number | null;
   /** How much of the clock counts — see `SlaCoverage` on the backend. */
   slaCoverage?: SlaCoverage;
+  /** When the clock starts counting — see `SlaStart` on the backend. */
+  slaStartsAt?: SlaStart;
   /**
    * Groups allowed to raise this type, each covering its subtree.
    * **Empty means every group may** — that is the default, not "nobody".
@@ -549,6 +551,9 @@ export interface HolidayCalendarRow {
   name: string;
   workdayStartMinute: number;
   workdayEndMinute: number;
+  /** Lunch break inside the window; null = none. */
+  breakStartMinute?: number | null;
+  breakEndMinute?: number | null;
   workingWeekdays: number[];
   holidays: string[];
 }
@@ -557,6 +562,11 @@ export interface HolidayCalendarRow {
 export const SLA_COVERAGES = ["H24X7", "H8X7", "H8X5"] as const;
 
 export type SlaCoverage = (typeof SLA_COVERAGES)[number];
+
+/** When the work clock starts: at ยื่น, or at the first รับ/มอบหมาย (the backend default). */
+export const SLA_STARTS = ["SUBMIT", "RECEIVE"] as const;
+
+export type SlaStart = (typeof SLA_STARTS)[number];
 
 /**
  * REQ-07 — one line of the append-only timeline.
@@ -576,7 +586,7 @@ export interface RequestEventRow {
   data: Record<string, unknown> | null;
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
-  actor?: { displayName: string } | null;
+  actor?: { displayName: string; employeeId?: string | null } | null;
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */
@@ -597,7 +607,7 @@ export interface RequestDetailStep {
    * without its reason sends them hunting in the other column.
    */
   note: string | null;
-  approver: { displayName: string } | null;
+  approver: { displayName: string; employeeId?: string | null } | null;
   /** `any`: one candidate decides; `all`: every candidate approves. */
   mode?: "any" | "all";
   /** `reject_or_return` lets an approval go without a note. */
@@ -612,7 +622,7 @@ export interface RequestComment {
   id: string;
   body: string;
   createdAt: string;
-  author: { displayName: string } | null;
+  author: { displayName: string; employeeId?: string | null } | null;
 }
 
 /** One node of the สายคำขอ panel. */
@@ -658,6 +668,8 @@ export interface RequestTree {
 export interface RequestPerson {
   id: string;
   displayName: string;
+  /** HR's staff number, e.g. `EMP-094`; null for accounts without one. */
+  employeeId?: string | null;
   position: string | null;
   email: string | null;
   extension: string | null;
@@ -825,7 +837,7 @@ export interface RequestRow {
   requestNo: string | null;
   typeCode: string;
   /** Who raised it — only the scope-wide list has a use for this. */
-  requester?: { id: string; displayName: string };
+  requester?: { id: string; displayName: string; employeeId?: string | null };
   /**
    * Who the ticket was handed to, and who is carrying it now.
    *
@@ -833,8 +845,8 @@ export interface RequestRow {
    * not declared here, so the column that should have shown them read `—`
    * while the answer sat unread in the response.
    */
-  receiver?: { id: string; displayName: string } | null;
-  assignee?: { id: string; displayName: string } | null;
+  receiver?: { id: string; displayName: string; employeeId?: string | null } | null;
+  assignee?: { id: string; displayName: string; employeeId?: string | null } | null;
   refType: string | null;
   refId: string | null;
   status: string;
@@ -853,6 +865,8 @@ export interface RequestRow {
     breachedAt?: string | null;
     /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
     overrunMs?: number | null;
+    /** Set for a `paused` clock with an hour budget; `remainingMs` < 0 once past it. */
+    paused?: { budgetMs: number; remainingMs: number; started: boolean } | null;
     /** CD-67 — the response clock, cases only. */
     responseDueAt?: string | null;
     respondedAt?: string | null;
