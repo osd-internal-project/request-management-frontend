@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CostCenterSelect } from "./cost-center-select";
+import { ProjectTypeSelect } from "./project-type-select";
 import {
   Alert,
   App,
@@ -1074,6 +1075,10 @@ function kindInput(
 
   if (property["x-options-source"] === "cost_centers") {
     return <CostCenterSelect value={text} onChange={onChange} />;
+  }
+  // CD-297 — ประเภทโครงการของคำขอ Pre-Sales
+  if (property["x-options-source"] === "presales_project_types") {
+    return <ProjectTypeSelect value={text} onChange={onChange} />;
   }
 
   switch (kind) {

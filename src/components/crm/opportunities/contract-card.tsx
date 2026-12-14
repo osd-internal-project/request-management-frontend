@@ -5,7 +5,7 @@ import { Button, Card, Empty, Space, Table, Tag } from "antd";
 import Text from "antd/es/typography/Text";
 import dayjs from "dayjs";
 import type { RequestRow } from "@/lib/api/types";
-import type { DealSolution } from "@/lib/api/presales";
+import type { DealPresalesRequest, DealSolution } from "@/lib/api/presales";
 import { APPROVAL_COLOR } from "@/components/presales/solution-workspace";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
@@ -21,6 +21,8 @@ export interface RequestCardLabels {
   readonly draftNo: string;
   /** CD-132 — heading of the design column, when `designs` is given. */
   readonly design?: string;
+  /** CD-297 — heading of the subject column, when `briefs` is given. */
+  readonly subject?: string;
   readonly columns: {
     readonly no: string;
     readonly stage: string;
@@ -44,6 +46,14 @@ const STAGE: Record<string, { color: string }> = {
   cancelled: { color: "default" },
 };
 
+/** CD-297 — how loudly a Pre-Sales request's priority shows on the deal. */
+const PRIORITY_COLOR: Record<string, string> = {
+  LOW: "default",
+  MEDIUM: "blue",
+  HIGH: "orange",
+  URGENT: "red",
+};
+
 /**
  * CD-81 — ประสานงานสัญญา from the deal: ask Legal to draft or amend a contract
  * and follow the draft here, without opening the legal module. The requests
@@ -57,6 +67,7 @@ export function ContractCard({
   requests,
   labels: m = contractLabels,
   designs,
+  briefs,
   prefillFromSolution = false,
 }: {
   readonly opportunityCode: string;
@@ -68,6 +79,8 @@ export function ContractCard({
   readonly labels?: RequestCardLabels;
   /** CD-132 — the Solution Pre-Sales designed from each request, by request id. */
   readonly designs?: Record<string, DealSolution>;
+  /** CD-297 — what each Pre-Sales request is about, by request id (submitted ones). */
+  readonly briefs?: Record<string, DealPresalesRequest>;
   /** CD-133 — fill the new request from the deal's approved Solution. */
   readonly prefillFromSolution?: boolean;
 }) {
@@ -103,6 +116,42 @@ export function ContractCard({
                 </Link>
               ),
             },
+            ...(briefs
+              ? [
+                  {
+                    title: m.subject,
+                    key: "subject",
+                    render: (_: unknown, row: RequestRow) => {
+                      const brief = briefs[row.id];
+                      if (!brief) return "—";
+                      return (
+                        <Space size={4} wrap>
+                          <span>{brief.title}</span>
+                          {brief.projectTypeCode && (
+                            <Tag>
+                              {brief.projectTypeName ?? brief.projectTypeCode}
+                            </Tag>
+                          )}
+                          {brief.priority && (
+                            <Tag color={PRIORITY_COLOR[brief.priority]}>
+                              {messages.presales.requests.priority[
+                                brief.priority
+                              ]}
+                            </Tag>
+                          )}
+                          {brief.requiredDate && (
+                            <Text type="secondary" className="text-xs">
+                              {messages.presales.requests.requiredBy(
+                                dayjs(brief.requiredDate).format("DD/MM/YY"),
+                              )}
+                            </Text>
+                          )}
+                        </Space>
+                      );
+                    },
+                  },
+                ]
+              : []),
             {
               title: m.columns.stage,
               dataIndex: "status",
