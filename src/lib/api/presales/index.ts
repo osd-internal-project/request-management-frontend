@@ -436,6 +436,43 @@ export interface DealPresalesRequest {
   customerBudget: string | null;
   expectedCloseDate: string | null;
   requiredDate: string | null;
+  /** CD-298 — one of the spec's fourteen status names. */
+  status: string;
+}
+
+/** CD-298 — where a Pre-Sales request stands, with its history. */
+export interface PresalesStatusEvent {
+  id: string;
+  kind: "gate" | "phase" | "action";
+  fromValue: string | null;
+  toValue: string;
+  note: string | null;
+  source: "workflow" | "user";
+  actorUserId: string | null;
+  actorLabel: string | null;
+  createdAt: string;
+}
+
+export interface PresalesRequestStatus {
+  is_presales_request: true;
+  request_id: string;
+  status: string;
+  gate: string | null;
+  work_phase: string | null;
+  can_set_phase: boolean;
+  /** The gate buttons this person may press; OSD Workflow decides the outcome. */
+  actions: { action: string; note_required: boolean }[];
+  /** A button pressed that the workflow has not answered yet. */
+  pending_action: string | null;
+  history: PresalesStatusEvent[];
+}
+
+export async function getPresalesRequestStatus(
+  requestId: string,
+): Promise<
+  ApiResult<PresalesRequestStatus | { is_presales_request: false }>
+> {
+  return apiGet(`presales/requests/${requestId}/status`);
 }
 
 export async function getDealPresalesRequests(

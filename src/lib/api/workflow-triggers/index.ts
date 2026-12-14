@@ -19,7 +19,7 @@ export interface WorkflowTriggerEvent {
 }
 
 export type WorkflowTriggerFilterKind =
-  "request_type" | "lead_status" | "email_intent";
+  "request_type" | "lead_status" | "email_intent" | "presales_action";
 
 export type WorkflowStartStatus = "pending" | "sending" | "started" | "dead";
 
