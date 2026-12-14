@@ -1239,13 +1239,22 @@ export type OpportunityStage =
 
 export interface LeadRow {
   id: string;
+  /** รหัส Lead `LEAD-{prefix}-xxxxxx` — `null` เฉพาะใบที่ยังไม่ได้เลข */
+  leadCode: string | null;
   name: string;
   contactName: string | null;
   contactPosition: string | null;
   phone: string | null;
+  mobile: string | null;
   email: string | null;
+  /** ผู้ติดต่อหลักเป็นผู้มีอำนาจตัดสินใจ */
+  contactIsDecisionMaker: boolean;
   note: string | null;
   sourceCode: string | null;
+  /** รายละเอียดแหล่งที่มา เช่น ประเภท Event */
+  sourceDetail: string | null;
+  /** เวลาที่แปลงเป็นโอกาสการขาย */
+  convertedAt: string | null;
   /** CD-71 — แคมเปญที่ Lead นี้มาจาก. */
   campaign?: { id: string; code: string; name: string } | null;
   /** ข้อมูลบริษัท/ลูกค้าเป้าหมาย — free text ระหว่างคัดกรอง (หน้ารายละเอียด Lead). */
@@ -1332,8 +1341,10 @@ export interface LeadContact {
   name: string | null;
   position: string | null;
   phone: string | null;
+  mobile: string | null;
   email: string | null;
   isPrimary: boolean;
+  isDecisionMaker: boolean;
 }
 
 export interface LeadDetail extends LeadRow {

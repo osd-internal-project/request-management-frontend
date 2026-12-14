@@ -8,6 +8,7 @@ import { adminApi, type ClientResult } from "../client";
 export type RunNumberDocType =
   | "REQUEST"
   | "CUSTOMER"
+  | "LEAD"
   | "OPPORTUNITY"
   | "SALE_ORDER"
   | "QUOTATION"

@@ -36,6 +36,7 @@ const m = messages.runNumbers;
 const DOC_TYPES: RunNumberDocType[] = [
   "REQUEST",
   "CUSTOMER",
+  "LEAD",
   "OPPORTUNITY",
   "SALE_ORDER",
   "QUOTATION",
