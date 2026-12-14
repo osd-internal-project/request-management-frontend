@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { CaretDownOutlined, CaretRightOutlined } from "@ant-design/icons";
+import {
+  CaretDownOutlined,
+  CaretRightOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
 import {
   Alert,
   App,
@@ -14,6 +18,7 @@ import {
   Input,
   Modal,
   Spin,
+  Tooltip,
 } from "antd";
 import Text from "antd/es/typography/Text";
 import { messages } from "@/lib/messages";
@@ -202,6 +207,48 @@ function UnitTreePicker({
   );
 }
 
+/** One head-count chip on a chart row: `M 0` (direct) or `T 33` (whole branch). */
+function CountChip({
+  mark,
+  count,
+  tip,
+  strong,
+  onSelectedRow,
+}: {
+  mark: string;
+  count: number;
+  tip: string;
+  strong: boolean;
+  onSelectedRow: boolean;
+}) {
+  // A zero fades so a scan down the column stops only at units that hold people.
+  const tone =
+    count === 0
+      ? "text-[var(--app-text-muted)]"
+      : strong
+        ? "font-semibold text-[var(--app-primary)]"
+        : "text-[var(--app-text-secondary)]";
+  const surface = !strong
+    ? "border border-[var(--app-border)] bg-[var(--app-surface)]"
+    : onSelectedRow
+      ? "bg-[var(--app-surface)]"
+      : count === 0
+        ? "bg-[var(--app-primary-pale)]"
+        : "bg-[var(--app-primary-soft)]";
+
+  return (
+    <Tooltip title={tip}>
+      <span
+        aria-label={tip}
+        className={`inline-flex h-5 min-w-10 items-center justify-between gap-1 rounded px-1.5 text-xs tabular-nums ${surface} ${tone}`}
+      >
+        <span className="text-[10px] opacity-70">{mark}</span>
+        {count}
+      </span>
+    </Tooltip>
+  );
+}
+
 function Initials({ name }: { name: string }) {
   return (
     <Avatar size="small" className="shrink-0 bg-gray-200! text-gray-700!">
@@ -308,6 +355,20 @@ export function OrgAdmin({
       left.id === leadId ? -1 : right.id === leadId ? 1 : 0,
     );
   }, [members, leadId]);
+
+  // A person sits in one unit per company, so summing the branch counts no one twice.
+  const branchTotals = useMemo(() => {
+    const direct = new Map(units.map((unit) => [unit.id, unit.memberCount]));
+    return new Map(
+      units.map((unit) => [
+        unit.id,
+        [...subtreeIds(units, unit.id)].reduce(
+          (sum, id) => sum + (direct.get(id) ?? 0),
+          0,
+        ),
+      ]),
+    );
+  }, [units]);
 
   const refreshTree = useCallback(async () => {
     const result = await adminApi<OrgUnitNode[]>("org-units");
@@ -575,18 +636,46 @@ export function OrgAdmin({
                 <button
                   type="button"
                   onClick={() => openUnit(unit.id)}
-                  className="flex min-w-0 grow cursor-pointer items-baseline justify-between gap-3 border-0 bg-transparent p-0 text-left"
+                  className="flex min-w-0 grow cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left"
                 >
-                  <span className="truncate">
-                    {unit.name}
-                    {!unit.active && ` ${messages.org.chart.inactive}`}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">
+                      {unit.name}
+                      {!unit.active && ` ${messages.org.chart.inactive}`}
+                    </span>
+                    <span
+                      className={`truncate text-xs font-normal ${
+                        unit.managerDisplayName
+                          ? "text-[var(--app-text-muted)]"
+                          : "text-[var(--app-warning)]"
+                      }`}
+                    >
+                      {unit.managerDisplayName ?? (
+                        <>
+                          <WarningOutlined className="mr-1" />
+                          {messages.org.chart.unit.noHead}
+                        </>
+                      )}
+                    </span>
                   </span>
-                  <Text
-                    type="secondary"
-                    className="shrink-0 text-xs tabular-nums"
-                  >
-                    {unit.memberCount}
-                  </Text>
+                  <span className="flex shrink-0 gap-1">
+                    <CountChip
+                      mark={messages.org.chart.directMark}
+                      count={unit.memberCount}
+                      tip={messages.org.chart.directTip(unit.memberCount)}
+                      strong={false}
+                      onSelectedRow={isSelected && !personId}
+                    />
+                    <CountChip
+                      mark={messages.org.chart.totalMark}
+                      count={branchTotals.get(unit.id) ?? unit.memberCount}
+                      tip={messages.org.chart.totalTip(
+                        branchTotals.get(unit.id) ?? unit.memberCount,
+                      )}
+                      strong
+                      onSelectedRow={isSelected && !personId}
+                    />
+                  </span>
                 </button>
               </div>
               {open && unit.id === selectedId && members.length > 0 && (
