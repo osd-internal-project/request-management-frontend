@@ -4627,6 +4627,66 @@ export const messages = {
   /** CD-53 — กติกาแจ้งเตือนจากเหตุการณ์ ต่อบริษัท. */
   /** CD-132 — ออกแบบ Solution (Pre-Sales) */
   presales: {
+    /** CD-298 — สถานะคำขอ Pre-Sales 14 ชื่อ */
+    status: {
+      title: "สถานะคำขอ Pre-Sales",
+      hint: "ด่านเลื่อนโดยกระบวนการใน OSD Workflow · ช่วงงานภายใต้ \"กำลังดำเนินการ\" วิศวกรเปลี่ยนเองที่นี่",
+      names: {
+        DRAFT: "ร่าง",
+        SUBMITTED: "ยื่นแล้ว รอมอบหมาย",
+        ASSIGNED: "มอบหมายแล้ว",
+        ANALYSIS: "วิเคราะห์ความต้องการ",
+        WAITING_INFO: "รอข้อมูลเพิ่ม",
+        SURVEY: "สำรวจหน้างาน",
+        DESIGNING: "ออกแบบ Solution",
+        PRODUCT_MAPPING: "เลือกสินค้า",
+        BOM_DRAFT: "จัดทำ BOM",
+        TECHNICAL_REVIEW: "ตรวจทางเทคนิค",
+        APPROVAL: "รออนุมัติต้นทุน",
+        REVISION: "ส่งกลับแก้ไข",
+        COMPLETED: "เสร็จสิ้น",
+        CANCELLED: "ยกเลิก",
+      } as Record<string, string>,
+      gates: {
+        DRAFT: "ร่าง",
+        SUBMITTED: "ยื่น",
+        ASSIGNED: "มอบหมาย",
+        IN_PROGRESS: "กำลังดำเนินการ",
+        TECHNICAL_REVIEW: "ตรวจเทคนิค",
+        APPROVAL: "อนุมัติ",
+        COMPLETED: "เสร็จสิ้น",
+      } as Record<string, string>,
+      pickPhase: "เลือกช่วงงาน",
+      note: "หมายเหตุ (ถ้ามี)",
+      savePhase: "บันทึกช่วงงาน",
+      saved: "บันทึกช่วงงานแล้ว",
+      moved: (from: string | null | undefined, to: string) =>
+        from ? `${from} → ${to}` : to,
+      byWorkflow: (who: string | null) =>
+        who ? `OSD Workflow · ${who}` : "OSD Workflow",
+      byUser: "วิศวกรเปลี่ยนช่วงงาน",
+      /** ปุ่มด่าน — กดแล้ว OSD Workflow เป็นผู้ตัดสินและเลื่อนด่าน */
+      actions: {
+        START_WORK: "เริ่มงาน",
+        SUBMIT_REVIEW: "ส่งตรวจทางเทคนิค",
+        REVIEW_PASS: "ตรวจผ่าน",
+        REVIEW_RETURN: "ส่งกลับแก้ไข",
+        APPROVE: "อนุมัติ",
+        APPROVE_RETURN: "ไม่อนุมัติ ส่งกลับ",
+        REQUEST_REVISION: "ขอแก้ไขคำขอ",
+        RESUME_WORK: "กลับมาแก้ไข",
+      } as Record<string, string>,
+      asked: (action: string) => `กด "${action}"`,
+      pending: (action: string) =>
+        `กด "${action}" แล้ว — รอ OSD Workflow ดำเนินการ (รีเฟรชหน้าเพื่อดูผล)`,
+      sent: "ส่งให้ OSD Workflow แล้ว",
+      approved:
+        "อนุมัติแล้ว — ผู้รับผิดชอบกด \"แจ้งงานเสร็จ\" ของคำขอเพื่อปิดเป็นเสร็จสิ้น",
+      reason: "เหตุผล",
+      reasonRequired: "กรุณาระบุเหตุผล",
+      confirm: "ยืนยัน",
+      cancel: "ยกเลิก",
+    },
     /** CD-297 — คำขอ Pre-Sales */
     requests: {
       priority: {
@@ -6083,6 +6143,11 @@ export const messages = {
         placeholder: "สถานะ Lead (เว้นว่าง = ทุกการเปลี่ยนสถานะ)",
         hint: "พิมพ์รหัสสถานะจากตั้งค่า CRM → สถานะ Lead แล้วกด Enter เช่น qualified (ผ่านคัดกรอง)",
         only: (codes: string) => `เฉพาะสถานะ ${codes}`,
+      },
+      presales_action: {
+        placeholder: "ปุ่มด่าน (เว้นว่าง = ทุกปุ่ม)",
+        hint: "START_WORK (เริ่มงาน) · SUBMIT_REVIEW (ส่งตรวจ) · REVIEW_PASS (ตรวจผ่าน) · REVIEW_RETURN (ตรวจแล้วส่งกลับ) · APPROVE (อนุมัติ) · APPROVE_RETURN (ไม่อนุมัติ ส่งกลับ) · REQUEST_REVISION (Sales ขอแก้ไข) · RESUME_WORK (กลับมาแก้ไข)",
+        only: (codes: string) => `เฉพาะปุ่ม ${codes}`,
       },
       email_intent: {
         placeholder: "ผลจัดประเภทคำตอบ (เว้นว่าง = ทุกคำตอบ)",

@@ -6,6 +6,7 @@ import Text from "antd/es/typography/Text";
 import dayjs from "dayjs";
 import type { RequestRow } from "@/lib/api/types";
 import type { DealPresalesRequest, DealSolution } from "@/lib/api/presales";
+import { PRESALES_STATUS_COLOR } from "@/components/presales/presales-status-card";
 import { APPROVAL_COLOR } from "@/components/presales/solution-workspace";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
@@ -155,11 +156,22 @@ export function ContractCard({
             {
               title: m.columns.stage,
               dataIndex: "status",
-              render: (status: string) => (
-                <Tag color={STAGE[status]?.color}>
-                  {m.stages[status] ?? status}
-                </Tag>
-              ),
+              render: (status: string, row) => {
+                // CD-298 — a Pre-Sales request shows its own fourteen-name status.
+                const presales = briefs?.[row.id]?.status;
+                if (presales) {
+                  return (
+                    <Tag color={PRESALES_STATUS_COLOR[presales]}>
+                      {messages.presales.status.names[presales] ?? presales}
+                    </Tag>
+                  );
+                }
+                return (
+                  <Tag color={STAGE[status]?.color}>
+                    {m.stages[status] ?? status}
+                  </Tag>
+                );
+              },
             },
             {
               title: m.columns.owner,
