@@ -4,19 +4,7 @@ import { useState } from "react";
 import { Tag } from "antd";
 import Text from "antd/es/typography/Text";
 import { messages } from "@/lib/messages";
-
-/**
- * Only what the badge reads.
- *
- * Structural rather than `RequestRow`, so the list row and the richer detail
- * payload — whose `requester` is a different shape — can both be passed
- * without one of them being widened to satisfy a component that never looks
- * at that field.
- */
-export interface Deadline {
-  dueAt: string | null;
-  slaClock?: { state: string } | null;
-}
+import { dueVerdict, type Deadline } from "./due-verdict";
 
 /** "3 ชม." / "2 วัน" — the granularity the mockup shows. */
 export function humanGap(ms: number): string {
@@ -24,6 +12,14 @@ export function humanGap(ms: number): string {
   if (hours < 1) return `${Math.max(Math.floor(ms / 60_000), 1)} นาที`;
   if (hours < 24) return `${hours} ชม.`;
   return `${Math.floor(hours / 24)} วัน`;
+}
+
+/** "2 ชม. 30 นาที" — working time is never rolled into days: a day depends on the calendar. */
+function workGap(ms: number): string {
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  if (hours < 1) return `${Math.max(minutes, 1)} นาที`;
+  return minutes ? `${hours} ชม. ${minutes} นาที` : `${hours} ชม.`;
 }
 
 /**
@@ -44,37 +40,34 @@ export function humanGap(ms: number): string {
  * what SCOPE-02 forbids.
  */
 export function DueCell({ row, now }: { row: Deadline; now: number }) {
-  const state = row.slaClock?.state;
+  const verdict = dueVerdict(row, now);
 
-  if (state === "paused") {
-    return <Tag>{messages.myWork.clockPaused}</Tag>;
+  switch (verdict.kind) {
+    case "paused":
+      return <Tag>{messages.myWork.clockPaused}</Tag>;
+    case "on_time":
+      return <Tag color="green">{messages.myWork.onTime}</Tag>;
+    case "late":
+      return (
+        <Tag color="red">
+          {verdict.workMs === null
+            ? messages.myWork.late
+            : messages.myWork.lateByWork(workGap(verdict.workMs))}
+        </Tag>
+      );
+    case "late_workdays":
+      return <Tag color="red">{messages.myWork.lateByWorkdays(verdict.days)}</Tag>;
+    case "overdue":
+      return <Tag color="red">{messages.myWork.overdueBy(humanGap(verdict.byMs))}</Tag>;
+    case "due_in":
+      return <Tag color="green">{messages.myWork.dueIn(humanGap(verdict.inMs))}</Tag>;
+    case "none":
+      return <Text type="secondary">—</Text>;
+    default: {
+      const exhaustive: never = verdict;
+      return exhaustive;
+    }
   }
-
-  /**
-   * A stopped clock has already been judged — read its verdict rather than
-   * recompute one.
-   *
-   * `met` means the work finished inside its SLA, and the clock does not run
-   * while a request sits returned with its requester (SUP-01). Comparing
-   * `dueAt` to the wall clock ignores that pause, so a request the system
-   * recorded as on time would keep counting up and eventually read
-   * `เกินกำหนด` — contradicting the row the decision was written to.
-   */
-  if (state === "met") {
-    return <Tag color="green">{messages.myWork.onTime}</Tag>;
-  }
-
-  if (state === "cancelled") return <Text type="secondary">—</Text>;
-
-  if (!row.dueAt) return <Text type="secondary">—</Text>;
-
-  const gap = new Date(row.dueAt).getTime() - now;
-
-  return gap < 0 ? (
-    <Tag color="red">{messages.myWork.overdueBy(humanGap(-gap))}</Tag>
-  ) : (
-    <Tag color="green">{messages.myWork.dueIn(humanGap(gap))}</Tag>
-  );
 }
 
 /**

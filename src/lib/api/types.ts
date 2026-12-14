@@ -801,6 +801,8 @@ export interface RequestRow {
   refId: string | null;
   status: string;
   dueAt: string | null;
+  /** When the work was done — the badge measures a finished request here, never today. */
+  completedAt?: string | null;
   createdAt: string;
   requestType?: { name: string };
   /**
@@ -811,6 +813,8 @@ export interface RequestRow {
     state: string;
     dueAt: string | null;
     breachedAt?: string | null;
+    /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
+    overrunMs?: number | null;
     /** CD-67 — the response clock, cases only. */
     responseDueAt?: string | null;
     respondedAt?: string | null;
