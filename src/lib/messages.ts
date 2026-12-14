@@ -1372,6 +1372,10 @@ export const messages = {
     chart: {
       search: "ค้นหาแผนกหรือคน",
       headMark: "หัวหน้า",
+      directMark: "M",
+      totalMark: "T",
+      directTip: (count: number) => `M · ขึ้นตรงหน่วยนี้ ${count} คน`,
+      totalTip: (count: number) => `T · รวมทุกหน่วยย่อย ${count} คน`,
       more: (count: number) => `อีก ${count} คน`,
       noUnit: "ยังไม่มีแผนก",
       addUnit: "+ เพิ่มแผนก",
