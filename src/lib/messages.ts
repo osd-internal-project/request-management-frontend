@@ -4258,6 +4258,12 @@ export const messages = {
     dueIn: (text: string) => `เหลือ ${text}`,
     /** A finished request whose clock stopped inside its SLA (`state: met`). */
     onTime: "ทันกำหนด",
+    /** Finished late; the type has no hour budget to measure the overrun by. */
+    late: "เกินกำหนด",
+    /** Finished late: working time past the SLA budget, fixed at the finish. */
+    lateByWork: (text: string) => `เกิน ${text} (เวลาทำงาน)`,
+    /** An imported request with no clock: Mon–Fri days past its due date. */
+    lateByWorkdays: (days: number) => `เกิน ${days} วันทำงาน`,
     /** REQ-02 issues the number at submit, so a draft has none yet. */
     noNumber: "ยังไม่ออกเลข",
     /** Shown under the assignee when the ticket was handed on from someone else. */
