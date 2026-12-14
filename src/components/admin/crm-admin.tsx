@@ -22,6 +22,7 @@ import {
 import Text from "antd/es/typography/Text";
 import { LetterheadSettings } from "@/components/admin/letterhead-settings";
 import { adminApi } from "@/lib/api/client";
+import { PresalesProjectTypes } from "@/components/admin/presales-project-types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { ProductPicker } from "@/components/crm/quotations/product-picker";
@@ -108,6 +109,8 @@ export function CrmAdmin({
       />
       <SmartHandoffSection config={config} teams={teams} onCall={call} />
       <KycSection config={config} entries={kycWatchlist} onCall={call} />
+      {/* CD-297 — ประเภทโครงการของคำขอ Pre-Sales */}
+      <PresalesProjectTypes />
       <LetterheadSettings config={config} onCall={call} />
     </div>
   );

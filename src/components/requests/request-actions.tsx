@@ -19,6 +19,7 @@ import {
   saveDraft,
   submitRequest,
 } from "@/lib/api/client-requests";
+import { failureText } from "@/lib/api/client";
 import type { CodedLabel, FlowMoves } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -77,6 +78,8 @@ export function RequestActions({
      * no ผู้รับเรื่องประจำ. The requester picks one here before it goes.
      */
     receiverChoices?: readonly { id: string; label: string }[] | null;
+    /** The requester's edits the viewer has not acknowledged; asked about before "ทำเสร็จแล้ว". */
+    unreadEdits?: number;
   };
   readonly session: Session | null;
 }) {
@@ -94,7 +97,14 @@ export function RequestActions({
   // Offered moves come from the backend's `availableActions` — the table `assertMayAct` enforces.
   const offered = offeredActions(request.available_actions, session);
 
-  async function run(name: string, action: () => Promise<{ ok: boolean; message?: string }>) {
+  async function run(
+    name: string,
+    action: () => Promise<{
+      ok: boolean;
+      message?: string;
+      details?: { field: string; reason: string }[];
+    }>,
+  ) {
     setBusy(name);
     setError(null);
 
@@ -106,9 +116,12 @@ export function RequestActions({
       void message.success(messages.requestDetail.actionDone);
       router.refresh();
     } else {
-      setError(result.message ?? messages.common.loadError);
+      // `REQ_FIELD_MISSING` names each missing field in `details`; without them
+      // the requester reads "ไม่ครบ" and cannot tell which one.
+      const text = failureText(result);
+      setError(text);
       // A toast too: the inline alert sits behind an open dialog.
-      void message.error(result.message ?? messages.common.loadError);
+      void message.error(text);
     }
     return result.ok;
   }
@@ -262,9 +275,22 @@ export function RequestActions({
                 type="primary"
                 loading={busy === "complete"}
                 disabled={Boolean(request.missingSubRequests)}
-                onClick={() =>
-                  void run("complete", () => completeRequest(request.id))
-                }
+                onClick={() => {
+                  const complete = () =>
+                    run("complete", () => completeRequest(request.id));
+                  if (!request.unreadEdits) {
+                    void complete();
+                    return;
+                  }
+                  const m = messages.requestDetail.edit;
+                  void modal.confirm({
+                    title: m.confirmCompleteTitle,
+                    content: m.confirmCompleteBody(request.unreadEdits),
+                    okText: m.confirmCompleteOk,
+                    cancelText: m.close,
+                    onOk: complete,
+                  });
+                }}
               >
                 {messages.requestDetail.complete}
               </Button>
