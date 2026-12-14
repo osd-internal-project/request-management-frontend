@@ -118,6 +118,11 @@ export const ROUTES = {
   customerImport: `${HOME_PATH}/customers/import`,
   leads: `${HOME_PATH}/leads`,
   leadImport: `${HOME_PATH}/leads/import`,
+  /** แดชบอร์ดงานขายบน Lead — สี่หน้า สี่สิทธิ์ (`GET /lead-dashboards/*`). */
+  leadExecutive: `${HOME_PATH}/leads/dashboard/executive`,
+  leadSalesOverview: `${HOME_PATH}/leads/dashboard/sales-overview`,
+  leadFollowUp: `${HOME_PATH}/leads/dashboard/follow-up`,
+  leadWeeklySummary: `${HOME_PATH}/leads/dashboard/weekly-summary`,
   /** หน้ารายละเอียด Lead — pipeline, ข้อมูลบริษัท/ที่อยู่, กิจกรรม. */
   leadDetail: (id: string) => `${HOME_PATH}/leads/${id}`,
   /** งานที่ส่งให้ AI agent (Find Lead) — สถานะอัปเดตเองผ่าน SSE. */

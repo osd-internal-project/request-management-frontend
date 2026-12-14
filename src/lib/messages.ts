@@ -1164,6 +1164,10 @@ export const messages = {
     crmDashboard: "ภาพรวม CRM",
     customers: "ทะเบียนลูกค้า",
     leads: "Lead",
+    leadExecutive: "ภาพรวมงานขาย (ผู้บริหาร)",
+    leadSalesOverview: "Sales Overview",
+    leadFollowUp: "Follow-up & Action Center",
+    leadWeeklySummary: "Weekly Summary",
     agentRecords: "งานของ AI agent",
     opportunities: "โอกาสการขาย",
     quotations: "ใบเสนอราคา",
@@ -1745,6 +1749,10 @@ export const messages = {
         "agent.products": "AI แนะนำสินค้า",
         "agent.proposal": "AI เขียน proposal",
         "crm.target": "เป้ายอดขาย",
+        "crm.salesexecutive": "ภาพรวมงานขาย (ผู้บริหาร)",
+        "crm.salesoverview": "Sales Overview",
+        "crm.followup": "Follow-up & Action Center",
+        "crm.weeklysummary": "Weekly Summary",
         "crm.campaign": "แคมเปญ",
         "crm.contact": "รายชื่อห้ามติดต่อ",
         "smart.prospect": "AI SMART รายชื่อเป้าหมาย",
@@ -1859,6 +1867,10 @@ export const messages = {
       "crm.order.read": "ดูใบสั่งขาย",
       "crm.order.manage": "สร้าง/ยกเลิกใบสั่งขาย",
       "crm.target.read": "ดูภาพรวม CRM เป้า และรายงานยอดขาย",
+      "crm.salesexecutive.read": "เปิดหน้าภาพรวมงานขายสำหรับผู้บริหาร",
+      "crm.salesoverview.read": "เปิดหน้า Sales Overview (ผลงานรายคนและ pipeline ของ Lead)",
+      "crm.followup.read": "เปิดหน้า Follow-up & Action Center",
+      "crm.weeklysummary.read": "เปิดหน้า Weekly Summary",
       "crm.visit.manage": "เปิดหน้าบันทึกการเข้าพบ",
       "crm.keeper.read": "ดู Portfolio ลูกค้าเดิมและแผนบัญชี",
       "crm.keeper.manage": "แก้แผนบัญชีลูกค้าเดิม",
@@ -2596,6 +2608,252 @@ export const messages = {
       max: "นานสุด (ชม.)",
     },
     pendingNote: "ขั้นที่ยังไม่ตัดสินไม่ถูกนำมาเฉลี่ย ",
+  },
+
+  /** แดชบอร์ดงานขายบน Lead — ผู้บริหาร, Sales Overview, Follow-up & Action Center, Weekly Summary. */
+  leadDashboards: {
+    executiveTitle: "ภาพรวมงานขายสำหรับผู้บริหาร",
+    executiveSubtitle:
+      "ทีมขายขยันแค่ไหน ลูกค้ารายใดกำลังคุยอยู่ และรายใดกำลังถูกทิ้ง — ฉบับย่อ",
+    overviewTitle: "Sales Overview",
+    overviewSubtitle:
+      "ภาพรวมงานขายบน Lead ฉบับเต็ม: กิจกรรม การเข้าพบ ผลงานรายคน และ pipeline",
+    followUpTitle: "Follow-up & Action Center",
+    followUpSubtitle:
+      "รายการที่ต้องลงมือ: กิจกรรมค้าง นัดเข้าพบ และลูกค้าที่เงียบเกินกำหนด",
+    weeklyTitle: "Weekly Summary",
+    weeklySubtitle:
+      "นัดหมายกับลูกค้าในช่วงที่เลือก (ทุกชนิดกิจกรรม) — ที่กำลังจะถึง และที่เข้าพบแล้ว",
+    scopeNote:
+      "นับเฉพาะ Lead ที่คุณเห็นได้ (ของตัวเอง ของทีมถ้าเป็นหัวหน้า และกองกลาง)",
+    asOf: (when: string) => `ข้อมูล ณ ${when}`,
+    refresh: "โหลดใหม่",
+    owner: "พนักงานขาย",
+    allOwners: "ทุกคนที่เห็นได้",
+    unassigned: "กองกลาง (ยังไม่มีเจ้าของ)",
+    openOverview: "ดู Sales Overview ฉบับเต็ม",
+    openFollowUp: "ไปที่ Follow-up & Action Center",
+    headline: (activity: number, active: number, conversion: number | null) =>
+      `30 วันที่ผ่านมามีกิจกรรมกับลูกค้า ${activity.toLocaleString("th-TH")} ครั้ง · ลูกค้าที่กำลังคุยอยู่ ${active.toLocaleString("th-TH")} ราย` +
+      (conversion === null
+        ? ""
+        : ` · Lead จากงานอีเวนต์กลายเป็นโอกาส ${conversion}%`),
+    kpi: {
+      activity: "กิจกรรมการขาย 30 วัน",
+      activityHint: (meetings: number) =>
+        `เข้าพบ/ประชุม ${meetings.toLocaleString("th-TH")} ครั้ง`,
+      vsPrev: (pct: number) =>
+        `${pct > 0 ? "+" : ""}${pct}% จาก 30 วันก่อนหน้า`,
+      noPrev: "ไม่มีข้อมูล 30 วันก่อนหน้า",
+      active: "ลูกค้าที่กำลังคุยอยู่",
+      activeHint: (total: number) =>
+        `จาก Lead ทั้งหมด ${total.toLocaleString("th-TH")} ใบ`,
+      pipeline: "Pipeline (Proposal ขึ้นไป)",
+      pipelineHint: (count: number, weighted: string) =>
+        `${count.toLocaleString("th-TH")} ราย · ถ่วงน้ำหนัก ${weighted} บาท`,
+      wonLost: "ชนะ / แพ้",
+      winRate: (pct: number | null) =>
+        pct === null ? "ยังไม่มีดีลที่ปิด" : `อัตราชนะ ${pct}%`,
+      urgent: "ต้องติดตามด่วน",
+      urgentHint: (days: number, neverContacted: number) =>
+        `เงียบเกิน ${days} วัน · Lead ใหม่ที่ยังไม่เคยติดต่อ ${neverContacted.toLocaleString("th-TH")} ใบ`,
+      event: "Lead จากงานอีเวนต์",
+      eventHint: (opportunities: number, pct: number | null) =>
+        `เป็นโอกาส ${opportunities.toLocaleString("th-TH")} ราย` +
+        (pct === null ? "" : ` (${pct}%)`),
+    },
+    weekly: {
+      title: "กิจกรรมรายสัปดาห์",
+      subtitle: "16 สัปดาห์ล่าสุด นับกิจกรรมที่ทำแล้ว ตามสัปดาห์ที่ทำ (เริ่มวันจันทร์)",
+      call: "โทร",
+      meeting: "เข้าพบ/ประชุม",
+      email: "อีเมล",
+      other: "อื่น ๆ",
+      total: "รวม",
+      weekOf: (date: string) => `สัปดาห์ ${date}`,
+      empty: "ยังไม่มีกิจกรรมใน 16 สัปดาห์ที่ผ่านมา",
+      showTable: "ดูเป็นตาราง",
+      hideTable: "ซ่อนตาราง",
+      week: "สัปดาห์เริ่ม",
+    },
+    status: {
+      title: "สถานะของ Lead",
+      empty: "ยังไม่มี Lead ในขอบเขตนี้",
+    },
+    eventLeads: {
+      title: "Lead จากงานอีเวนต์",
+      empty: "ยังไม่มี Lead ที่แหล่งที่มาเป็นงานอีเวนต์",
+    },
+    visits: {
+      title: "การเข้าพบลูกค้า",
+      subtitle: "เข้าพบแล้ว (ย้อนหลัง) เทียบกับนัดไว้ (ข้างหน้า) ในช่วงเดียวกัน",
+      window: (days: number) => `${days} วัน`,
+      done: "เข้าพบแล้ว",
+      doneHint: (customers: number) =>
+        `${customers.toLocaleString("th-TH")} ราย`,
+      prev: (count: number, pct: number | null) =>
+        `ช่วงก่อนหน้า ${count.toLocaleString("th-TH")} ครั้ง` +
+        (pct === null ? "" : ` (${pct > 0 ? "+" : ""}${pct}%)`),
+      upcoming: "นัดไว้ข้างหน้า",
+      noVisit: "ลูกค้าที่กำลังคุยแต่ยังไม่ได้เข้าพบ",
+      byOwner: "รายพนักงานขาย",
+      upcomingList: "นัดที่กำลังจะถึง",
+      recentList: "เข้าพบล่าสุด",
+      emptyUpcoming: "ไม่มีนัดเข้าพบในช่วงนี้",
+      emptyRecent: "ยังไม่มีการเข้าพบในช่วงนี้",
+    },
+    performance: {
+      title: "ผลงานรายพนักงานขาย",
+      subtitle: "ทุกคนที่คุณเห็นได้ — ไม่ขึ้นกับตัวกรองพนักงานขาย",
+      empty: "ยังไม่มี Lead ในขอบเขตนี้",
+    },
+    pipeline: {
+      title: "Pipeline ลูกค้าที่กำลังคุยอยู่",
+      subtitle: "เรียงตามโอกาสปิด (% ตามขั้นของ Lead)",
+      empty: "ยังไม่มีลูกค้าที่กำลังคุยอยู่",
+    },
+    columns: {
+      lead: "Lead",
+      customer: "ลูกค้า",
+      owner: "พนักงานขาย",
+      status: "สถานะ",
+      probability: "โอกาสปิด",
+      value: "มูลค่า (บาท)",
+      activities: "กิจกรรม",
+      lastContact: "ติดต่อล่าสุด",
+      nextAction: "ขั้นถัดไป / หัวข้อล่าสุด",
+      leads: "Lead",
+      activity30: "กิจกรรม 30 วัน",
+      activityTotal: "กิจกรรมทั้งหมด",
+      meetings: "เข้าพบ",
+      active: "กำลังคุย",
+      proposalPlus: "Proposal+",
+      won: "ชนะ",
+      lost: "แพ้",
+      followUp: "ต้องตาม",
+      lastActivity: "กิจกรรมล่าสุด",
+      date: "วันที่",
+      type: "ชนิด",
+      subject: "หัวข้อ",
+      activityStatus: "สถานะกิจกรรม",
+      outcome: "ผล",
+      loggedAt: "บันทึกเมื่อ",
+      silentDays: "เงียบมา",
+      lastSubject: "หัวข้อล่าสุด",
+      lastNotes: "บันทึกล่าสุด",
+    },
+    days: (count: number) => `${count.toLocaleString("th-TH")} วัน`,
+    daysAgo: (count: number) =>
+      count === 0 ? "วันนี้" : `${count.toLocaleString("th-TH")} วันก่อน`,
+    neverContacted: "ยังไม่เคยติดต่อ",
+    activityStatus: {
+      pending: "นัดไว้",
+      completed: "ทำแล้ว",
+      overdue: "เกินกำหนด",
+    } as Record<string, string>,
+    activityStatusColor: {
+      pending: "blue",
+      completed: "green",
+      overdue: "red",
+    } as Record<string, string>,
+    period: {
+      label: "ช่วงรายงาน",
+      presets: {
+        default: "60 วันรอบวันนี้",
+        this_week: "สัปดาห์นี้",
+        next_week: "สัปดาห์หน้า",
+        last_week: "สัปดาห์ที่แล้ว",
+        last30: "30 วันที่ผ่านมา",
+        this_month: "เดือนนี้",
+        last_month: "เดือนที่แล้ว",
+        custom: "กำหนดเอง",
+      } as Record<string, string>,
+      from: "ตั้งแต่",
+      to: "ถึง",
+      apply: "ใช้ช่วงนี้",
+      range: (from: string, to: string) => `${from} – ${to}`,
+      incomplete: "เลือกวันเริ่มและวันสิ้นสุดให้ครบ และวันเริ่มต้องไม่อยู่หลังวันสิ้นสุด",
+      note: "ช่วงรายงานมีผลกับ Activity Tracker นัดหมาย และกิจกรรมล่าสุด — งานเกินกำหนดรวมและลูกค้าที่ต้องติดตามด่วนไม่ขึ้นกับช่วง",
+    },
+    followUp: {
+      overdue: "เกินกำหนด",
+      overdueHint: (total: number) =>
+        `ทั้งหมดทุกช่วงเวลา ${total.toLocaleString("th-TH")} รายการ`,
+      upcomingVisits: "นัดหมายที่กำลังจะถึง",
+      upcomingHint: "ทุกชนิดกิจกรรม ยังไม่ถึงกำหนด",
+      visitedCount: "เข้าพบแล้วในช่วงนี้",
+      urgent: "ลูกค้าที่ต้องติดตามด่วน",
+      urgentHint: (days: number) => `เงียบเกิน ${days} วัน · ไม่ขึ้นกับช่วงรายงาน`,
+      tabs: {
+        tracker: "Activity Tracker",
+        visits: "นัดหมาย",
+        urgent: "ต้องติดตามด่วน",
+        latest: "กิจกรรมล่าสุด",
+      },
+      statusFilter: "สถานะกิจกรรม",
+      allStatuses: "ทุกสถานะ",
+      emptyTracker: "ไม่มีกิจกรรมในช่วงนี้",
+      emptyUrgent: "ไม่มีลูกค้าที่เงียบเกินกำหนด",
+      emptyLatest: "ยังไม่มีกิจกรรมที่บันทึก",
+      booked: "นัดหมายที่กำลังจะถึง (ทุกชนิด)",
+      visited: "เข้าพบแล้ว",
+      emptyBooked: "ไม่มีนัดหมายในช่วงนี้",
+    },
+    weeklySummary: {
+      upcoming: "นัดหมายที่กำลังจะถึง",
+      upcomingHint: "ทุกชนิดกิจกรรม: โทร อีเมล นัดหมาย เข้าพบ งาน ฯลฯ",
+      emptyUpcoming: "ไม่มีนัดหมายในช่วงนี้",
+      visited: "เข้าพบแล้ว",
+      customers: (count: number) =>
+        `ลูกค้า ${count.toLocaleString("th-TH")} ราย`,
+      overdue: (count: number) =>
+        `นัดหมายที่เลยวันแล้วยังไม่ได้ปิด ${count.toLocaleString("th-TH")} รายการ — ดูใน Follow-up & Action Center`,
+    },
+    definitions: {
+      title: "นิยามตัวเลข",
+      items: [
+        [
+          "กิจกรรมการขาย",
+          "กิจกรรมบน Lead ที่ทำแล้ว (โทร อีเมล เข้าพบ ฯลฯ) นับตามวันที่ทำเสร็จ และนับให้เจ้าของ Lead — นัดที่ลงไว้แต่ยังไม่ทำไม่นับ",
+        ],
+        [
+          "ลูกค้าที่กำลังคุยอยู่",
+          "Lead สถานะ Contacted, Qualified, Proposal หรือ Negotiation",
+        ],
+        [
+          "Pipeline",
+          "Lead สถานะ Proposal หรือ Negotiation · มูลค่า = มูลค่าของโอกาสการขายที่แปลงจาก Lead ถ้ายังไม่แปลงใช้มูลค่าโครงการบน Lead · ถ่วงน้ำหนัก = มูลค่า × % โอกาสปิด",
+        ],
+        [
+          "โอกาสปิด",
+          "% ตามขั้น — New 10 · Contacted 20 · Qualified 40 · Proposal 60 · Negotiation 80 · Won 100",
+        ],
+        [
+          "ชนะ / แพ้",
+          "ชนะ = สถานะปลายทางชนิดชนะ (Won) · แพ้ = สถานะปลายทางชนิดแพ้ ยกเว้น Disqualified ซึ่งไม่นับเป็นการแพ้ดีล",
+        ],
+        [
+          "ต้องติดตามด่วน",
+          "ลูกค้าที่กำลังคุยอยู่ ซึ่งกิจกรรมที่ทำแล้วครั้งล่าสุดเก่ากว่า 14 วัน (ยังไม่เคยมีกิจกรรมนับจากวันที่รับ Lead)",
+        ],
+        [
+          "Lead จากงานอีเวนต์",
+          "Lead ที่แหล่งที่มาเป็น event · นับเป็นโอกาสเมื่อถึง Qualified ขึ้นไป (รวม Won)",
+        ],
+        [
+          "สถานะกิจกรรม",
+          "ทำแล้ว = ปิดกิจกรรมแล้ว · นัดไว้ = มีวันนัดและยังไม่ทำ · เกินกำหนด = นัดไว้ที่เลยวันนัดแล้ว (คิดตามวันของไทย)",
+        ],
+        [
+          "เข้าพบแล้ว / นัดไว้",
+          "กิจกรรมชนิดนัดหมายหรือเข้าพบ · เข้าพบแล้ว = ทำแล้วในช่วงย้อนหลัง เทียบกับช่วงก่อนหน้าที่ยาวเท่ากัน · นัดไว้ = ยังไม่ทำและวันนัดอยู่ในช่วงเดียวกันข้างหน้า · นัดที่เกินกำหนดไม่นับทั้งสองฝั่ง",
+        ],
+        [
+          "ขั้นถัดไป",
+          "กิจกรรมถัดไปที่นัดไว้และยังไม่ทำ ถ้าไม่มีแสดงหัวข้อของกิจกรรมล่าสุดแทน",
+        ],
+      ] as [string, string][],
+    },
   },
 
   /** CD-73 */

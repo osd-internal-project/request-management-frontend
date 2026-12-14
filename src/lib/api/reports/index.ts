@@ -207,3 +207,219 @@ export function getDecisionLog(filters: DecisionLogFilters): Promise<
   params.set("page_size", "50");
   return apiGet(`/approvals/decisions?${params.toString()}`);
 }
+
+/* ── แดชบอร์ดงานขายบน Lead (`GET /lead-dashboards/*`) ───────────────────── */
+
+/** `unassigned` = กองกลาง; `name` เป็น null เฉพาะกองกลาง. */
+export interface LeadDashOwner {
+  id: string;
+  name: string | null;
+}
+
+/** ชุดสถานะ Lead ของบริษัท — หน้าจอแสดงชื่อและสีจากตรงนี้ ไม่เขียนตายตัว. */
+export interface LeadDashStatus {
+  code: string;
+  name: string;
+  color: string;
+  kind: "open" | "won" | "lost";
+}
+
+export interface LeadDashKpis {
+  activity_30: number;
+  activity_prev_30: number;
+  activity_change_pct: number | null;
+  meetings_30: number;
+  total_leads: number;
+  active_customers: number;
+  pipeline_count: number;
+  pipeline_value: number;
+  pipeline_weighted: number;
+  won: number;
+  lost: number;
+  win_rate: number | null;
+  urgent_follow_up: number;
+  never_contacted_new: number;
+  event_leads: number;
+  event_opportunities: number;
+  event_conversion: number | null;
+}
+
+export interface LeadDashWeek {
+  week_start: string;
+  call: number;
+  meeting: number;
+  email: number;
+  other: number;
+  total: number;
+}
+
+export type LeadDashActivityStatus = "pending" | "completed" | "overdue";
+
+export interface LeadDashActivity {
+  id: string;
+  lead_id: string;
+  lead_code: string | null;
+  lead_name: string;
+  owner_id: string;
+  owner_name: string | null;
+  lead_status: string;
+  type: string;
+  subject: string;
+  outcome: string | null;
+  status: LeadDashActivityStatus;
+  /** วันนัด ถ้าไม่มีก็เวลาที่ลงบันทึก. */
+  date: string;
+  logged_at: string;
+  /** ช่วงที่แคบที่สุด (7/15/30/60 วัน) ที่กิจกรรมตกอยู่. */
+  window: number;
+}
+
+export interface LeadDashVisitPeriod {
+  days: number;
+  done: number;
+  customers: number;
+  prev_done: number;
+  change_pct: number | null;
+  upcoming: number;
+  active_no_visit: number;
+}
+
+export interface LeadDashEventLead {
+  id: string;
+  lead_code: string | null;
+  name: string;
+  status: string;
+  activity_count: number;
+  probability: number;
+}
+
+export interface LeadDashPipelineRow {
+  id: string;
+  lead_code: string | null;
+  name: string;
+  owner_name: string | null;
+  status: string;
+  probability: number;
+  value: number;
+  activity_count: number;
+  last_activity_at: string | null;
+  days_since_contact: number;
+  next_action: string | null;
+  next_action_at: string | null;
+  last_subject: string | null;
+}
+
+export interface LeadDashPerformanceRow {
+  owner_id: string;
+  owner_name: string | null;
+  leads: number;
+  activity_30: number;
+  activity_total: number;
+  meetings: number;
+  active: number;
+  proposal_plus: number;
+  won: number;
+  lost: number;
+  follow_up: number;
+  last_activity_at: string | null;
+}
+
+export interface LeadDashFollowUpRow {
+  id: string;
+  lead_code: string | null;
+  name: string;
+  owner_name: string | null;
+  status: string;
+  days_since_contact: number;
+  last_activity_at: string | null;
+  last_subject: string | null;
+  last_notes: string | null;
+  next_action: string | null;
+  next_action_at: string | null;
+}
+
+interface LeadDashBase {
+  as_of: string;
+  owner_id: string | null;
+  owners: LeadDashOwner[];
+  statuses: LeadDashStatus[];
+}
+
+export interface LeadExecutiveDashboard extends LeadDashBase {
+  follow_up_days: number;
+  kpis: LeadDashKpis;
+  weekly_activity: LeadDashWeek[];
+  status_counts: { status: string; count: number }[];
+  event_leads: LeadDashEventLead[];
+}
+
+export interface LeadSalesOverview extends LeadExecutiveDashboard {
+  visits: {
+    windows: number[];
+    periods: LeadDashVisitPeriod[];
+    by_owner: {
+      owner_id: string;
+      owner_name: string | null;
+      periods: LeadDashVisitPeriod[];
+    }[];
+    upcoming: LeadDashActivity[];
+    recent: LeadDashActivity[];
+  };
+  performance: LeadDashPerformanceRow[];
+  pipeline: LeadDashPipelineRow[];
+}
+
+export interface LeadFollowUpCenter extends LeadDashBase {
+  follow_up_days: number;
+  period: { from: string; to: string } | null;
+  overdue_activities_total: number;
+  activity_tracker: LeadDashActivity[];
+  latest_activities: LeadDashActivity[];
+  follow_ups: LeadDashFollowUpRow[];
+}
+
+export interface LeadWeeklySummary extends LeadDashBase {
+  period: { from: string; to: string } | null;
+  activity_tracker: LeadDashActivity[];
+}
+
+export interface LeadDashQuery {
+  owner_id?: string;
+  from?: string;
+  to?: string;
+}
+
+function leadDashQuery(options?: LeadDashQuery): string {
+  const params = new URLSearchParams();
+  if (options?.owner_id) params.set("owner_id", options.owner_id);
+  if (options?.from && options?.to) {
+    params.set("from", options.from);
+    params.set("to", options.to);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export function getLeadExecutiveDashboard(
+  options?: LeadDashQuery,
+): Promise<ApiResult<LeadExecutiveDashboard>> {
+  return apiGet(`/lead-dashboards/executive${leadDashQuery(options)}`);
+}
+
+export function getLeadSalesOverview(
+  options?: LeadDashQuery,
+): Promise<ApiResult<LeadSalesOverview>> {
+  return apiGet(`/lead-dashboards/sales-overview${leadDashQuery(options)}`);
+}
+
+export function getLeadFollowUpCenter(
+  options?: LeadDashQuery,
+): Promise<ApiResult<LeadFollowUpCenter>> {
+  return apiGet(`/lead-dashboards/follow-up${leadDashQuery(options)}`);
+}
+
+export function getLeadWeeklySummary(
+  options?: LeadDashQuery,
+): Promise<ApiResult<LeadWeeklySummary>> {
+  return apiGet(`/lead-dashboards/weekly-summary${leadDashQuery(options)}`);
+}
