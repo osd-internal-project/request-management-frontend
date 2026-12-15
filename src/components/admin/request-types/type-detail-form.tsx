@@ -154,6 +154,21 @@ export function TypeDetailForm({
       </Section>
 
       <Section title={messages.requestTypes.sectionEligibility}>
+          <div className="mt-2 flex max-w-xl items-center gap-2">
+            <Text className="shrink-0">{messages.requestTypes.slaWarnHours}</Text>
+            <InputNumber
+              className="w-24 shrink-0"
+              min={1}
+              max={168}
+              precision={0}
+              placeholder="4"
+              value={draft.slaWarnHours ?? undefined}
+              onChange={(next) => onChange({ slaWarnHours: next ?? null })}
+            />
+            <Text type="secondary" className="text-xs">
+              {messages.requestTypes.slaWarnHoursHint}
+            </Text>
+          </div>
         <label className="block">
           <Text strong>{messages.requestTypes.eligibleUnits}</Text>
           <SearchTreeSelect
