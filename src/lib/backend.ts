@@ -174,6 +174,7 @@ export const CORE_SERVICE_PREFIXES = [
   "/admin/holiday-calendars",
   "/admin/notification-templates",
   "/admin/notification-rules",
+  "/admin/notification-email",
 ];
 
 /**
