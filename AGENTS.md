@@ -79,6 +79,8 @@ An approved mock is the spec, not the existing screen: open the mock file, list 
 
 A redesign that drops a tab or section answers, per item, "removed or moved — to where — why" before asking anything; the permission-screen redesign asked "where should visibility go?" when the user asked where it went (30 Nov 2026).
 
+A sample the user types (`[0] [33]`) is the brief, not the finished screen: design how it looks — size, colour, zero state, meaning on hover — and show that; the org chart plan pasted `[ขึ้นตรง] [รวม]` literally and the user had to ask how it would actually show (14 Dec 2026).
+
 "Let admins adjust X" means a control on the Role screen for every X the user named, checked item by item against their picture before calling it done — the BCD work split only the customer tabs BCD had to lose, so 9 tabs had no permission and the Role screen had no per-tab setting at all (2 Dec 2026).
 
 "Staff see only X" includes the menus `menu.tsx` opens to everyone (no `permissions`, or `notification.read` / `request.read`): give each its own code instead of listing them as a risk — prod's permission SQL shipped with 16 such menus noted under ความเสี่ยง, and the user had to ask twice (2 Dec 2026).
