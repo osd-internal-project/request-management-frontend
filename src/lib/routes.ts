@@ -57,6 +57,21 @@ export const SESSION_EXPIRED_PATH = `${LOGOUT_PATH}?reason=session_expired`;
 export const USER_SUSPENDED_REASON = "user_suspended";
 export const SUSPENDED_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${USER_SUSPENDED_REASON}`;
 
+/** Keycloak signed the person in, but this app matched them to more than one user. */
+export const IDENTITY_CONFLICT_REASON = "identity_conflict";
+export const IDENTITY_CONFLICT_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${IDENTITY_CONFLICT_REASON}`;
+
+/** Keycloak signed the person in, but the backend failed while opening their account. */
+export const ACCOUNT_ERROR_REASON = "account_error";
+export const ACCOUNT_ERROR_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${ACCOUNT_ERROR_REASON}`;
+
+/** Reasons the logout route hands to the reconnect page instead of back to Keycloak. */
+export const ACCOUNT_REASONS: readonly string[] = [
+  USER_SUSPENDED_REASON,
+  IDENTITY_CONFLICT_REASON,
+  ACCOUNT_ERROR_REASON,
+];
+
 /**
  * The full CTD screen map (spec §16 mockups).
  *

@@ -8,7 +8,11 @@ import {
   companyHeader,
   USER_SERVICE_URL,
 } from "./backend";
-import { SUSPENDED_LOGOUT_PATH } from "./routes";
+import {
+  ACCOUNT_ERROR_LOGOUT_PATH,
+  IDENTITY_CONFLICT_LOGOUT_PATH,
+  SUSPENDED_LOGOUT_PATH,
+} from "./routes";
 
 
 /**
@@ -66,6 +70,13 @@ async function fetchMe(
   if (response.status === 403 && (await errorCodeOf(response)) === "USER_SUSPENDED") {
     redirect(SUSPENDED_LOGOUT_PATH);
   }
+
+  // Keycloak accepted the person but this app could not open their account.
+  // Bouncing through Keycloak again would repeat it with nothing on screen.
+  if (response.status === 409 && (await errorCodeOf(response)) === "USER_IDENTITY_CONFLICT") {
+    redirect(IDENTITY_CONFLICT_LOGOUT_PATH);
+  }
+  if (response.status >= 500) redirect(ACCOUNT_ERROR_LOGOUT_PATH);
 
   if (!response.ok) return null;
 
