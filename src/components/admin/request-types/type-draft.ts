@@ -22,6 +22,8 @@ export interface TypeDraft {
   readonly coverage: SlaCoverage;
   readonly slaStart: SlaStart;
   /** CD-67 — set = a case type in the company being edited. */
+  /** null = the system default of 4 hours. */
+  readonly slaWarnHours: number | null;
   readonly severityTargets: SeverityTargets | null;
   readonly receiver: string | null;
   readonly fixedReceiver: string | null;
@@ -43,6 +45,7 @@ export function draftFrom(type: RequestType | undefined): TypeDraft {
     slaStart: type?.slaStartsAt ?? DEFAULT_SLA_START,
     severityTargets: type?.severityTargets ?? null,
     receiver: type?.receiverOrgUnitId ?? null,
+    slaWarnHours: type?.slaWarnHours ?? null,
     fixedReceiver: type?.receiverUserId ?? null,
     eligibleUnits: type?.eligibleUnits?.map((entry) => entry.orgUnitId) ?? [],
     refRequired: type?.refRequired ?? false,
@@ -66,6 +69,8 @@ export function draftToPatch(draft: TypeDraft): Record<string, unknown> {
     severity_targets: draft.severityTargets,
     // `null` clears the receiver's form; an empty editor means the type has
     // no second step rather than a step with no fields.
+    // Sent even when null: clearing the box has to restore the default.
+    sla_warn_hours: draft.slaWarnHours,
     receiver_form_schema: draft.receiverRows.length
       ? toSchema(draft.receiverRows)
       : null,
