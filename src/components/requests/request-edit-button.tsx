@@ -7,8 +7,10 @@ import Paragraph from "antd/es/typography/Paragraph";
 import { EditOutlined, LockOutlined } from "@ant-design/icons";
 import { saveDraft, saveReceiverForm } from "@/lib/api/client-requests";
 import { failureText } from "@/lib/api/client";
+import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
 import {
+  fieldWidthOf,
   fieldOrder,
   type EditSide,
   type FormSchema,
@@ -121,7 +123,7 @@ export function RequestEditButton({
               }
             />
           )}
-          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+          <div className={FIELD_GRID}>
             {fields.map(([name, property]) => {
               const field = (
                 <SchemaField
@@ -141,7 +143,7 @@ export function RequestEditButton({
                 <div
                   key={name}
                   className={`rounded-lg bg-[var(--app-surface-sunken)] p-2 ${
-                    property.type === "array" ? "md:col-span-2" : ""
+                    FIELD_SPAN[fieldWidthOf(property, "half")]
                   }`}
                 >
                   <div inert>{field}</div>

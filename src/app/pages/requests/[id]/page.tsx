@@ -1,4 +1,14 @@
-import { Alert, Card, Collapse, Descriptions, Steps, Tag, Tooltip } from "antd";
+import {
+  Alert,
+  Card,
+  Collapse,
+  Descriptions,
+  Popover,
+  Steps,
+  Tag,
+  Tooltip,
+} from "antd";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
@@ -15,8 +25,11 @@ import {
   booleanLabelsOf,
   fieldKindOf,
   fieldOrder,
+  fieldWidthOf,
+  isMultilineField,
   missingRequiredSubRequests,
 } from "@/lib/api/types";
+import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { RequestActions } from "@/components/requests/request-actions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -344,6 +357,9 @@ export default async function RequestDetailPage({
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
+  // As worded when the request was raised; older requests fall back to today's.
+  const typeDescription =
+    request.typeSnapshot?.description ?? request.requestType?.description;
   // The step flow pinned at submit; empty for a type that runs the fixed lifecycle.
   const flowSteps = request.flowVersion?.steps ?? [];
   const stepNames = Object.fromEntries(
@@ -556,12 +572,33 @@ export default async function RequestDetailPage({
         />
       )}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Title level={4} className="mb-0!">
           {request.requestNo ?? messages.myWork.status.draft} ·{" "}
           {request.requestType?.name ?? request.typeCode}
         </Title>
-        <span className="flex items-center gap-2">
+        {typeDescription && (
+          <Popover
+            trigger="click"
+            placement="bottomLeft"
+            content={
+              <p className="m-0 max-w-sm text-sm whitespace-pre-wrap">
+                {typeDescription}
+              </p>
+            }
+          >
+            <button
+              type="button"
+              aria-label={messages.requestDetail.typeInfo(
+                request.requestType?.name ?? request.typeCode,
+              )}
+              className="-mx-2 grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-base text-[var(--app-text-muted)] hover:text-[var(--app-primary)] md:size-8"
+            >
+              <InfoCircleOutlined />
+            </button>
+          </Popover>
+        )}
+        <span className="flex flex-wrap items-center gap-2">
           <Tag color={STATUS_COLOR[request.status]}>
             {messages.myWork.status[request.status] ?? request.status}
           </Tag>
@@ -636,7 +673,7 @@ export default async function RequestDetailPage({
         what the reader has to do: the step's work, the decision, then the facts.
       */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.5fr)]">
-        <div className="space-y-2 max-lg:contents [&>*]:max-lg:order-4">
+        <div className="flex flex-col gap-2 max-lg:contents [&>*]:max-lg:order-4">
           {currentFlowStep && flowMoves && showStepCard && (
             <div className="max-lg:order-1!">
               <CurrentStepCard
@@ -832,7 +869,7 @@ export default async function RequestDetailPage({
             </Card>
           </div>
         </div>
-        <div className="space-y-2 max-lg:contents">
+        <div className="flex flex-col gap-2 max-lg:contents">
           <div className="max-lg:order-4">
             <Card title={messages.requestDetail.peopleTitle} size="small">
               <RequestPeople request={request} />
@@ -973,7 +1010,7 @@ function AnswerField({
     const rows = Array.isArray(value) ? value.length : 0;
 
     return (
-      <div className="md:col-span-3">
+      <div className={FIELD_SPAN.full}>
         <Collapse
           ghost
           size="small"
@@ -999,7 +1036,7 @@ function AnswerField({
   }
 
   return (
-    <div>
+    <div className={FIELD_SPAN[fieldWidthOf(property, "third")]}>
       <p className="text-sm font-medium text-gray-500">
         {label}
         {original && <EditedTag original={original} />}
@@ -1007,9 +1044,85 @@ function AnswerField({
       {withheld ? (
         <Text type="secondary">{messages.requestDetail.masked}</Text>
       ) : (
-        <FormAnswer property={property} value={value} />
+        <div
+          className={
+            isMultilineField(property) ? "whitespace-pre-wrap" : undefined
+          }
+        >
+          <FormAnswer property={property} value={value} />
+        </div>
       )}
     </div>
+  );
+}
+
+/** Nothing typed: no value, blank text, or a table with no rows. */
+function isBlankAnswer(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/**
+ * A form's answers in the order the form asked for them, for a `FIELD_GRID`.
+ *
+ * Fields left blank fold into one line at the end naming them — seventeen
+ * fields of which eleven read "—" hid the six that mattered. A withheld field
+ * is not blank (it prints masked), and neither is one edited to blank: its
+ * "edited" tag is the only trace of what was there.
+ */
+function AnswerFields({
+  properties,
+  answers,
+  withheldSet,
+  originals,
+}: {
+  readonly properties: Record<string, FormSchemaProperty>;
+  readonly answers: Record<string, unknown>;
+  readonly withheldSet: ReadonlySet<string> | null;
+  readonly originals?: ReadonlyMap<string, FieldChange>;
+}) {
+  const entries = Object.entries(properties).sort(
+    ([, a], [, b]) => fieldOrder(a) - fieldOrder(b),
+  );
+  // Absent from the payload means withheld, unless the backend listed what it
+  // withheld and this field is not on the list.
+  const withheld = (name: string) =>
+    !(name in answers) && (withheldSet ? withheldSet.has(name) : true);
+  const unanswered = (name: string) =>
+    !withheld(name) && !originals?.has(name) && isBlankAnswer(answers[name]);
+
+  const filled = entries.filter(([name]) => !unanswered(name));
+  const empty = entries.filter(([name]) => unanswered(name));
+  const field = ([name, property]: [string, FormSchemaProperty]) => (
+    <AnswerField
+      key={name}
+      name={name}
+      property={property}
+      answers={answers}
+      withheldSet={withheldSet}
+      original={originals?.get(name)}
+    />
+  );
+
+  return (
+    <>
+      {filled.map(field)}
+      {empty.length > 0 && (
+        <details className={`${FIELD_SPAN.full} text-sm`}>
+          <summary className="cursor-pointer py-1 text-[var(--app-text-muted)]">
+            <span className="font-medium">
+              {messages.requestDetail.notFilled(empty.length)}
+            </span>{" "}
+            {empty.map(([name, property]) => property.title ?? name).join(", ")}
+          </summary>
+          <div className={`${FIELD_GRID} pt-3`}>{empty.map(field)}</div>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -1051,17 +1164,13 @@ function SchemaAnswers({
   originals?: ReadonlyMap<string, FieldChange>;
 }) {
   return (
-    <div className="grid sm:grid-cols-1 md:grid-cols-3 gap-4">
-      {Object.entries(schema.properties ?? {}).map(([name, property]) => (
-        <AnswerField
-          key={name}
-          name={name}
-          property={property}
-          answers={answers}
-          withheldSet={withheldSet}
-          original={originals?.get(name)}
-        />
-      ))}
+    <div className={FIELD_GRID}>
+      <AnswerFields
+        properties={schema.properties ?? {}}
+        answers={answers}
+        withheldSet={withheldSet}
+        originals={originals}
+      />
     </div>
   );
 }
@@ -1144,8 +1253,8 @@ function RequestFacts({
   const formData = request.formData ?? {};
 
   return (
-    <div className="grid sm:grid-cols-1 md:grid-cols-3 gap-4">
-      <div>
+    <div className={FIELD_GRID}>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.submittedAt}
         </p>
@@ -1153,7 +1262,7 @@ function RequestFacts({
           {request.submittedAt ? when(request.submittedAt) : "—"}
         </p>
       </div>
-      <div>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.createdAt}
         </p>
@@ -1161,7 +1270,7 @@ function RequestFacts({
           {request.createdAt ? when(request.createdAt) : "—"}
         </p>
       </div>
-      <div>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.reference}
         </p>
@@ -1175,23 +1284,19 @@ function RequestFacts({
         itself only if the reason happened to land in a timeline entry.
       */}
       {request.status === "cancelled" && (
-        <div>
+        <div className={FIELD_SPAN.third}>
           <p className="text-sm font-medium text-gray-500">
             {messages.requestDetail.cancelReasonLabel}
           </p>
           <p className="text-sm">{request.cancelReason || "—"}</p>
         </div>
       )}
-      {Object.entries(properties).map(([name, property]) => (
-        <AnswerField
-          key={name}
-          name={name}
-          property={property}
-          answers={formData}
-          withheldSet={withheldSet}
-          original={originals?.get(name)}
-        />
-      ))}
+      <AnswerFields
+        properties={properties}
+        answers={formData}
+        withheldSet={withheldSet}
+        originals={originals}
+      />
     </div>
   );
 }

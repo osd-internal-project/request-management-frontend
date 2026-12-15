@@ -75,6 +75,20 @@ export function TypeDetailForm({
             onChange={(event) => onChange({ name: event.target.value })}
           />
         </label>
+        <label className="mt-4 block max-w-2xl">
+          <Text strong>{messages.requestTypes.description}</Text>
+          <Input.TextArea
+            className="mt-1"
+            rows={3}
+            maxLength={500}
+            showCount
+            value={draft.description}
+            onChange={(event) => onChange({ description: event.target.value })}
+          />
+          <Text type="secondary" className="mt-1 block text-xs">
+            {messages.requestTypes.descriptionHint}
+          </Text>
+        </label>
       </Section>
 
       <Section title={messages.requestTypes.sectionReceiving}>
@@ -140,20 +154,6 @@ export function TypeDetailForm({
               }))}
             />
           </div>
-          <Link href={ROUTES.adminSla}>
-            <Text type="secondary" className="text-xs underline">
-              {messages.requestTypes.workingHoursLink}
-            </Text>
-          </Link>
-        </label>
-
-        <SeverityTargetsEditor
-          value={draft.severityTargets}
-          onChange={(severityTargets) => onChange({ severityTargets })}
-        />
-      </Section>
-
-      <Section title={messages.requestTypes.sectionEligibility}>
           <div className="mt-2 flex max-w-xl items-center gap-2">
             <Text className="shrink-0">{messages.requestTypes.slaWarnHours}</Text>
             <InputNumber
@@ -169,6 +169,20 @@ export function TypeDetailForm({
               {messages.requestTypes.slaWarnHoursHint}
             </Text>
           </div>
+          <Link href={ROUTES.adminSla}>
+            <Text type="secondary" className="text-xs underline">
+              {messages.requestTypes.workingHoursLink}
+            </Text>
+          </Link>
+        </label>
+
+        <SeverityTargetsEditor
+          value={draft.severityTargets}
+          onChange={(severityTargets) => onChange({ severityTargets })}
+        />
+      </Section>
+
+      <Section title={messages.requestTypes.sectionEligibility}>
         <label className="block">
           <Text strong>{messages.requestTypes.eligibleUnits}</Text>
           <SearchTreeSelect

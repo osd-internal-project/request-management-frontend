@@ -18,12 +18,13 @@ export const DEFAULT_SLA_START: SlaStart = "RECEIVE";
 /** Everything the รายละเอียด tab edits, held as one value until บันทึก. */
 export interface TypeDraft {
   readonly name: string;
+  readonly description: string;
   readonly slaHours: number | null;
   readonly coverage: SlaCoverage;
   readonly slaStart: SlaStart;
-  /** CD-67 — set = a case type in the company being edited. */
   /** null = the system default of 4 hours. */
   readonly slaWarnHours: number | null;
+  /** CD-67 — set = a case type in the company being edited. */
   readonly severityTargets: SeverityTargets | null;
   readonly receiver: string | null;
   readonly fixedReceiver: string | null;
@@ -40,12 +41,13 @@ export interface TypeDraft {
 export function draftFrom(type: RequestType | undefined): TypeDraft {
   return {
     name: type?.name ?? "",
+    description: type?.description ?? "",
     slaHours: type?.slaHours ?? null,
     coverage: type?.slaCoverage ?? DEFAULT_COVERAGE,
     slaStart: type?.slaStartsAt ?? DEFAULT_SLA_START,
+    slaWarnHours: type?.slaWarnHours ?? null,
     severityTargets: type?.severityTargets ?? null,
     receiver: type?.receiverOrgUnitId ?? null,
-    slaWarnHours: type?.slaWarnHours ?? null,
     fixedReceiver: type?.receiverUserId ?? null,
     eligibleUnits: type?.eligibleUnits?.map((entry) => entry.orgUnitId) ?? [],
     refRequired: type?.refRequired ?? false,
@@ -61,16 +63,18 @@ export function draftFrom(type: RequestType | undefined): TypeDraft {
 export function draftToPatch(draft: TypeDraft): Record<string, unknown> {
   return {
     name: draft.name,
+    // Sent even when blank: emptying the box has to clear it on the server.
+    description: draft.description,
     form_schema: toSchema(draft.rows),
     ...(draft.slaHours === null ? {} : { sla_hours: draft.slaHours }),
     sla_coverage: draft.coverage,
     sla_starts_at: draft.slaStart,
+    // Sent even when null: clearing the box has to restore the default.
+    sla_warn_hours: draft.slaWarnHours,
     // Sent even when null: unticking the case box has to reach the server.
     severity_targets: draft.severityTargets,
     // `null` clears the receiver's form; an empty editor means the type has
     // no second step rather than a step with no fields.
-    // Sent even when null: clearing the box has to restore the default.
-    sla_warn_hours: draft.slaWarnHours,
     receiver_form_schema: draft.receiverRows.length
       ? toSchema(draft.receiverRows)
       : null,
