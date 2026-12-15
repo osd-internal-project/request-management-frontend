@@ -1,7 +1,12 @@
 import { Alert } from "antd";
 import { Info, RefreshCw } from "lucide-react";
 import { loginErrorMessage, messages } from "@/lib/messages";
-import { AUTH_LOGIN_PATH, USER_SUSPENDED_REASON } from "@/lib/routes";
+import {
+  ACCOUNT_ERROR_REASON,
+  AUTH_LOGIN_PATH,
+  IDENTITY_CONFLICT_REASON,
+  USER_SUSPENDED_REASON,
+} from "@/lib/routes";
 
 /**
  * The one screen shown in place of Keycloak's login form.
@@ -22,9 +27,20 @@ export default async function ReconnectPage({
   searchParams: Promise<{ error?: string; from?: string }>;
 }) {
   const { error, from } = await searchParams;
-  const suspended = error === USER_SUSPENDED_REASON;
-  const errorMessage = suspended ? null : loginErrorMessage(error);
-  const copy = suspended ? messages.login.suspended : messages.login.reconnect;
+  // Signing in again cannot help these two; only an admin can.
+  const blocked =
+    error === USER_SUSPENDED_REASON
+      ? messages.login.suspended
+      : error === IDENTITY_CONFLICT_REASON
+        ? messages.login.identityConflict
+        : null;
+  const retryable =
+    error === ACCOUNT_ERROR_REASON
+      ? messages.login.accountError
+      : messages.login.reconnect;
+  const errorMessage =
+    blocked || error === ACCOUNT_ERROR_REASON ? null : loginErrorMessage(error);
+  const copy = blocked ?? retryable;
 
   const retryHref = from
     ? `${AUTH_LOGIN_PATH}?from=${encodeURIComponent(from)}`
@@ -51,19 +67,19 @@ export default async function ReconnectPage({
           />
         )}
 
-        {!suspended && (
+        {!blocked && (
           <>
             <a
               href={retryHref}
               className="flex min-h-[58px] w-full items-center justify-center gap-4 rounded-xl bg-[#3B82F6] px-6 text-[18px] font-bold text-white transition-colors hover:bg-[#2563EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B82F6]"
             >
               <RefreshCw className="size-6" strokeWidth={2.25} aria-hidden="true" />
-              <span>{messages.login.reconnect.retryButton}</span>
+              <span>{retryable.retryButton}</span>
             </a>
 
             <div className="mt-5 flex gap-4 rounded-xl bg-[#e7eef4] px-5 py-5 text-[#3d5a70]">
               <Info className="mt-0.5 size-6 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <p className="text-[16px] leading-7">{messages.login.reconnect.hint}</p>
+              <p className="text-[16px] leading-7">{retryable.hint}</p>
             </div>
           </>
         )}
