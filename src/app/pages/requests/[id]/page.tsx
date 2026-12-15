@@ -8,7 +8,6 @@ import {
   Tag,
   Tooltip,
 } from "antd";
-import { InfoCircleOutlined } from "@ant-design/icons";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
@@ -594,7 +593,20 @@ export default async function RequestDetailPage({
               )}
               className="-mx-2 grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-base text-[var(--app-text-muted)] hover:text-[var(--app-primary)] md:size-8"
             >
-              <InfoCircleOutlined />
+              {/* Drawn here: `@ant-design/icons` creates a React context on
+                  import, which a server page cannot evaluate (build fails). */}
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+                <circle
+                  cx="8"
+                  cy="8"
+                  r="7.25"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <circle cx="8" cy="4.75" r="1" fill="currentColor" />
+                <rect x="7.25" y="7" width="1.5" height="5" rx=".75" fill="currentColor" />
+              </svg>
             </button>
           </Popover>
         )}
