@@ -42,6 +42,7 @@ import {
   booleanLabelsOf,
   fieldKindOf,
   fieldOrder,
+  fieldWidthOf,
   isMultilineField,
   isRequiredDoc,
   isSensitiveField,
@@ -50,6 +51,7 @@ import { failureText, type ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
+  FieldWidth,
   FormSchemaProperty,
   OrgUnitShape,
   RequestAttachment,
@@ -58,6 +60,7 @@ import type {
 } from "@/lib/api/types";
 import { REQUEST_SEVERITIES } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FIELD_GRID, FIELD_SPAN } from "./field-grid";
 import { personPickLabel } from "@/lib/person-label";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import { buildUnitTree, subtreeIds } from "@/lib/org/org-tree";
@@ -588,14 +591,14 @@ export function RequestForm({
   const computedValues = applyComputedFields(schema?.properties, values);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <div className="grid gap-4 max-md:pb-20 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         {error && <Alert type="error" showIcon title={error} />}
 
         <Card>
-          {/* Two columns from `md` up, matching §16; the long answer spans both. */}
-          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-            <Field label={messages.requestForm.type} required>
+          {/* Two columns by default, matching §16; a field's own width comes from A2. */}
+          <div className={FIELD_GRID}>
+            <Field width="half" label={messages.requestForm.type} required>
               <SearchSelect
                 className="w-full"
                 value={typeCode}
@@ -627,12 +630,20 @@ export function RequestForm({
               />
             </Field>
 
+            {type?.description && (
+              <p
+                className={`${FIELD_SPAN.full} m-0 rounded-md bg-[var(--app-surface-sunken)] px-3 py-2 text-sm whitespace-pre-wrap text-[var(--app-text-secondary)]`}
+              >
+                {type.description}
+              </p>
+            )}
+
             {/*
               §16 A2 calls this ทีมผู้รับ. It arrives preselected from the type
               and stays changeable — the type configures where work usually
               goes, not where this particular request has to.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.receiverTeam}
               hint={messages.requestForm.receiverTeamHint}
             >
@@ -657,7 +668,7 @@ export function RequestForm({
               without one, so this is required here rather than discovered at
               the last click.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.receiver}
               required
               hint={
@@ -686,7 +697,7 @@ export function RequestForm({
             </Field>
 
             {severityTargets && (
-              <Field
+              <Field width="half"
                 label={messages.severity.label}
                 required
                 hint={messages.severity.hint}
@@ -717,7 +728,7 @@ export function RequestForm({
               a field is a lookup when it is a text box is a screen lying to the
               person filling it in.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.refLabel}
               required={refRequired}
             >
@@ -740,7 +751,7 @@ export function RequestForm({
                 />
               ))
             ) : (
-              <div className="md:col-span-2">
+              <div className={FIELD_SPAN.full}>
                 <Empty description={messages.requestForm.typeRequired} />
               </div>
             )}
@@ -869,12 +880,17 @@ export function RequestForm({
           </Card>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/*
+          Always within reach: pinned to the screen's bottom edge on a phone
+          (as the detail page's actions are), and to the bottom of the form
+          column from `md`, so a long form never hides the way out of it.
+        */}
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--app-border-soft)] bg-[var(--app-bg)] py-3 max-md:fixed max-md:inset-x-0 max-md:z-20 max-md:bg-white max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Text type="secondary" className="text-xs">
             {savedAt ? messages.requestForm.autosaveAt(savedAt) : ""}
           </Text>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-md:ml-auto">
             <Button onClick={() => void onSaveDraft()} loading={busy}>
               {messages.requestForm.saveDraft}
             </Button>
@@ -1157,8 +1173,7 @@ export function SchemaField({
     <Field
       label={property.title ?? name}
       required={required}
-      // A grid of inputs never fits a form column.
-      wide={multiline || isTable}
+      width={fieldWidthOf(property, "half")}
       badge={
         // SCOPE-04 — states who will see the value, next to the value itself.
         isSensitiveField(property) ? (
@@ -1235,7 +1250,7 @@ export function Field({
   required,
   badge,
   hint,
-  wide,
+  width,
   children,
 }: {
   label: string;
@@ -1243,12 +1258,12 @@ export function Field({
   badge?: React.ReactNode;
   /** A line under the control — what the value means, not an error. */
   hint?: string;
-  /** Spans both columns — for long answers. */
-  wide?: boolean;
+  /** Inside a `FIELD_GRID`: the share of a row. Omit outside one. */
+  width?: FieldWidth;
   children: React.ReactNode;
 }) {
   return (
-    <label className={`block ${wide ? "md:col-span-2" : ""}`}>
+    <label className={`block ${width ? FIELD_SPAN[width] : ""}`}>
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
         <Text strong>
           {label} {required && <Text type="danger">*</Text>}

@@ -6,6 +6,7 @@ import { Alert, App, Button, Card, Tooltip } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import { completeRequest, saveReceiverForm } from "@/lib/api/client-requests";
 import { failureText } from "@/lib/api/client";
+import { FIELD_GRID } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
 import { fieldOrder, type FormSchema } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
@@ -122,7 +123,7 @@ export function ReceiverForm({
           {messages.requestDetail.receiverFormHint}
         </Paragraph>
 
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+        <div className={FIELD_GRID}>
           {fields.map(([name, property]) => (
             <SchemaField
               key={name}

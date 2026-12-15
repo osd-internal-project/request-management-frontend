@@ -10,6 +10,7 @@ import {
   saveStepForm,
   uploadAttachment,
 } from "@/lib/api/client-requests";
+import { FIELD_GRID } from "@/components/requests/field-grid";
 import { FilePickButton, SchemaField } from "@/components/requests/request-form";
 import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import {
@@ -160,7 +161,7 @@ export function CurrentStepCard({
               {t.stepForm}
             </Text>
             <ConfigProvider componentDisabled={!canEdit}>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+              <div className={FIELD_GRID}>
                 {fields.map(([name, property]) => (
                   <SchemaField
                     key={name}
