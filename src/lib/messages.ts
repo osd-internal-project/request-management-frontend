@@ -4666,6 +4666,9 @@ export const messages = {
         TECHNICAL_REVIEW: "ตรวจทางเทคนิค",
         APPROVAL: "รออนุมัติต้นทุน",
         REVISION: "ส่งกลับแก้ไข",
+        // gates that are not a status of their own — the history names them
+        IN_PROGRESS: "กำลังดำเนินการ",
+        APPROVED: "อนุมัติแล้ว",
         COMPLETED: "เสร็จสิ้น",
         CANCELLED: "ยกเลิก",
       } as Record<string, string>,
