@@ -408,6 +408,8 @@ export const FLOW_CONDITION_OPS = [
   "lt",
   "lte",
   "eq",
+  /** Hours before the deadline the holder is warned; null = 4. */
+  slaWarnHours?: number | null;
   "neq",
   "in",
 ] as const;
