@@ -87,6 +87,10 @@ A sample the user types (`[0] [33]`) is the brief, not the finished screen: desi
 
 A deck or any new visual surface runs impeccable's whole path — `init` (PRODUCT.md) → `new-work.md` direction roll → rendered previews the user picks from — before code, and carries only what the brief and the user's picked option name: the CRM booth deck shipped as plain bordered boxes after only `craft-floor.md` was read, with a CR-01…16 slide from an option the user had not chosen (23 Nov 2026).
 
+"Add a switch in X" starts by opening every screen the name could mean, listing what each already switches (which records, which channel), and giving one answer that stays put — the email on/off for action notifications was placed on ข้อความแจ้งเตือน, then กติกาแจ้งเตือน, then back, across four turns, because the rule cards' existing switch was read only after the user pointed at it (15 Dec 2026).
+
+A risk seen while writing is reported in that same message and settled before any push — never left for a later check that may be skipped; and a question the user asks is answered in words first, a button never stands in for the answer. The request page imported `@ant-design/icons` into a server component: the missing "use client" was noticed, written off as "the build will show it", the build was then skipped, prod's build failed, and the user's "did the hook not help?" was met with a button instead of an answer (15–16 Dec 2026).
+
 ## A page must not fetch what its viewer cannot read
 
 Gate every call with `can()` / `canAny()` from `@/lib/session` before making it.
