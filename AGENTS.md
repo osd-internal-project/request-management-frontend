@@ -125,3 +125,5 @@ instances exist → bind to the instance whose `document.currentScript` is this 
 ## Spacing between antd components
 
 `space-y-*` between antd `Card`s did nothing — the lead-detail cards touched after a "margin fix" → antd's unlayered `margin: 0` reset beats Tailwind v4's `@layer utilities` → stack antd components with `flex flex-col gap-*` on the parent, never `space-y-*` / `mt-*` on the child (31 Oct 2026).
+
+A new backend path a screen calls is added to `CORE_SERVICE_PREFIXES` in `src/lib/backend.ts` in the same commit, and "Cannot GET /api/v1/…" is traced through `serviceUrlFor` before anything is said about deploys — `/admin/notification-email` was missing there, the BFF sent it to user-service, and three replies blamed an old prod build from deploy tags while the user kept saying it was deployed (16 Dec 2026).
