@@ -221,6 +221,8 @@ export interface FormSchemaProperty {
   "x-sensitive"?: boolean;
   /** A long answer; rendered as a textarea rather than a single line. */
   "x-multiline"?: boolean;
+  /** Share of a form row, set on A2. Read through `fieldWidthOf`; absent = the screen's default. */
+  "x-width"?: FieldWidth;
   /** Picks from a master list instead of free text — `cost_centers` today. */
   "x-options-source"?: string;
   /** Another module reads this field (`disbursement.purpose`); the form editor shows it. */
@@ -266,6 +268,26 @@ export function isSensitiveField(property: FormSchemaProperty): boolean {
 
 export function isMultilineField(property: FormSchemaProperty): boolean {
   return property["x-multiline"] ?? property.multiline ?? false;
+}
+
+export const FIELD_WIDTHS = ["third", "half", "full"] as const;
+export type FieldWidth = (typeof FIELD_WIDTHS)[number];
+
+/**
+ * The width an admin set, else the screen's own default.
+ *
+ * A long answer and a table take the whole row when unset — neither fits a
+ * column — and everything else takes `fallback`, which differs per screen
+ * (half on a form, a third on the read-only detail).
+ */
+export function fieldWidthOf(
+  property: FormSchemaProperty,
+  fallback: FieldWidth,
+): FieldWidth {
+  const set = property["x-width"];
+  if (set && FIELD_WIDTHS.includes(set)) return set;
+  if (isMultilineField(property) || property.type === "array") return "full";
+  return fallback;
 }
 
 /** What a field is, for editing and rendering. Mirrors `typeOf` in core-service `form-schema.ts`. */
@@ -349,6 +371,8 @@ export interface RequestType {
   id?: string;
   code: string;
   name: string;
+  /** What the type is for, written on A2. Plain text; null or absent = none. */
+  description?: string | null;
   /** CD-67 — set = a case type: severity required, clocks from these targets. */
   severityTargets?: SeverityTargets | null;
   /**
@@ -384,6 +408,8 @@ export interface RequestType {
   slaCoverage?: SlaCoverage;
   /** When the clock starts counting — see `SlaStart` on the backend. */
   slaStartsAt?: SlaStart;
+  /** Hours before the deadline the holder is warned; null = 4. */
+  slaWarnHours?: number | null;
   /**
    * Groups allowed to raise this type, each covering its subtree.
    * **Empty means every group may** — that is the default, not "nobody".
@@ -408,8 +434,6 @@ export const FLOW_CONDITION_OPS = [
   "lt",
   "lte",
   "eq",
-  /** Hours before the deadline the holder is warned; null = 4. */
-  slaWarnHours?: number | null;
   "neq",
   "in",
 ] as const;
@@ -723,6 +747,8 @@ export interface RequestDetail extends Omit<
    * the rules it was raised under, not by whatever an admin saved since.
    */
   typeSnapshot?: {
+    /** What this type of request means, as the admin worded it at submit. */
+    description?: string | null;
     requiredDocs?: RequiredDoc[];
     returnReasonCodes?: CodedLabel[];
     /** REQ-01: what finishing this request requires, fixed at submit. */

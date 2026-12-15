@@ -2461,6 +2461,8 @@ export const messages = {
     masked: "••••••",
     /** Beside a table field's name, so its size is known before it is read. */
     tableRows: (count: number) => `${count} แถว`,
+    typeInfo: (type: string) => `${type} คืออะไร`,
+    notFilled: (count: number) => `ไม่ได้กรอก ${count} ช่อง`,
     /*
       Every event type the backend can write, because the fallback prints the
       raw type: a timeline reading `RECEIVED` beside `ยื่นคำขอ` is the tell that
@@ -4125,6 +4127,21 @@ export const messages = {
     reasonsNote:
       "รายการนี้คือสิ่งที่ผู้อนุมัติเลือกตอนตีกลับ — ระบบปฏิเสธเหตุผลนอกรายการ เพื่อให้นับสาเหตุการตีกลับได้",
     addField: "+ เพิ่มฟิลด์",
+    description: "คำอธิบาย",
+    descriptionHint:
+      "ผู้ยื่นเห็นตอนเลือกประเภทนี้ และทุกคนเห็นจากปุ่มข้อมูลบนหน้าคำขอ",
+    layoutHint:
+      "ลากกล่องเพื่อย้าย ปรับความกว้างด้วยปุ่มในกล่องหรือลากขอบขวา กดปุ่มที่เลือกอยู่ซ้ำเพื่อกลับเป็นอัตโนมัติ",
+    layoutHintNarrow: "จอแคบแสดงเป็นรายการ เลือกความกว้างด้วยปุ่มในกล่อง",
+    fieldWidthLabels: {
+      third: "หนึ่งในสาม",
+      half: "ครึ่งแถว",
+      full: "เต็มแถว",
+    },
+    fieldWidthAuto: "อัตโนมัติ",
+    fieldWidthGroup: (title: string) => `ความกว้างของ ${title}`,
+    fieldResize: (title: string) => `ปรับความกว้าง ${title}`,
+    fieldEdit: (title: string) => `แก้ไขฟิลด์ ${title}`,
     fieldName: "ชื่อฟิลด์ (key)",
     fieldTitle: "ป้ายกำกับ",
     fieldType: "ชนิด",
@@ -4210,6 +4227,9 @@ export const messages = {
       RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
     } as Record<string, string>,
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
+    slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
+    slaWarnHoursHint:
+      "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
     /* REQ-03 — `อ้างอิงโอกาสการขาย` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
     tableEditColumn: "แก้ไข",
@@ -4227,9 +4247,6 @@ export const messages = {
     eligibleUnitsAll: "ไม่ได้เลือก = ทุกหน่วยงานเปิดได้",
     eligibleUnitsHint: "เลือกหน่วยงานไหน หน่วยงานที่อยู่ใต้หน่วยงานนั้นก็เปิดคำขอนี้ได้ด้วย",
     requesterForm: "ฟอร์มผู้ขอ",
-    slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
-    slaWarnHoursHint:
-      "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
     receiverForm: "ฟอร์มผู้รับคำขอ",
     receiverFormHint:
       "ผู้รับคำขอกรอกฟอร์มนี้ก่อนกดทำเสร็จ — ไม่มีฟิลด์เลยแปลว่าประเภทนี้ไม่มีขั้นนี้",
