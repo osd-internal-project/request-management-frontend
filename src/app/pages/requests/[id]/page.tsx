@@ -3,7 +3,6 @@ import {
   Card,
   Collapse,
   Descriptions,
-  Popover,
   Steps,
   Tag,
   Tooltip,
@@ -29,6 +28,7 @@ import {
   missingRequiredSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
+import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { RequestActions } from "@/components/requests/request-actions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -577,38 +577,12 @@ export default async function RequestDetailPage({
           {request.requestType?.name ?? request.typeCode}
         </Title>
         {typeDescription && (
-          <Popover
-            trigger="click"
-            placement="bottomLeft"
-            content={
-              <p className="m-0 max-w-sm text-sm whitespace-pre-wrap">
-                {typeDescription}
-              </p>
-            }
-          >
-            <button
-              type="button"
-              aria-label={messages.requestDetail.typeInfo(
-                request.requestType?.name ?? request.typeCode,
-              )}
-              className="-mx-2 grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-base text-[var(--app-text-muted)] hover:text-[var(--app-primary)] md:size-8"
-            >
-              {/* Drawn here: `@ant-design/icons` creates a React context on
-                  import, which a server page cannot evaluate (build fails). */}
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-                <circle
-                  cx="8"
-                  cy="8"
-                  r="7.25"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <circle cx="8" cy="4.75" r="1" fill="currentColor" />
-                <rect x="7.25" y="7" width="1.5" height="5" rx=".75" fill="currentColor" />
-              </svg>
-            </button>
-          </Popover>
+          <TypeInfoButton
+            label={messages.requestDetail.typeInfo(
+              request.requestType?.name ?? request.typeCode,
+            )}
+            description={typeDescription}
+          />
         )}
         <span className="flex flex-wrap items-center gap-2">
           <Tag color={STATUS_COLOR[request.status]}>
