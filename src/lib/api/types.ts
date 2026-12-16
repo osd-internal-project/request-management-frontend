@@ -415,7 +415,7 @@ export interface RequestType {
    * **Empty means every group may** — that is the default, not "nobody".
    */
   eligibleUnits?: { orgUnitId: string }[];
-  /** REQ-03 — whether ยื่นคำขอ demands an `อ้างอิงโอกาสการขาย` for this type. */
+  /** REQ-03 — whether ยื่นคำขอ demands a `รหัสอ้างอิง` for this type. */
   refRequired?: boolean;
   /** Child types the receiver raises under a request of this type. */
   subRequestTypes?: SubRequestTypeRule[];
