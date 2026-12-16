@@ -2290,6 +2290,8 @@ export const messages = {
     submitted: "ยื่นคำขอแล้ว",
     chainTitle: "เส้นทางอนุมัติที่จะใช้",
     chainComputed: "คำนวณอัตโนมัติจากตารางอำนาจอนุมัติของประเภทคำขอนี้",
+    /** A type on a v2 flow: the approvers come from the flow's own steps. */
+    chainComputedFlow: "คำนวณอัตโนมัติจากขั้นตอนอนุมัติของประเภทคำขอนี้",
     chainNoPick: "ผู้ยื่นเลือกผู้อนุมัติเองไม่ได้",
     chainUnresolved: "ยังไม่มีผู้รับผิดชอบขั้นนี้ในผังทีม",
     /** A level naming several people: any one of them is enough. */

@@ -854,7 +854,24 @@ export interface ChainPreview {
     display_name: string | null;
     /** Everyone who could decide it; any one of them is enough. */
     candidate_user_ids: string[];
+    /** Only on a level of a v2 flow's approval step: which step it belongs to. */
+    step_code?: string;
+    step_name?: string;
   }[];
+}
+
+/**
+ * APV-02 for a type on a v2 flow — its approval steps, with who decides each.
+ *
+ * Such a type routes off no matrix: the ladders sit on the flow's steps, so
+ * `ChainPreview` asked by subject cannot see them. Split where the work first
+ * reaches the receiving side, which is how หน้าที่ 3 lays the route out.
+ */
+export interface FlowChainPreview {
+  /** False: no v2 flow, and the matrix ladders are what route this type. */
+  flow_v2: boolean;
+  before_work: ChainPreview["steps"];
+  after_work: ChainPreview["steps"];
 }
 
 /**

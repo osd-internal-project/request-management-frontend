@@ -9,6 +9,7 @@ import { adminApi, appApi, type ClientResult } from "./client";
 import type {
   SuggestedFlow,
   ChainPreview,
+  FlowChainPreview,
   RequestComment,
   RequestAttachment,
   RequestFlowVersion,
@@ -303,6 +304,24 @@ export function previewChain(input: {
   chart_owner_user_id?: string;
 }): Promise<ClientResult<ChainPreview>> {
   return appApi<ChainPreview>("approvals/preview", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * APV-02 for a type on a v2 flow: the approval steps the flow itself holds.
+ *
+ * `previewChain` asks about a matrix, and a v2 flow routes off none — asked
+ * only that, FI05 showed one approver where its flow has two steps. A type
+ * with no v2 flow answers `flow_v2: false`, and the matrices are the route.
+ */
+export function previewFlowChain(input: {
+  request_type_id: string;
+  /** Whose chart a level that follows the worker climbs; omitted, the caller's. */
+  receiver_user_id?: string;
+}): Promise<ClientResult<FlowChainPreview>> {
+  return appApi<FlowChainPreview>("approvals/preview/flow", {
     method: "POST",
     body: JSON.stringify(input),
   });
