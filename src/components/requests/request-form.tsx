@@ -349,7 +349,7 @@ export function RequestForm({
    */
   const amountField = amountFieldOf(type);
 
-  /** REQ-03 — the type decides whether `อ้างอิงโอกาสการขาย` blocks a submit. */
+  /** REQ-03 — the type decides whether `รหัสอ้างอิง` blocks a submit. */
   const refRequired = type?.refRequired ?? false;
   const severityTargets = type?.severityTargets ?? null;
   const sentSeverity = severityTargets ? severity : undefined;

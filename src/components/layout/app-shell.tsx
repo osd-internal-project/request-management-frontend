@@ -22,6 +22,7 @@ import {
   type ChatWidgetConfig,
 } from "@/components/layout/chat/librechat-widget";
 import { useChatDock } from "@/components/layout/chat/use-chat-dock";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { menuEntryFor, ModuleNav } from "@/components/layout/module-nav";
 
 const APP_NAME = "Connect the Dot";
@@ -192,10 +193,15 @@ export function AppShell({
           className="max-lg:hidden!"
           classNames={{ body: "flex h-full flex-col" }}
         >
-          <div className="flex h-14 w-full shrink-0 items-center justify-center border-b border-[var(--app-border)]">
-            <h1 className="m-0 text-xl font-bold">
-              <Link href={HOME_PATH} className="text-[var(--app-text)]!">
-                {messages.app.name}
+          <div className="flex h-14 w-full shrink-0 items-center border-b border-[var(--app-border)] px-4">
+            <h1 className="m-0 leading-none">
+              {/* The wordmark is a picture of the name, so the link carries it. */}
+              <Link
+                href={HOME_PATH}
+                aria-label={messages.app.name}
+                className="block"
+              >
+                <BrandWordmark className="block h-9 w-auto" />
               </Link>
             </h1>
           </div>
@@ -214,7 +220,12 @@ export function AppShell({
         open={navOpen}
         placement="left"
         size={280}
-        title={messages.app.name}
+        title={
+          <>
+            <span className="sr-only">{messages.app.name}</span>
+            <BrandWordmark className="block h-8 w-auto" />
+          </>
+        }
         styles={{ body: { padding: 0, display: "flex", flexDirection: "column" } }}
         onClose={() => setNavOpen(false)}
       >

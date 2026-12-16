@@ -2262,8 +2262,8 @@ export const messages = {
     /* CD-80 — a field the system computes (e.g. margin after discount). */
     computedPending: "กรอกมูลค่า ส่วนลด และต้นทุน เพื่อคำนวณ",
     computedHint: "ระบบคำนวณให้ — คำนวณซ้ำอีกครั้งเมื่อบันทึก",
-    refLabel: "อ้างอิงโอกาสการขาย",
-    refRequired: "กรอกเลขอ้างอิงโอกาสการขายก่อนยื่น",
+    refLabel: "รหัสอ้างอิง",
+    refRequired: "กรอกรหัสอ้างอิงก่อนยื่น",
     requiredDocsTitle: "เอกสารบังคับตามประเภทคำขอ",
     autosaveAt: (time: string) => `บันทึกร่างอัตโนมัติล่าสุด ${time} น.`,
     /* A `type: "array"` field — the grid a requester adds rows to. */
@@ -4229,7 +4229,7 @@ export const messages = {
     slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
     slaWarnHoursHint:
       "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
-    /* REQ-03 — `อ้างอิงโอกาสการขาย` is per type, not a rule of the submit screen. */
+    /* REQ-03 — `รหัสอ้างอิง` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
     tableEditColumn: "แก้ไข",
     tableAddColumn: "+ เพิ่มคอลัมน์",
@@ -4239,9 +4239,8 @@ export const messages = {
     tableMaxRows: "จำนวนแถวสูงสุด",
     tableNoCap: "ไม่จำกัด",
     tableMaxRowsHint: "เว้นว่างไว้ ผู้ยื่นจะเพิ่มแถวได้ไม่จำกัด",
-    refRequired: "ต้องระบุอ้างอิงโอกาสการขาย",
-    refRequiredHint:
-      "เปิดไว้เมื่อคำขอประเภทนี้ผูกกับโอกาสการขายเสมอ · ปิดไว้ ผู้ยื่นจะเว้นว่างได้",
+    refRequired: "ต้องระบุรหัสอ้างอิง",
+    refRequiredHint: "เปิดไว้เมื่อคำขอประเภทนี้ต้องมีรหัสอ้างอิงเสมอ · ปิดไว้ ผู้ยื่นจะเว้นว่างได้",
     eligibleUnits: "หน่วยงานที่เปิดคำขอนี้ได้",
     eligibleUnitsAll: "ไม่ได้เลือก = ทุกหน่วยงานเปิดได้",
     eligibleUnitsHint: "เลือกหน่วยงานไหน หน่วยงานที่อยู่ใต้หน่วยงานนั้นก็เปิดคำขอนี้ได้ด้วย",
