@@ -142,6 +142,7 @@ export const CORE_SERVICE_PREFIXES = [
   "/target-accounts",
   "/keeper",
   "/products",
+  "/profile",
   "/notifications",
   // D-Callcenter softphone — SIP lines + call log
   "/softphone",
