@@ -33,6 +33,7 @@ import {
   attachmentFileUrl,
   createDraft,
   previewChain,
+  previewFlowChain,
   removeAttachment,
   saveDraft,
   submitRequest,
@@ -51,6 +52,7 @@ import { failureText, type ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
+  FlowChainPreview,
   FieldWidth,
   FormSchemaProperty,
   OrgUnitShape,
@@ -110,6 +112,21 @@ function toStage(result: ClientResult<ChainPreview>): StageChain {
   return result.ok
     ? { preview: result.data, error: null }
     : { preview: null, error: { code: result.code, message: result.message } };
+}
+
+/** How the server says "this stage has no ladder"; `StageNote` reads it as configuration. */
+const STAGE_OFF = "APV_MATRIX_NOT_FOUND";
+
+/**
+ * One side of a v2 flow's approval steps, as the panel reads it.
+ *
+ * A flow with no approval step on this side is that stage being off — what a
+ * missing matrix means on the fixed lifecycle — so it is said the same way.
+ */
+function flowStage(steps: FlowChainPreview["before_work"]): StageChain {
+  return steps.length
+    ? { preview: { amount: null, currency: "THB", steps }, error: null }
+    : { preview: null, error: { code: STAGE_OFF, message: "" } };
 }
 
 function fileSize(bytes: number): string {
@@ -263,6 +280,8 @@ export function RequestForm({
    */
   const [preWork, setPreWork] = useState<StageChain>(EMPTY_STAGE);
   const [afterWork, setAfterWork] = useState<StageChain>(EMPTY_STAGE);
+  /** Whether the two stages above came from the type's v2 flow, not its matrices. */
+  const [routeFromFlow, setRouteFromFlow] = useState(false);
   /** Sequence number of the newest preview call — see `refreshPreview`. */
   const previewAttempt = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -398,9 +417,8 @@ export function RequestForm({
     // both before it changes the code, and both start null.
     if (!code) return;
 
-    const field = amountFieldOf(
-      types.find((entry) => entry.code === code) ?? null,
-    );
+    const chosen = types.find((entry) => entry.code === code) ?? null;
+    const field = amountFieldOf(chosen);
     const raw = field ? nextValues[field] : undefined;
 
     // Sent as a string: money must not be rounded through a JS number on the
@@ -429,19 +447,38 @@ export function RequestForm({
       chart (the caller, so it is left unsaid) and the after-work one climbs
       the chart of whoever carries the request — the receiver chosen here.
     */
-    const [pre, post] = await Promise.all([
+    /*
+      And the flow, asked for beside them.
+
+      A type on a v2 flow routes off neither matrix: its ladders sit on the
+      flow's own steps, and submit walks those. Asked only about the matrices,
+      FI05 — head, then executive — showed the one level its unused `:pre`
+      matrix happened to hold. Where the flow answers, it is the route; where
+      it does not (no v2 flow, or a backend older than the question), the two
+      matrices are, exactly as before.
+    */
+    const [pre, post, flow] = await Promise.all([
       previewChain({ subject_type: `request:${code}:pre`, ...amount }),
       previewChain({
         subject_type: `request:${code}`,
         ...amount,
         ...(nextReceiverId ? { chart_owner_user_id: nextReceiverId } : {}),
       }),
+      chosen?.id
+        ? previewFlowChain({
+            request_type_id: chosen.id,
+            ...(nextReceiverId ? { receiver_user_id: nextReceiverId } : {}),
+          })
+        : null,
     ]);
 
     if (attempt !== previewAttempt.current) return;
 
-    setPreWork(toStage(pre));
-    setAfterWork(toStage(post));
+    const fromFlow = flow?.ok && flow.data.flow_v2 ? flow.data : null;
+
+    setRouteFromFlow(fromFlow !== null);
+    setPreWork(fromFlow ? flowStage(fromFlow.before_work) : toStage(pre));
+    setAfterWork(fromFlow ? flowStage(fromFlow.after_work) : toStage(post));
   }
 
   /**
@@ -612,6 +649,7 @@ export function RequestForm({
                   // is still being asked for.
                   setPreWork(EMPTY_STAGE);
                   setAfterWork(EMPTY_STAGE);
+                  setRouteFromFlow(false);
                   setDraftId(null);
                   setAttachments([]);
                   setSeverity(undefined);
@@ -916,6 +954,7 @@ export function RequestForm({
         <ChainPanel
           preWork={preWork}
           afterWork={afterWork}
+          fromFlow={routeFromFlow}
           typeChosen={Boolean(typeCode)}
           requesterName={requesterName}
           receiverName={fixedReceiverName ?? receiverName}
@@ -1381,7 +1420,7 @@ function StageNote({
     );
   }
 
-  if (stage.error.code !== "APV_MATRIX_NOT_FOUND") {
+  if (stage.error.code !== STAGE_OFF) {
     return (
       <Alert
         type="warning"
@@ -1450,10 +1489,20 @@ function stageRows(
         </Text>
       )}
 
-      {step.step_no === 1 && (
+      {/*
+        A flow step says what it is for in its own name; a matrix level has
+        only its place in the ladder, and the first one is the check on asking.
+      */}
+      {step.step_name ? (
         <Text type="secondary" className="block text-xs">
-          {messages.requestForm.stepReasonFirst}
+          {step.step_name}
         </Text>
+      ) : (
+        step.step_no === 1 && (
+          <Text type="secondary" className="block text-xs">
+            {messages.requestForm.stepReasonFirst}
+          </Text>
+        )
       )}
 
       {/*
@@ -1487,6 +1536,7 @@ function stageRows(
 function ChainPanel({
   preWork,
   afterWork,
+  fromFlow,
   typeChosen,
   requesterName,
   receiverName,
@@ -1495,6 +1545,8 @@ function ChainPanel({
   preWork: StageChain;
   /** When the work comes back — climbs the chart of whoever carried it. */
   afterWork: StageChain;
+  /** The stages are a v2 flow's approval steps, not the two matrix ladders. */
+  fromFlow: boolean;
   typeChosen: boolean;
   requesterName: string;
   /** The person, or the team, or nothing yet — whatever has been chosen. */
@@ -1506,7 +1558,9 @@ function ChainPanel({
   return (
     <Card title={messages.requestForm.chainTitle} size="small">
       <Paragraph className="mb-1! text-xs">
-        {messages.requestForm.chainComputed}
+        {fromFlow
+          ? messages.requestForm.chainComputedFlow
+          : messages.requestForm.chainComputed}
       </Paragraph>
       <Paragraph type="secondary" className="mb-4! text-xs">
         — {messages.requestForm.chainNoPick}
