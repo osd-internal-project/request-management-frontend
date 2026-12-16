@@ -142,7 +142,8 @@ export const ROUTES = {
   opportunityDetail: (id: string) => `${HOME_PATH}/opportunities/${id}`,
   /** SUP-03 กล่องแจ้งเตือน */
   notifications: `${HOME_PATH}/notifications`,
-  myLine: `${HOME_PATH}/me/line`,
+  /** โปรไฟล์ของฉัน — ข้อมูลตัวเอง รูปโปรไฟล์ และ LINE; `/me/line` เดิม redirect มาที่นี่. */
+  myProfile: `${HOME_PATH}/me`,
   /** D-Callcenter Workspace in its own window — outside the app shell. */
   phone: "/phone",
   /** CD-76 ใบเสนอราคา — ทะเบียน และหน้ารายละเอียดต่อเวอร์ชัน (แก้ร่างในหน้าเดียวกัน). */

@@ -28,6 +28,7 @@ const APP_NAME = "Connect the Dot";
 import { NavRail } from "@/components/layout/nav-rail";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { useMyAvatarUrl } from "@/components/profile/use-my-avatar";
 import { messages } from "@/lib/messages";
 import { HOME_PATH, ROUTES } from "@/lib/routes";
 
@@ -92,6 +93,8 @@ export function AppShell({
   const screens = Grid.useBreakpoint();
   const [navOpen, setNavOpen] = useState(false);
   const chat = useChatDock();
+  // The shell outlives every page, so it asks once and then listens for changes.
+  const avatarUrl = useMyAvatarUrl();
   const phoneNav = canUsePhoneWorkspace
     ? { open: false, onToggle: openPhoneWindow }
     : undefined;
@@ -131,8 +134,8 @@ export function AppShell({
 
   const avatarDropdownItems = [
     {
-      key: "my-line",
-      label: <Link href={ROUTES.myLine}>{messages.nav.myLine}</Link>,
+      key: "my-profile",
+      label: <Link href={ROUTES.myProfile}>{messages.nav.myProfile}</Link>,
     },
     {
       key: "logout",
@@ -267,7 +270,11 @@ export function AppShell({
                 menu={{ items: avatarDropdownItems }}
                 trigger={["click"]}
               >
-                <Avatar className="cursor-pointer">
+                <Avatar
+                  src={avatarUrl}
+                  alt={messages.profile.photo.alt(user.displayName)}
+                  className="cursor-pointer bg-[var(--app-primary-soft)]! font-semibold text-[var(--app-primary)]!"
+                >
                   {user.displayName.charAt(0)}
                 </Avatar>
               </Dropdown>
