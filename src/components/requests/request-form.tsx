@@ -598,7 +598,7 @@ export function RequestForm({
         <Card>
           {/* Two columns by default, matching §16; a field's own width comes from A2. */}
           <div className={FIELD_GRID}>
-            <Field width="half" label={messages.requestForm.type} required>
+            <Field width="full" label={messages.requestForm.type} required>
               <SearchSelect
                 className="w-full"
                 value={typeCode}
@@ -623,10 +623,14 @@ export function RequestForm({
                   setReceiverId(chosen?.receiverUserId ?? undefined);
                 }}
                 placeholder={messages.requestForm.type}
-                options={types.map((entry) => ({
-                  value: entry.code,
-                  label: `${entry.name} (${entry.code})`,
-                }))}
+                // `code : name`, A→Z by that label — sorted here so the order
+                // holds whatever order the API answers in.
+                options={types
+                  .map((entry) => ({
+                    value: entry.code,
+                    label: `${entry.code} : ${entry.name}`,
+                  }))
+                  .sort((a, b) => a.label.localeCompare(b.label, "th"))}
               />
             </Field>
 

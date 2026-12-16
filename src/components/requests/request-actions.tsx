@@ -250,7 +250,12 @@ export function RequestActions({
     the context, and a child created without it would not hold the parent
     open — which is the whole point of splitting the work.
   */
-  if (offered.has("complete") && offered.has("create_child")) {
+  // "Carries the work while in progress": `complete` on v1; a v2 flow retires
+  // that verb, so there the same person is the one offered `advance`.
+  const carriesWork =
+    offered.has("complete") ||
+    (isV2 && request.status === "in_progress" && offered.has("advance"));
+  if (carriesWork && offered.has("create_child")) {
     actions.push(
       <Link key="child" href={`${ROUTES.newRequest}?parent=${request.id}`}>
         <Button>{messages.requestDetail.addChild}</Button>
