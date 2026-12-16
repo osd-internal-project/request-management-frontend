@@ -1275,7 +1275,7 @@ export const messages = {
     adminWorkflowTriggers: "เริ่ม Workflow อัตโนมัติ",
     adminMailSettings: "อีเมลงานขาย",
     adminLineSettings: "LINE ของบริษัท",
-    myLine: "LINE ของฉัน",
+    myProfile: "โปรไฟล์ของฉัน",
     adminErpSync: "คิวส่ง SAP",
     adminLlm: "LLM Gateway",
     adminAiAudit: "บันทึกการใช้ AI",
@@ -7129,6 +7129,93 @@ export const messages = {
     },
   },
 
+  /** โปรไฟล์ของฉัน — `/pages/me`. */
+  profile: {
+    title: "โปรไฟล์ของฉัน",
+    loadFailed: "โหลดโปรไฟล์ไม่สำเร็จ",
+    pendingTitle: "คุณยังไม่ถูกจัดสังกัด",
+    pendingBody:
+      "ผู้ดูแลระบบจะกำหนดหน่วยงานและหัวหน้าให้ ระหว่างนี้ยื่นคำขอที่ต้องอนุมัติยังไม่ได้",
+    pendingTag: "รอจัดสังกัด",
+    notSet: "ยังไม่ได้กำหนด",
+    none: "—",
+    photo: {
+      add: "เพิ่มรูปโปรไฟล์",
+      change: "เปลี่ยนรูป",
+      changeLabel: "เปลี่ยนรูปโปรไฟล์",
+      remove: "ลบรูป",
+      removeConfirm: "ลบรูปโปรไฟล์? ระบบจะแสดงตัวอักษรแรกของชื่อแทน",
+      removed: "ลบรูปโปรไฟล์แล้ว",
+      changed: "เปลี่ยนรูปโปรไฟล์แล้ว",
+      alt: (name: string) => `รูปโปรไฟล์ของ ${name}`,
+      wrongType: (name: string) =>
+        `ไฟล์ ${name} ไม่ใช่รูปที่รองรับ เลือกไฟล์ JPG, PNG หรือ WebP`,
+      tooLarge: (megabytes: string) =>
+        `รูปนี้ใหญ่ ${megabytes} MB เกินขนาดที่รับได้ เลือกรูปที่ไม่เกิน 5 MB`,
+      unreadable: "เปิดรูปนี้ไม่ได้ ไฟล์อาจเสีย ลองเลือกรูปอื่น",
+      cropTitle: "จัดตำแหน่งรูปโปรไฟล์",
+      cropHint: "ลากรูปเพื่อจัดให้ใบหน้าอยู่ในวงกลม",
+      cropArea: "ตัวอย่างรูปในกรอบวงกลม ลากหรือกดปุ่มลูกศรเพื่อเลื่อนรูป",
+      zoom: "ขยาย",
+      use: "ใช้รูปนี้",
+      cancel: "ยกเลิก",
+    },
+    strip: {
+      employeeId: "รหัสพนักงาน",
+      orgUnit: "สังกัด",
+      supervisor: "หัวหน้า",
+      startWork: "วันเริ่มงาน",
+      tenure: (years: number, months: number) =>
+        `อายุงาน ${[years ? `${years} ปี` : "", months ? `${months} เดือน` : ""]
+          .filter(Boolean)
+          .join(" ")}`,
+    },
+    contact: {
+      title: "ข้อมูลติดต่อ",
+      edit: "แก้ไข",
+      phone: "เบอร์ติดต่อ",
+      extension: "เบอร์ภายใน",
+      email: "อีเมล",
+      unset: "ยังไม่ได้ระบุ",
+      add: "เพิ่มเบอร์",
+      phonePlaceholder: "เช่น 081 234 5678",
+      extensionPlaceholder: "4 หลัก",
+      phoneInvalid: "ใส่ตัวเลขอย่างน้อย 9 หลัก",
+      extensionInvalid: "ต้องเป็นตัวเลข 4 หลัก",
+      save: "บันทึก",
+      saving: "กำลังบันทึก…",
+      cancel: "ยกเลิก",
+      saved: "บันทึกแล้ว",
+    },
+    hr: {
+      title: "ระดับและทักษะ",
+      empty: "ฝ่ายบุคคลยังไม่ได้บันทึกระดับ ประเภทการจ้าง และทักษะของคุณ",
+    },
+    account: {
+      title: "บัญชีและสิทธิ์",
+      username: "ชื่อผู้ใช้",
+      companies: "บริษัทของฉัน",
+      primary: "บริษัทหลัก",
+      roles: (company: string) => (company ? `role ใน ${company}` : "role"),
+      lastLogin: "เข้าระบบล่าสุด",
+    },
+    channels: {
+      title: "ช่องทางการแจ้งเตือน",
+      inApp: "ในระบบ",
+      always: "เปิดเสมอ",
+      email: "อีเมล",
+      teams: "Microsoft Teams",
+      line: "LINE",
+      digest: "สรุปรายวัน",
+      on: "เปิด",
+      off: "ปิด",
+      lineNotFriend: "ยังส่งไม่ถึง",
+      lineNone: "ยังไม่ผูก",
+      lineUnset: "ยังไม่เปิดใช้",
+      settings: "ตั้งค่าการแจ้งเตือน",
+    },
+  },
+
   hr: {
     /** CD-229 ทะเบียนพนักงาน */
     employees: {
@@ -7854,21 +7941,22 @@ export const messages = {
     title: "การแจ้งเตือน",
     line: {
       title: "LINE",
-      pageTitle: "LINE ของฉัน",
-      pageSubtitle: (company: string) =>
-        company
-          ? `ผูก LINE ของคุณกับ OA ของ ${company} — อยู่หลายบริษัท ให้สลับบริษัทแล้วผูกทีละที่`
-          : "ผูก LINE ของคุณกับ OA ของบริษัทที่เลือกอยู่",
+      /** The link is per company, so the heading names the one it belongs to. */
+      titleFor: (company: string) => (company ? `LINE ของ ${company}` : "LINE"),
+      tagLinked: "ผูกแล้ว",
+      tagNotFriend: "ยังส่งไม่ถึง",
+      tagNone: "ยังไม่ผูก",
+      multiCompany: "อยู่หลายบริษัท ให้สลับบริษัทแล้วผูกทีละที่",
       intro: "ผูก LINE ของคุณกับ OA ของบริษัท เพื่อรับการ์ดอนุมัติและกดตอบใน LINE ได้เลย",
       notConfigured:
-        "บริษัทนี้ยังไม่ได้ตั้งค่า LINE — แจ้งผู้ดูแลระบบให้ตั้งที่ ตั้งค่า → LINE ของบริษัท",
+        "บริษัทนี้ยังไม่ได้ตั้งค่า LINE แจ้งผู้ดูแลระบบให้ตั้งที่ ตั้งค่า > LINE ของบริษัท",
       link: "ผูก LINE",
       linking: "กำลังไปหน้า LINE…",
       linkedAt: (date: string) => `ผูกเมื่อ ${date}`,
       notFriend: (oa: string) =>
         oa
-          ? `ยังไม่ได้แอด ${oa} เป็นเพื่อน — การ์ดจะส่งไม่ถึงจนกว่าจะแอด`
-          : "ยังไม่ได้แอด OA ของบริษัทเป็นเพื่อน — การ์ดจะส่งไม่ถึงจนกว่าจะแอด",
+          ? `ยังไม่ได้แอด ${oa} เป็นเพื่อน การ์ดอนุมัติจะส่งไม่ถึงจนกว่าจะแอด`
+          : "ยังไม่ได้แอด OA ของบริษัทเป็นเพื่อน การ์ดอนุมัติจะส่งไม่ถึงจนกว่าจะแอด",
       addFriend: "แอดเพื่อน",
       unlink: "ยกเลิกผูก",
       unlinkConfirm: "ยกเลิกผูก LINE? การ์ดอนุมัติจะไม่ส่งมาที่ LINE นี้อีก",
