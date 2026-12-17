@@ -29,6 +29,7 @@ import type {
   TorCompliance,
 } from "@/lib/api/presales";
 import { messages } from "@/lib/messages";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 const mt = messages.presales.tor;
 
@@ -229,13 +230,12 @@ export function TorCard({ solution }: { solution: SolutionDetail }) {
         <ul className="m-0 list-none p-0">
           {solution.tor.files.map((file) => (
             <li key={file.id} className="flex items-center gap-2">
-              <a
+              <FilePreviewLink
                 href={`/api/app/${base}/files/${file.id}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {file.fileName}
-              </a>
+                fileName={file.fileName}
+                mimeType={file.mimeType}
+                sizeBytes={file.sizeBytes}
+              />
               {editable && (
                 <Popconfirm
                   title={mt.removeFile}

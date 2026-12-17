@@ -48,6 +48,7 @@ import { RisksCard } from "./risks-card";
 import { DemosCard } from "./demos-card";
 import { TorCard } from "./tor-card";
 import { SolutionQuotations } from "./solution-quotations";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 const mp = messages.presales;
 
@@ -715,13 +716,12 @@ export function SolutionWorkspace({
           <ul className="m-0 list-none space-y-1 p-0">
             {version.files.map((file) => (
               <li key={file.id} className="flex items-center gap-2">
-                <a
+                <FilePreviewLink
                   href={`/api/app/${base}/files/${file.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {file.fileName}
-                </a>
+                  fileName={file.fileName}
+                  mimeType={file.mimeType}
+                  sizeBytes={file.sizeBytes}
+                />
                 <Text type="secondary" className="text-xs">
                   {fileSize(file.sizeBytes)} ·{" "}
                   {dayjs(file.uploadedAt).format("DD/MM/YY HH:mm")}

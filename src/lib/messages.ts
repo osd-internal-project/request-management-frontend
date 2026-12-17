@@ -8370,6 +8370,23 @@ export const messages = {
     },
   },
 
+  /** ดูตัวอย่างไฟล์บนเบราว์เซอร์ (`components/ui/file-preview.tsx`). */
+  filePreview: {
+    download: "ดาวน์โหลด",
+    close: "ปิด",
+    loading: "กำลังเปิดไฟล์…",
+    unsupported:
+      "ไฟล์ชนิดนี้แสดงตัวอย่างบนเบราว์เซอร์ไม่ได้ — ดาวน์โหลดเพื่อเปิดด้วยโปรแกรมในเครื่อง",
+    tooLarge: (limit: string) =>
+      `ไฟล์ใหญ่เกิน ${limit} จึงไม่แสดงตัวอย่าง — ดาวน์โหลดเพื่อเปิดดู`,
+    playError: "เบราว์เซอร์เปิดไฟล์นี้ไม่ได้ — ดาวน์โหลดเพื่อเปิดดู",
+    openFailed: "เปิดไฟล์ไม่สำเร็จ",
+    emptyFile: "ไฟล์ว่าง",
+    emptySheet: "ชีตนี้ไม่มีข้อมูล",
+    truncatedRows: (shown: number, total: number) =>
+      `แสดง ${shown.toLocaleString("th-TH")} จาก ${total.toLocaleString("th-TH")} แถว — ดาวน์โหลดเพื่อดูทั้งหมด`,
+  },
+
   common: {
     loadError: "โหลดข้อมูลไม่สำเร็จ",
     retry: "ลองใหม่",
