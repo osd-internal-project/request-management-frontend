@@ -505,7 +505,7 @@ export function RequestActions({
                       // `reason_code`, singular. This read `reason_codes: []`
                       // — a field the API has never had — so every return of a
                       // request that was not awaiting approval answered 400.
-                      reason_code: reasonCode ?? "",
+                      reason_code: reasonCode,
                       note,
                     });
               case "hold":
