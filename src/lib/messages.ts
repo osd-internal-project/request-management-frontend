@@ -2280,7 +2280,7 @@ export const messages = {
     /* CD-80 — a field the system computes (e.g. margin after discount). */
     computedPending: "กรอกมูลค่า ส่วนลด และต้นทุน เพื่อคำนวณ",
     computedHint: "ระบบคำนวณให้ — คำนวณซ้ำอีกครั้งเมื่อบันทึก",
-    refLabel: "รหัสอ้างอิง",
+    refLabel: "รหัสอ้างอิง/เลขที่คำขอในไฟล์ต้นทาง",
     refRequired: "กรอกรหัสอ้างอิงก่อนยื่น",
     requiredDocsTitle: "เอกสารบังคับตามประเภทคำขอ",
     autosaveAt: (time: string) => `บันทึกร่างอัตโนมัติล่าสุด ${time} น.`,
