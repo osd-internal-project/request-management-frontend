@@ -2,8 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Checkbox, Input, Space, Switch } from "antd";
+import { Alert, App, Button, Card, Checkbox, Input, Switch, Tag } from "antd";
 import Text from "antd/es/typography/Text";
+import {
+  ArrowDown,
+  ArrowUp,
+  Layers,
+  Pencil,
+  Plus,
+  Tag as TagIcon,
+  Trash2,
+} from "lucide-react";
 import { resetLeadProductGroups } from "@/components/crm/leads/lead-product-groups";
 import { adminApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
@@ -44,9 +53,130 @@ function moved<T>(list: T[], index: number, by: -1 | 1): T[] {
   return next;
 }
 
+/** The three small buttons every row carries, plus an optional rename. */
+function RowActions({
+  first,
+  last,
+  onRename,
+  onMove,
+  onRemove,
+}: {
+  first: boolean;
+  last: boolean;
+  onRename?: () => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    // a click on a button must not also select the row it sits in
+    <div className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+      {onRename && (
+        <Button
+          type="text"
+          size="small"
+          aria-label={m.rename}
+          icon={<Pencil size={14} />}
+          onClick={onRename}
+        />
+      )}
+      <Button
+        type="text"
+        size="small"
+        aria-label={m.moveUp}
+        disabled={first}
+        icon={<ArrowUp size={14} />}
+        onClick={() => onMove(-1)}
+      />
+      <Button
+        type="text"
+        size="small"
+        aria-label={m.moveDown}
+        disabled={last}
+        icon={<ArrowDown size={14} />}
+        onClick={() => onMove(1)}
+      />
+      <Button
+        type="text"
+        size="small"
+        danger
+        aria-label={m.remove}
+        icon={<Trash2 size={14} />}
+        onClick={onRemove}
+      />
+    </div>
+  );
+}
+
+/** A name that turns into an input while it is being renamed. */
+function NameCell({
+  name,
+  editing,
+  label,
+  className,
+  onChange,
+  onDone,
+}: {
+  name: string;
+  editing: boolean;
+  label: string;
+  className?: string;
+  onChange: (name: string) => void;
+  onDone: () => void;
+}) {
+  if (!editing) return <span className={className}>{name}</span>;
+  return (
+    <Input
+      autoFocus
+      size="small"
+      maxLength={100}
+      aria-label={label}
+      value={name}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onDone}
+      onPressEnter={onDone}
+    />
+  );
+}
+
+/** An input with an เพิ่ม button — Enter adds too. */
+function AddRow({
+  placeholder,
+  onAdd,
+}: {
+  placeholder: string;
+  onAdd: (name: string) => void;
+}) {
+  const [name, setName] = useState("");
+
+  function add() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onAdd(trimmed);
+    setName("");
+  }
+
+  return (
+    <div className="mt-3 flex gap-2">
+      <Input
+        placeholder={placeholder}
+        aria-label={placeholder}
+        maxLength={100}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onPressEnter={add}
+      />
+      <Button icon={<Plus size={14} />} onClick={add}>
+        {m.add}
+      </Button>
+    </div>
+  );
+}
+
 /**
- * Product Group และ Sub Product ของ Lead — the whole list is saved at once, in
- * this order (PATCH admin/crm/config `product_groups`).
+ * Product Group และ Sub Product ของ Lead — groups on the left, the picked
+ * group's Sub Products on the right. The whole list is saved at once, in this
+ * order (PATCH admin/crm/config `product_groups`).
  */
 export function ProductGroupsAdmin({
   groups,
@@ -56,9 +186,16 @@ export function ProductGroupsAdmin({
   const router = useRouter();
   const { message } = App.useApp();
   const [rows, setRows] = useState(() => toRows(groups));
+  const [pickedKey, setPickedKey] = useState<number | null>(
+    () => rows[0]?.key ?? null,
+  );
+  /** The row (group or Sub Product) whose name is being typed. */
+  const [editingKey, setEditingKey] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const picked = rows.find((row) => row.key === pickedKey) ?? null;
 
   function change(update: (list: GroupRow[]) => GroupRow[]) {
     setRows(update);
@@ -79,10 +216,26 @@ export function ProductGroupsAdmin({
     );
   }
 
+  function patchSub(groupKey: number, subKey: number, patch: Partial<SubRow>) {
+    changeSubs(groupKey, (subs) =>
+      subs.map((sub) => (sub.key === subKey ? { ...sub, ...patch } : sub)),
+    );
+  }
+
+  function removeGroup(key: number) {
+    const index = rows.findIndex((row) => row.key === key);
+    change((list) => list.filter((row) => row.key !== key));
+    // the right side moves to a neighbour instead of going blank
+    if (key === pickedKey) {
+      setPickedKey((rows[index + 1] ?? rows[index - 1])?.key ?? null);
+    }
+  }
+
   async function save() {
     setBusy(true);
     setError(null);
-    // a row left blank was never filled in — not sent
+    setEditingKey(null);
+    // a row whose name was emptied is not sent
     const kept = rows
       .map((row) => ({
         ...row,
@@ -113,6 +266,9 @@ export function ProductGroupsAdmin({
     }
     resetLeadProductGroups();
     setRows(kept);
+    if (!kept.some((row) => row.key === pickedKey)) {
+      setPickedKey(kept[0]?.key ?? null);
+    }
     setDirty(false);
     message.success(m.saved);
     router.refresh();
@@ -122,196 +278,7 @@ export function ProductGroupsAdmin({
     <div className="space-y-3">
       {error && <Alert type="error" showIcon title={error} />}
 
-      {rows.map((row, index) => (
-        <Card
-          key={row.key}
-          size="small"
-          title={
-            <div className="flex flex-wrap items-center gap-2 py-1">
-              <Input
-                style={{ width: 280 }}
-                placeholder={m.groupName}
-                aria-label={m.groupName}
-                maxLength={100}
-                value={row.name}
-                onChange={(e) => patchGroup(row.key, { name: e.target.value })}
-              />
-              <Switch
-                size="small"
-                checked={row.active}
-                aria-label={m.active}
-                onChange={(active) => patchGroup(row.key, { active })}
-              />
-              <Text type="secondary" className="text-xs font-normal">
-                {m.active}
-              </Text>
-              <Checkbox
-                className="font-normal"
-                checked={row.solution}
-                onChange={(e) =>
-                  patchGroup(row.key, { solution: e.target.checked })
-                }
-              >
-                {m.solution}
-              </Checkbox>
-            </div>
-          }
-          extra={
-            <Space size={0}>
-              <Button
-                type="text"
-                size="small"
-                aria-label={m.moveUp}
-                disabled={index === 0}
-                onClick={() => change((list) => moved(list, index, -1))}
-              >
-                ↑
-              </Button>
-              <Button
-                type="text"
-                size="small"
-                aria-label={m.moveDown}
-                disabled={index === rows.length - 1}
-                onClick={() => change((list) => moved(list, index, 1))}
-              >
-                ↓
-              </Button>
-              <Button
-                type="text"
-                size="small"
-                danger
-                aria-label={m.remove}
-                onClick={() =>
-                  change((list) => list.filter((one) => one.key !== row.key))
-                }
-              >
-                ✕
-              </Button>
-            </Space>
-          }
-        >
-          {row.solution ? (
-            <Text type="secondary" className="text-xs">
-              {m.solutionHint}
-            </Text>
-          ) : (
-            <>
-              {row.subs.length === 0 && (
-                <Text type="secondary" className="mb-2 block text-xs">
-                  {m.noSubs}
-                </Text>
-              )}
-              <div className="space-y-2">
-                {row.subs.map((sub, subIndex) => (
-                  <div
-                    key={sub.key}
-                    className="flex flex-wrap items-center gap-2"
-                  >
-                    <Input
-                      style={{ width: 280 }}
-                      placeholder={m.subName}
-                      aria-label={m.subName}
-                      maxLength={100}
-                      value={sub.name}
-                      onChange={(e) =>
-                        changeSubs(row.key, (subs) =>
-                          subs.map((one) =>
-                            one.key === sub.key
-                              ? { ...one, name: e.target.value }
-                              : one,
-                          ),
-                        )
-                      }
-                    />
-                    <Switch
-                      size="small"
-                      checked={sub.active}
-                      aria-label={m.active}
-                      onChange={(active) =>
-                        changeSubs(row.key, (subs) =>
-                          subs.map((one) =>
-                            one.key === sub.key ? { ...one, active } : one,
-                          ),
-                        )
-                      }
-                    />
-                    <Text type="secondary" className="text-xs">
-                      {m.active}
-                    </Text>
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={m.moveUp}
-                      disabled={subIndex === 0}
-                      onClick={() =>
-                        changeSubs(row.key, (subs) =>
-                          moved(subs, subIndex, -1),
-                        )
-                      }
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={m.moveDown}
-                      disabled={subIndex === row.subs.length - 1}
-                      onClick={() =>
-                        changeSubs(row.key, (subs) => moved(subs, subIndex, 1))
-                      }
-                    >
-                      ↓
-                    </Button>
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      aria-label={m.remove}
-                      onClick={() =>
-                        changeSubs(row.key, (subs) =>
-                          subs.filter((one) => one.key !== sub.key),
-                        )
-                      }
-                    >
-                      ✕
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                size="small"
-                className="mt-3"
-                onClick={() =>
-                  changeSubs(row.key, (subs) => [
-                    ...subs,
-                    { key: nextKey++, name: "", active: true },
-                  ])
-                }
-              >
-                {m.addSub}
-              </Button>
-            </>
-          )}
-        </Card>
-      ))}
-
-      <Space>
-        <Button
-          onClick={() =>
-            change((list) => [
-              ...list,
-              {
-                key: nextKey++,
-                name: "",
-                active: true,
-                solution: false,
-                subs: [],
-              },
-            ])
-          }
-        >
-          {m.addGroup}
-        </Button>
+      <div className="flex items-center gap-3">
         <Button type="primary" loading={busy} onClick={() => void save()}>
           {m.save}
         </Button>
@@ -320,7 +287,215 @@ export function ProductGroupsAdmin({
             {m.unsaved}
           </Text>
         )}
-      </Space>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(280px,380px)_1fr]">
+        <Card size="small">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-semibold">
+              <TagIcon size={16} className="text-blue-600" />
+              {m.groupsTitle}
+            </span>
+            <Text type="secondary" className="text-xs">
+              {m.groupCount(rows.length)}
+            </Text>
+          </div>
+
+          {rows.length === 0 && (
+            <Text type="secondary" className="text-xs">
+              {m.noGroups}
+            </Text>
+          )}
+          <div className="space-y-2">
+            {rows.map((row, index) => {
+              const isPicked = row.key === pickedKey;
+              return (
+                <div
+                  key={row.key}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isPicked}
+                  onClick={() => setPickedKey(row.key)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && e.key === "Enter") {
+                      setPickedKey(row.key);
+                    }
+                  }}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                    isPicked
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200 bg-gray-50 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <NameCell
+                      name={row.name}
+                      editing={editingKey === row.key}
+                      label={m.groupName}
+                      className={`block truncate ${
+                        isPicked ? "font-semibold text-blue-700" : ""
+                      } ${row.active ? "" : "text-gray-400 line-through"}`}
+                      onChange={(name) => patchGroup(row.key, { name })}
+                      onDone={() => setEditingKey(null)}
+                    />
+                    <div className="mt-0.5 flex items-center gap-1">
+                      {row.solution ? (
+                        <Tag color="blue" className="m-0! text-xs">
+                          {m.solutionTag}
+                        </Tag>
+                      ) : (
+                        <Text type="secondary" className="text-xs">
+                          {m.subCount(row.subs.length)}
+                        </Text>
+                      )}
+                      {!row.active && (
+                        <Tag className="m-0! text-xs">{m.inactiveTag}</Tag>
+                      )}
+                    </div>
+                  </div>
+                  <RowActions
+                    first={index === 0}
+                    last={index === rows.length - 1}
+                    onRename={() => {
+                      setPickedKey(row.key);
+                      setEditingKey(row.key);
+                    }}
+                    onMove={(by) => change((list) => moved(list, index, by))}
+                    onRemove={() => removeGroup(row.key)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <AddRow
+            placeholder={m.addGroupPlaceholder}
+            onAdd={(name) => {
+              const key = nextKey++;
+              change((list) => [
+                ...list,
+                { key, name, active: true, solution: false, subs: [] },
+              ]);
+              setPickedKey(key);
+            }}
+          />
+        </Card>
+
+        <Card size="small">
+          {!picked ? (
+            <Text type="secondary" className="text-xs">
+              {m.pickGroup}
+            </Text>
+          ) : (
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 font-semibold">
+                  <Layers size={16} className="shrink-0 text-sky-500" />
+                  {m.subsTitle}
+                  <span className="truncate font-normal text-gray-400">
+                    — {picked.name}
+                  </span>
+                </span>
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <Switch
+                      size="small"
+                      checked={picked.active}
+                      aria-label={m.active}
+                      onChange={(active) => patchGroup(picked.key, { active })}
+                    />
+                    <Text type="secondary" className="text-xs">
+                      {m.active}
+                    </Text>
+                  </span>
+                  <Checkbox
+                    checked={picked.solution}
+                    onChange={(e) =>
+                      patchGroup(picked.key, { solution: e.target.checked })
+                    }
+                  >
+                    {m.solution}
+                  </Checkbox>
+                  {!picked.solution && (
+                    <Text type="secondary" className="text-xs">
+                      {m.subTotal(picked.subs.length)}
+                    </Text>
+                  )}
+                </div>
+              </div>
+
+              {picked.solution ? (
+                <Text type="secondary" className="text-xs">
+                  {m.solutionHint}
+                </Text>
+              ) : (
+                <>
+                  {picked.subs.length === 0 && (
+                    <Text type="secondary" className="text-xs">
+                      {m.noSubs}
+                    </Text>
+                  )}
+                  <div className="space-y-2">
+                    {picked.subs.map((sub, subIndex) => (
+                      <div
+                        key={sub.key}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <NameCell
+                            name={sub.name}
+                            editing={editingKey === sub.key}
+                            label={m.subName}
+                            className={`block truncate ${
+                              sub.active ? "" : "text-gray-400 line-through"
+                            }`}
+                            onChange={(name) =>
+                              patchSub(picked.key, sub.key, { name })
+                            }
+                            onDone={() => setEditingKey(null)}
+                          />
+                        </div>
+                        <Switch
+                          size="small"
+                          checked={sub.active}
+                          aria-label={m.active}
+                          onChange={(active) =>
+                            patchSub(picked.key, sub.key, { active })
+                          }
+                        />
+                        <RowActions
+                          first={subIndex === 0}
+                          last={subIndex === picked.subs.length - 1}
+                          onRename={() => setEditingKey(sub.key)}
+                          onMove={(by) =>
+                            changeSubs(picked.key, (subs) =>
+                              moved(subs, subIndex, by),
+                            )
+                          }
+                          onRemove={() =>
+                            changeSubs(picked.key, (subs) =>
+                              subs.filter((one) => one.key !== sub.key),
+                            )
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <AddRow
+                    placeholder={m.addSubPlaceholder}
+                    onAdd={(name) =>
+                      changeSubs(picked.key, (subs) => [
+                        ...subs,
+                        { key: nextKey++, name, active: true },
+                      ])
+                    }
+                  />
+                </>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
