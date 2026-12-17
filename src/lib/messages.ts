@@ -2385,8 +2385,6 @@ export const messages = {
     /* REQ-04 — the standard bounce cause, which is what makes returns countable. */
     returnReasonLabel: "เหตุผลการตีกลับ",
     returnReasonPlaceholder: "เลือกเหตุผล",
-    returnReasonMissing:
-      "ประเภทคำขอนี้ยังไม่ได้ตั้งเหตุผลตีกลับ — ให้ผู้ดูแลตั้งที่หน้าประเภทคำขอก่อน",
     /* H2.2 — comments, in their own card above the timeline. */
     commentsTitle: (count: number) => `ความเห็น (${count})`,
     commentPlaceholder: "เขียนความเห็น…",

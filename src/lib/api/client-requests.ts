@@ -9,9 +9,11 @@ import { adminApi, appApi, type ClientResult } from "./client";
 import type {
   SuggestedFlow,
   ChainPreview,
+  CodedLabel,
   FlowChainPreview,
   RequestComment,
   RequestAttachment,
+  RequestDetail,
   RequestFlowVersion,
   RequestRow,
   RequestSeverity,
@@ -67,8 +69,9 @@ export function saveDraft(
  * person it moved away from.
  */
 /**
- * REQ-04. `reason_code` is singular and required — one code from the type's
- * own list, which is what makes bounce causes countable.
+ * REQ-04. `reason_code` is singular — one code from the type's own list, which
+ * is what makes bounce causes countable. Required only when the type declares
+ * a list; a type without one is returned on `note` alone (17 ธ.ค. 2569).
  *
  * This was typed `reason_codes: string[]` until 1 ก.ย. 2569: a field the API
  * has never had. Because the wrapper declared the wrong shape faithfully, the
@@ -77,12 +80,36 @@ export function saveDraft(
  */
 export function returnRequest(
   id: string,
-  input: { reason_code: string; note: string },
+  input: { reason_code?: string; note: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {
     method: "POST",
-    body: JSON.stringify(input),
+    // `undefined` drops out of the JSON — no list, no code sent.
+    body: JSON.stringify({ ...input, reason_code: input.reason_code || undefined }),
   });
+}
+
+/**
+ * The bounce causes a list row's "ตีกลับ" dialog offers.
+ *
+ * A row carries no type configuration, so it asks for the request itself —
+ * snapshot first, then the live type, the same order the server validates in.
+ * Without this the row could only ever send no code, which a type that does
+ * declare a list refuses.
+ */
+export async function getReturnReasons(
+  id: string,
+): Promise<ClientResult<CodedLabel[]>> {
+  const result = await appApi<RequestDetail>(`requests/${id}`);
+  if (!result.ok) return result;
+
+  return {
+    ok: true,
+    data:
+      result.data.typeSnapshot?.returnReasonCodes ??
+      result.data.requestType?.returnReasonCodes ??
+      [],
+  };
 }
 
 export function cancelRequest(
