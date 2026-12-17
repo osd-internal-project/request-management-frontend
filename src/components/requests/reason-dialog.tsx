@@ -59,8 +59,10 @@ export function ReasonDialog({
   /**
    * REQ-04's standard bounce causes, from the type. Only `return` uses them.
    *
-   * Empty means the type declares none, which the backend treats as "nothing
-   * may be returned" — said on screen rather than met as a 400.
+   * Empty means the type declares none: the picker is not shown and the remark
+   * alone carries the reason (17 ธ.ค. 2569). Until then an empty list blocked
+   * the return outright, so a type nobody had configured could never be sent
+   * back.
    */
   readonly reasons: readonly CodedLabel[];
   /**
@@ -87,12 +89,14 @@ export function ReasonDialog({
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
     : false;
   /*
-    Returning a request to its requester needs a code as well as a remark:
-    REQ-04 exists so "why do requests bounce?" can be counted, and free text
-    alone cannot be. Returning a *decision* is a different move — it goes
-    through the approval case, which asks only for the remark.
+    Returning a request to its requester needs a code as well as a remark when
+    the type declares a list: REQ-04 exists so "why do requests bounce?" can be
+    counted, and free text alone cannot be. A type without a list is returned
+    on the remark alone — the server asks for no code then. Returning a
+    *decision* is a different move — it goes through the approval case, which
+    asks only for the remark.
   */
-  const needsReason = action === "return" && returnToRequester;
+  const needsReason = action === "return" && returnToRequester && reasons.length > 0;
   const ready =
     (optional || note.trim().length > 0) && (!needsReason || Boolean(reasonCode));
 
@@ -129,7 +133,6 @@ export function ReasonDialog({
               value: reason.code,
               label: reason.name || reason.code,
             }))}
-            notFoundContent={messages.requestDetail.returnReasonMissing}
           />
         </div>
       )}
@@ -148,11 +151,6 @@ export function ReasonDialog({
       {!optional && !note.trim() && (
         <Text type="secondary" className="mt-1 block text-xs">
           {messages.requestDetail.reasonRequired}
-        </Text>
-      )}
-      {needsReason && !reasons.length && (
-        <Text type="danger" className="mt-1 block text-xs">
-          {messages.requestDetail.returnReasonMissing}
         </Text>
       )}
     </>
