@@ -166,7 +166,7 @@ export function LeadContactsCard({
                     </Tooltip>
                   )}
                   {contact.isDecisionMaker && (
-                    <Tag color="blue" bordered={false} className="ml-1 text-xs">
+                    <Tag color="blue" variant="filled" className="ml-1 text-xs">
                       {mc.decisionMaker}
                     </Tag>
                   )}

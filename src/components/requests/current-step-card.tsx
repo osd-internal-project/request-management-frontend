@@ -23,6 +23,7 @@ import {
   type RequestTreeNode,
 } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 const t = messages.requestDetail.flow;
 
@@ -124,9 +125,13 @@ export function CurrentStepCard({
                   {isRequiredDoc(doc) && !attached && <Tag color="orange">{t.docMissing}</Tag>}
                   {attached ? (
                     <>
-                      <a href={attachmentFileUrl(attached.requestId, attached.id)} className="text-xs">
-                        {attached.fileName}
-                      </a>
+                      <FilePreviewLink
+                        href={attachmentFileUrl(attached.requestId, attached.id)}
+                        fileName={attached.fileName}
+                        mimeType={attached.mimeType}
+                        sizeBytes={attached.sizeBytes}
+                        className="text-xs"
+                      />
                       {canEdit && (
                         <Button
                           size="small"

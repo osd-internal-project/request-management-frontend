@@ -19,6 +19,10 @@ export type MenuIconKey =
   | "keeper"
   | "targetAccount"
   | "lead"
+  | "leadExecutive"
+  | "leadSalesOverview"
+  | "leadFollowUp"
+  | "leadWeeklySummary"
   | "agentRecord"
   | "visitLog"
   | "handover"
@@ -263,6 +267,35 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     href: ROUTES.leads,
     icon: "lead",
     permissions: ["crm.lead.read"],
+    group: messages.nav.crmGroup,
+  },
+  /** แดชบอร์ดงานขายบน Lead — หนึ่งสิทธิ์ต่อหนึ่งหน้า; แถวที่นับตามขอบเขต Lead ของผู้เปิด. */
+  {
+    label: messages.nav.leadExecutive,
+    href: ROUTES.leadExecutive,
+    icon: "leadExecutive",
+    permissions: ["crm.salesexecutive.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadSalesOverview,
+    href: ROUTES.leadSalesOverview,
+    icon: "leadSalesOverview",
+    permissions: ["crm.salesoverview.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadFollowUp,
+    href: ROUTES.leadFollowUp,
+    icon: "leadFollowUp",
+    permissions: ["crm.followup.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadWeeklySummary,
+    href: ROUTES.leadWeeklySummary,
+    icon: "leadWeeklySummary",
+    permissions: ["crm.weeklysummary.read"],
     group: messages.nav.crmGroup,
   },
   /** งานของ AI agent — สิทธิ์ `read` ของทุก action ใน `AGENT_ACTIONS` (backend); มีอย่างใดก็เห็นเมนู. */
