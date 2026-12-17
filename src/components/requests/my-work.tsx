@@ -219,6 +219,7 @@ export function MyWork({
   involved,
   created,
   incoming,
+  teamPool,
   approver,
   awaiting,
   types,
@@ -231,6 +232,8 @@ export function MyWork({
   created: WorkTab;
   /** รับเรื่อง — handed to them and not finished. */
   incoming: WorkTab;
+  /** รอทีมรับ — sent to a team they are in or head, nobody named yet (17 ธ.ค. 2569). */
+  teamPool: WorkTab;
   /**
    * อนุมัติ — every request naming this person anywhere in its approval route.
    *
@@ -407,6 +410,15 @@ export function MyWork({
             key: "incoming",
             label: `${messages.myWork.tabIncoming} · ${incoming.total}`,
             children: table(incoming, messages.myWork.emptyIncoming),
+          },
+          /*
+            17 ธ.ค. 2569 — a team's queue. Opening a row offers "รับเรื่อง" to
+            any member and "โอนงาน" to the head.
+          */
+          {
+            key: "team_pool",
+            label: `${messages.myWork.tabTeamPool} · ${teamPool.total}`,
+            children: table(teamPool, messages.myWork.emptyTeamPool),
           },
           ...(approver
             ? [

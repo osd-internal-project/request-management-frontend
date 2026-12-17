@@ -582,6 +582,12 @@ export function RequestForm({
       setError(messages.severity.required);
       return;
     }
+    // The backend says which (team kind, empty team); this is only the case
+    // the screen can see for itself — neither chosen.
+    if (!receiverId && !receiverOrgUnitId && !fixedReceiver) {
+      setError(messages.requestForm.receiverOrTeamRequired);
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -706,25 +712,29 @@ export function RequestForm({
             </Field>
 
             {/*
-              A ticket is handed to a person. The backend refuses a submit
-              without one, so this is required here rather than discovered at
-              the last click.
+              A person, or since 17 ธ.ค. 2569 a team alone: with no person named
+              the request waits in the team's queue and a member takes it (or
+              the type auto-picks one). Required only while no team is chosen.
             */}
             <Field width="half"
               label={messages.requestForm.receiver}
-              required
+              required={!receiverOrgUnitId && !fixedReceiver}
               hint={
                 fixedReceiver
                   ? messages.requestForm.receiverFixedHint
                   : receiverOrgUnitId && receiverCandidates.length === 0
                     ? messages.requestForm.receiverTeamEmpty
-                    : undefined
+                    : receiverOrgUnitId && !receiverId
+                      ? messages.requestForm.receiverOptionalHint
+                      : undefined
               }
             >
               <SearchSelect
                 className="w-full"
                 value={receiverId}
                 onChange={selectReceiver}
+                // Clearing it sends the request to the team's queue instead.
+                allowClear={!fixedReceiver}
                 disabled={Boolean(fixedReceiver)}
                 placeholder={messages.requestForm.receiverPlaceholder}
                 options={

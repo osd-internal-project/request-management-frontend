@@ -1828,6 +1828,7 @@ export const messages = {
       "request.cancel.own": "ยกเลิกของตน",
       "request.cancel.any": "ยกเลิกแทน",
       "request.complete": "ปิดงาน",
+      "request.transfer": "โอนงานในทีม (หัวหน้า)",
       "request.hold": "พักงาน",
       "request.sensitive.read": "เห็น margin",
       "approval.decide": "อนุมัติ",
@@ -1934,6 +1935,7 @@ export const messages = {
       "integration.request.create": "ยื่นคำขอแทนผู้ใช้",
       "integration.request.read": "อ่านคำขอแทนผู้ใช้",
       "integration.request.complete": "รับ/มอบหมาย/ปิดงานคำขอแทนผู้ใช้",
+      "integration.request.transfer": "โอนงานในทีมแทนหัวหน้าทีม",
       "integration.request.hold": "พัก/ทำต่อคำขอแทนผู้ใช้",
       "integration.request.return": "ส่งคืนคำขอแทนผู้ใช้",
       "integration.request.cancel.own": "ยกเลิกคำขอของผู้ใช้เอง",
@@ -2253,6 +2255,10 @@ export const messages = {
     receiverPlaceholder: "เลือกผู้รับเรื่อง — คำขอจะไปอยู่ในคิวของคนนี้",
     receiverFixedHint: "ประเภทคำขอนี้กำหนดผู้รับเรื่องไว้แล้ว",
     receiverRequired: "ต้องระบุผู้รับเรื่องก่อนยื่นคำขอ",
+    /* 17 ธ.ค. 2569 — a team alone is enough; the request waits in its queue. */
+    receiverOrTeamRequired: "ระบุทีมผู้รับหรือผู้รับเรื่องอย่างน้อยหนึ่งอย่าง",
+    receiverOptionalHint:
+      "ไม่ระบุก็ได้ — คำขอจะเข้าคิวของทีม ให้คนในทีมกดรับ (ทีมระดับฝ่ายขึ้นไปต้องระบุผู้รับ)",
     title: "ยื่นคำขอ",
     /** §16 หน้าที่ 3 — the page heading and the left-menu entry agree. */
     pageTitle: "ยื่นคำขอใหม่",
@@ -2342,6 +2348,8 @@ export const messages = {
     submitPickReceiver: "เลือกผู้รับเรื่องก่อนยื่น",
     submitPickReceiverHint:
       "ประเภทคำขอนี้ยังไม่ได้กำหนดผู้รับเรื่องประจำ — เลือกคนในทีมผู้รับ",
+    submitPickReceiverOrTeam:
+      "เลือกคนในทีมผู้รับ หรือยื่นเข้าคิวทีมโดยไม่ระบุคน ให้คนในทีมกดรับเอง",
     attachOther: "แนบเอกสารอื่น",
     submitNoCandidates: "ทีมผู้รับยังไม่มีสมาชิก — ให้ผู้ดูแลระบบตั้งผู้รับเรื่องประจำของประเภทนี้",
     /* H2.2 ข้อ 3 — the second form, filled in by whoever did the work. */
@@ -2385,6 +2393,21 @@ export const messages = {
     close: "ปิดคำขอ",
     assign: "มอบหมายงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
+    /* 17 ธ.ค. 2569 — a head hands the team's request to one of the team. */
+    transfer: "โอนงาน",
+    transferTitle: "โอนงานให้คนในทีม",
+    transferHintQueued:
+      "คนที่เลือกจะเป็นผู้รับเรื่อง และต้องกด “รับเรื่อง” เอง",
+    transferHintWorking: "คนที่เลือกจะเป็นผู้รับผิดชอบงานต่อจากนี้",
+    assignHintQueued:
+      "คนที่เลือกจะเป็นผู้รับเรื่องแทนคุณ และต้องกด “รับเรื่อง” เอง",
+    handOnNote: "หมายเหตุ (ไม่บังคับ)",
+    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
+    /* A request waiting in a team's queue with nobody named. */
+    teamQueue: (team: string) => `รอทีม ${team} รับเรื่อง`,
+    teamQueueHint:
+      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมโอนงานให้คนในทีม",
+    submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
     treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” ไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
@@ -4227,6 +4250,12 @@ export const messages = {
       SUBMIT: "ตอนยื่นคำขอ",
       RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
     } as Record<string, string>,
+    /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
+    receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
+    receiveModes: {
+      POOL: "รอคนในทีมกดรับ (คิวทีม)",
+      AUTO: "ระบบเลือกคนที่งานค้างน้อยสุด",
+    } as Record<string, string>,
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
     slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
     slaWarnHoursHint:
@@ -4336,6 +4365,9 @@ export const messages = {
     /** The badge beside it: how many are actually waiting on this person. */
     awaitingMe: "รอคุณตัดสิน",
     emptyIncoming: "ไม่มีคำขอที่ส่งมาให้คุณ",
+    /* 17 ธ.ค. 2569 — sent to a team I am in or head, nobody named yet. */
+    tabTeamPool: "รอทีมรับ",
+    emptyTeamPool: "ไม่มีคำขอที่รอทีมของคุณกดรับ",
     /** What `q` actually matches: number, reference, and the requester/receiver/assignee (14 Dec 2026). */
     search: "ค้นหาเลขที่ / อ้างอิง / ชื่อ / อีเมล / รหัสพนักงาน",
     filterStatus: "สถานะ",

@@ -408,6 +408,8 @@ export interface RequestType {
   slaCoverage?: SlaCoverage;
   /** When the clock starts counting — see `SlaStart` on the backend. */
   slaStartsAt?: SlaStart;
+  /** A request sent to the team alone: queue it (POOL) or pick a member (AUTO). */
+  receiveMode?: ReceiveMode;
   /** Hours before the deadline the holder is warned; null = 4. */
   slaWarnHours?: number | null;
   /**
@@ -594,6 +596,10 @@ export type SlaCoverage = (typeof SLA_COVERAGES)[number];
 export const SLA_STARTS = ["SUBMIT", "RECEIVE"] as const;
 
 export type SlaStart = (typeof SLA_STARTS)[number];
+
+/** 17 ธ.ค. 2569 — mirrors `ReceiveMode` on the backend. */
+export const RECEIVE_MODES = ["POOL", "AUTO"] as const;
+export type ReceiveMode = (typeof RECEIVE_MODES)[number];
 
 /**
  * REQ-07 — one line of the append-only timeline.
