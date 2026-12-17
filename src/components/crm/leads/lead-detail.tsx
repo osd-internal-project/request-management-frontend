@@ -296,7 +296,7 @@ export function LeadDetailView({
               {m.status[lead.status] ?? lead.status}
             </Tag>
             {lead.sourceCode && (
-              <Tag bordered={false}>{md.sourceLabel(lead.sourceCode)}</Tag>
+              <Tag variant="filled">{md.sourceLabel(lead.sourceCode)}</Tag>
             )}
             {lead.campaign && (
               <Link href={`${ROUTES.leads}?campaign_id=${lead.campaign.id}`}>
@@ -343,7 +343,7 @@ export function LeadDetailView({
       <Card size="small">
         <Steps
           size="small"
-          progressDot
+          type="dot"
           current={disqualified ? PIPELINE.length : currentStep}
           status={lead.status === "converted" ? "finish" : "process"}
           onChange={editable && !busy ? onStep : undefined}
@@ -400,7 +400,7 @@ export function LeadDetailView({
                   </Text>
                 )}
                 {lead.contactIsDecisionMaker && (
-                  <Tag color="blue" bordered={false} className="mt-1 text-xs">
+                  <Tag color="blue" variant="filled" className="mt-1 text-xs">
                     {md.contactCard.decisionMaker}
                   </Tag>
                 )}
