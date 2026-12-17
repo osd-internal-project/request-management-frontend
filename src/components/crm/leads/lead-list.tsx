@@ -23,6 +23,10 @@ import {
   type LostStatus,
 } from "@/components/crm/leads/lead-actions";
 import { LeadBoard } from "@/components/crm/leads/lead-board";
+import {
+  leadSourceLabel,
+  useLeadSources,
+} from "@/components/crm/leads/lead-sources";
 import { rememberLeadLayout, type LeadLayout } from "@/lib/lead-layout";
 import { SearchSelect } from "@/components/ui/search-select";
 import { messages } from "@/lib/messages";
@@ -68,6 +72,7 @@ export function LeadList({
   canSeeDeals: boolean;
 }) {
   const router = useRouter();
+  const sources = useLeadSources();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LeadRow | null>(null);
   const [disqualifying, setDisqualifying] = useState<LeadRow | null>(null);
@@ -270,7 +275,7 @@ export function LeadList({
               width: 140,
               render: (source: string | null, row) => (
                 <span>
-                  {source ?? "—"}
+                  {source ? leadSourceLabel(sources, source) : "—"}
                   {row.campaign && (
                     <span className="block text-xs text-gray-500">
                       {row.campaign.code}

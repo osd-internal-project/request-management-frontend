@@ -201,6 +201,8 @@ export const ROUTES = {
   customerEdit: (id: string) => `${HOME_PATH}/customers/${id}/edit`,
   /** CM-07/CM-02/CM-03 configuration — มิติกลุ่มลูกค้า, รูปแบบรหัส, threshold. */
   adminCrm: `${HOME_PATH}/admin/crm`,
+  /** Product Group / Sub Product ของ Lead. */
+  adminProductGroups: `${HOME_PATH}/admin/product-groups`,
 
   /** CD-92 — แดชบอร์ด Metabase ฝังผ่าน signed embed URL. */
   biDashboard: (key: string) => `${HOME_PATH}/bi/${key}`,

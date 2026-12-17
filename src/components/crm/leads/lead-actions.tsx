@@ -21,6 +21,8 @@ import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import type { CustomerRow, LeadRow, LeadStatus } from "@/lib/api/types";
 import type { CampaignRow } from "@/lib/api/campaigns";
+import { ProductGroupSelect, SubProductSelect } from "./lead-product-groups";
+import { LeadSourceSelect } from "./lead-sources";
 
 const m = messages.sales.leads;
 
@@ -135,6 +137,7 @@ export function LeadFormModal({
 }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<LeadFormValues>();
+  const productGroup = Form.useWatch("product_group", form);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // CD-71 — แคมเปญที่เปิดอยู่ (+ แคมเปญเดิมของใบนี้ถ้าปิดไปแล้ว ให้ยังเห็นชื่อ).
@@ -214,7 +217,7 @@ export function LeadFormModal({
           </Col>
           <Col xs={24} md={12}>
             <Form.Item name="source_code" label={m.columns.source}>
-              <Input maxLength={64} placeholder={m.form.source} />
+              <LeadSourceSelect />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
@@ -328,12 +331,15 @@ export function LeadFormModal({
           </Col>
           <Col xs={24} md={8}>
             <Form.Item name="product_group" label={m.form.productGroup}>
-              <Input maxLength={120} />
+              <ProductGroupSelect
+                // another group's Sub Products do not carry over
+                onPicked={() => form.setFieldValue("sub_product", null)}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
             <Form.Item name="sub_product" label={m.form.subProduct}>
-              <Input maxLength={120} />
+              <SubProductSelect group={productGroup} />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
@@ -782,11 +788,9 @@ export function LeadInfoModal({
           />
         </Form.Item>
         <Form.Item label={m.columns.source}>
-          <Input
-            maxLength={64}
-            placeholder={m.form.source}
+          <LeadSourceSelect
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(value) => setSource(value ?? "")}
           />
         </Form.Item>
         <Form.Item
