@@ -1,11 +1,21 @@
-import { Alert, Card, Collapse, Descriptions, Steps, Tag } from "antd";
+import {
+  Alert,
+  Card,
+  Collapse,
+  Descriptions,
+  Steps,
+  Tag,
+  Tooltip,
+} from "antd";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import Paragraph from "antd/es/typography/Paragraph";
 import { getRequest, getRequestTree } from "@/lib/api/requests";
 import type {
+  FieldChange,
   FormSchema,
   FormSchemaProperty,
+  RequestAttachment,
   RequestDetail,
   RequestPerson,
 } from "@/lib/api/types";
@@ -13,10 +23,12 @@ import {
   booleanLabelsOf,
   fieldKindOf,
   fieldOrder,
-  hasStoredFile,
+  fieldWidthOf,
+  isMultilineField,
   missingRequiredSubRequests,
 } from "@/lib/api/types";
-import { attachmentFileUrl } from "@/lib/api/client-requests";
+import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
+import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { RequestActions } from "@/components/requests/request-actions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -28,9 +40,13 @@ import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
 import { ResponseClock, SeverityTag } from "@/components/requests/severity";
 import { can, getSession, type Session } from "@/lib/session";
-import { getSolutionForRequest } from "@/lib/api/presales";
+import {
+  getPresalesRequestStatus,
+  getSolutionForRequest,
+} from "@/lib/api/presales";
 import { getQuotationApproval } from "@/lib/api/pricing";
 import { DiscountImpactCard } from "@/components/pricing/discount-impact-card";
+import { PresalesStatusCard } from "@/components/presales/presales-status-card";
 import { SolutionStartCard } from "@/components/presales/solution-start-card";
 import {
   getContractRequestPackage,
@@ -42,11 +58,56 @@ import { DisbursementPanel } from "@/components/disbursement/disbursement-panel"
 import { ChatRecordContext } from "@/components/layout/chat/chat-record-context";
 import { ContractRequestPackageCard } from "@/components/legal/contract-request-package-card";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId, personPickLabel } from "@/lib/person-label";
 import { getAllDirectoryUsers } from "@/lib/api/users";
 import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { subtreeIds } from "@/lib/org/org-tree";
 import { DraftAttachments } from "@/components/requests/draft-attachments";
 import { STATUS_COLOR } from "@/components/requests/status";
+import { EditBanner } from "@/components/requests/edit-banner";
+import { RequestEditButton } from "@/components/requests/request-edit-button";
+import {
+  RequestFileList,
+  WorkFileUpload,
+} from "@/components/requests/request-files";
+import {
+  originalValues,
+  pendingEdits,
+  summarize,
+  valueText,
+  viewerSideOf,
+} from "@/components/requests/request-edits";
+
+/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569). */
+const REQUESTER_LIVE = ["submitted", "in_progress", "on_hold"];
+const FINISHED = ["approved", "rejected", "closed", "cancelled"];
+/** Comments stop once a request is over (14 ธ.ค. 2569). */
+const TERMINAL = ["rejected", "closed", "cancelled"];
+
+/** Why a side's card offers no [แก้ไข], for the person who would otherwise edit it. */
+function lockNote(status: string): string | null {
+  if (status === "pending_approval") {
+    return messages.requestDetail.edit.lockedPendingApproval;
+  }
+  return FINISHED.includes(status) || status === "completed"
+    ? messages.requestDetail.edit.lockedFinished
+    : null;
+}
+
+/**
+ * The requester's documents: anything filed under a document code, anything
+ * they uploaded, and rows from before `uploadedById` was read. The rest is the work's.
+ */
+function isRequesterFile(
+  file: RequestAttachment,
+  requesterId: string | undefined,
+): boolean {
+  return (
+    file.docCode !== null ||
+    !file.uploadedById ||
+    file.uploadedById === requesterId
+  );
+}
 
 /**
  * Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.`
@@ -130,12 +191,6 @@ function answerText(property: FormSchemaProperty, value: unknown): string {
   return String(value);
 }
 
-function fileSize(bytes: number): string {
-  return bytes >= 1_048_576
-    ? `${(bytes / 1_048_576).toFixed(1)} MB`
-    : `${Math.max(Math.round(bytes / 1024), 1)} KB`;
-}
-
 /** What happened at a rung, read off the step's status (the stored decision is a verb). */
 function stepOutcome(
   stepStatus: string,
@@ -176,11 +231,14 @@ export default async function RequestDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [result, session, treeResult] = await Promise.all([
-    getRequest(id),
-    getSession(),
-    getRequestTree(id),
-  ]);
+  const [result, session, treeResult, presalesStatusResult] =
+    await Promise.all([
+      getRequest(id),
+      getSession(),
+      getRequestTree(id),
+      // CD-298 — a "ขอ Solution" request shows its Pre-Sales status; any other answers "not one".
+      getPresalesRequestStatus(id),
+    ]);
   // CD-132 — Pre-Sales starts (or reopens) the Solution from its request.
   const solutionResult = can(session, "presales.solution.manage")
     ? await getSolutionForRequest(id)
@@ -239,26 +297,47 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
-  const [people, units] = needsReceiver
-    ? await Promise.all([getAllDirectoryUsers(), getOrgUnitShapes()])
-    : [null, null];
-  const receiverChoices = needsReceiver
-    ? (() => {
-        const all = people?.ok ? people.data : [];
-        const branch =
-          request.receiverOrgUnitId && units?.ok
-            ? subtreeIds(units.data, request.receiverOrgUnitId)
-            : null;
-        return all
-          .filter(
-            (person) =>
-              !branch || (person.orgUnitId && branch.has(person.orgUnitId)),
-          )
-          .map((person) => ({
-            id: person.id,
-            label: `${person.displayName} · ${person.username}`,
-          }));
-      })()
+  /*
+    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
+    transfer and the holder's assign both pick from the receiving team.
+  */
+  const handsOn = (request.available_actions ?? []).some(
+    (action) => action === "transfer" || action === "assign",
+  );
+  const queued =
+    request.status === "submitted" &&
+    !request.receiverUserId &&
+    Boolean(request.receiverOrgUnitId);
+  const [people, units] = await Promise.all([
+    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+  ]);
+  const teamChoices =
+    needsReceiver || handsOn
+      ? (() => {
+          const all = people?.ok ? people.data : [];
+          const branch =
+            request.receiverOrgUnitId && units?.ok
+              ? subtreeIds(units.data, request.receiverOrgUnitId)
+              : null;
+          return all
+            .filter(
+              (person) =>
+                !branch || (person.orgUnitId && branch.has(person.orgUnitId)),
+            )
+            .map((person) => ({
+              id: person.id,
+              label: personPickLabel(person),
+            }));
+        })()
+      : null;
+  const receiverChoices = needsReceiver ? teamChoices : null;
+  const handOnChoices = handsOn ? teamChoices : null;
+  // A team's request with nobody named yet: say so where the receiver would be.
+  const teamQueueName = queued
+    ? ((units?.ok
+        ? units.data.find((unit) => unit.id === request.receiverOrgUnitId)?.name
+        : null) ?? "")
     : null;
 
   /*
@@ -298,6 +377,9 @@ export default async function RequestDetailPage({
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
+  // As worded when the request was raised; older requests fall back to today's.
+  const typeDescription =
+    request.typeSnapshot?.description ?? request.requestType?.description;
   // The step flow pinned at submit; empty for a type that runs the fixed lifecycle.
   const flowSteps = request.flowVersion?.steps ?? [];
   const stepNames = Object.fromEntries(
@@ -334,6 +416,57 @@ export default async function RequestDetailPage({
   const attachments = (request.attachments ?? []).filter(
     (entry) => !entry.deletedAt,
   );
+
+  /*
+    Each side edits its own data; the other side is told until it says "seen".
+    `edit_rules` comes from the same checks the save routes run.
+  */
+  const editRules = request.edit_rules;
+  const viewerSide = viewerSideOf(request, viewerId);
+  const unread = pendingEdits(events, viewerSide);
+  const unreadSummary = unread.length ? summarize(unread) : null;
+  const requesterOriginals = originalValues(events, "requester");
+  const receiverOriginals = originalValues(events, "receiver");
+  const requesterFiles = attachments.filter((file) =>
+    isRequesterFile(file, request.requesterId),
+  );
+  const workFiles = attachments.filter(
+    (file) => !isRequesterFile(file, request.requesterId),
+  );
+  const requesterCanEdit =
+    editRules?.requester_can_edit ??
+    (["draft", "returned"].includes(request.status) &&
+      request.requesterId === viewerId);
+  const receiverCanEdit = editRules?.receiver_can_edit ?? false;
+  const requesterLive =
+    requesterCanEdit && REQUESTER_LIVE.includes(request.status);
+  const requesterRemovable = requesterCanEdit
+    ? requesterFiles
+        .filter(
+          (file) =>
+            !REQUESTER_LIVE.includes(request.status) ||
+            file.uploadedById === viewerId,
+        )
+        .map((file) => file.id)
+    : [];
+  const workRemovable = receiverCanEdit
+    ? workFiles
+        .filter((file) => file.uploadedById === viewerId)
+        .map((file) => file.id)
+    : [];
+  const hasReceiverAnswers =
+    Boolean(receiverSchema) &&
+    Object.keys(request.receiverFormData ?? {}).length > 0;
+  const showWorkCard =
+    hasReceiverAnswers || workFiles.length > 0 || receiverCanEdit;
+  const requesterLock =
+    viewerSide === "requester" && !requesterCanEdit
+      ? lockNote(request.status)
+      : null;
+  const receiverLock =
+    viewerSide === "receiver" && !receiverCanEdit
+      ? lockNote(request.status)
+      : null;
 
   // Only what the header already shows: no form values, prices or comments go to the assistant.
   const chatTitle = messages.chat.context.requestTitle(
@@ -376,6 +509,14 @@ export default async function RequestDetailPage({
           content: chatLines.filter((line) => line !== null).join("\n"),
         }}
       />
+      {teamQueueName !== null && (
+        <Alert
+          type="info"
+          showIcon
+          title={messages.requestDetail.teamQueue(teamQueueName)}
+          description={messages.requestDetail.teamQueueHint}
+        />
+      )}
       {/*
         The buttons that move the ticket. Rendered above the detail because a
         request open on this page is usually open in order to do something to
@@ -397,6 +538,8 @@ export default async function RequestDetailPage({
           flowMoves,
           stepNames,
           receiverChoices,
+          handOnChoices,
+          unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}
       />
@@ -420,6 +563,14 @@ export default async function RequestDetailPage({
       )}
 
       {discountResult?.ok && <DiscountImpactCard view={discountResult.data} />}
+
+      {presalesStatusResult.ok &&
+        presalesStatusResult.data.is_presales_request && (
+          <PresalesStatusCard
+            view={presalesStatusResult.data}
+            canManage={can(session, "presales.solution.manage")}
+          />
+        )}
 
       {solutionResult?.ok && (
         <SolutionStartCard view={{ ...solutionResult.data, requestId: id }} />
@@ -450,12 +601,20 @@ export default async function RequestDetailPage({
         />
       )}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Title level={4} className="mb-0!">
           {request.requestNo ?? messages.myWork.status.draft} ·{" "}
           {request.requestType?.name ?? request.typeCode}
         </Title>
-        <span className="flex items-center gap-2">
+        {typeDescription && (
+          <TypeInfoButton
+            label={messages.requestDetail.typeInfo(
+              request.requestType?.name ?? request.typeCode,
+            )}
+            description={typeDescription}
+          />
+        )}
+        <span className="flex flex-wrap items-center gap-2">
           <Tag color={STATUS_COLOR[request.status]}>
             {messages.myWork.status[request.status] ?? request.status}
           </Tag>
@@ -479,6 +638,42 @@ export default async function RequestDetailPage({
         </span>
       </div>
 
+      {unreadSummary && (
+        <EditBanner
+          requestId={request.id}
+          title={
+            viewerSide === "receiver"
+              ? messages.requestDetail.edit.bannerByRequester(
+                  unreadSummary.actorName,
+                )
+              : messages.requestDetail.edit.bannerByReceiver(
+                  unreadSummary.actorName,
+                )
+          }
+          description={[
+            unreadSummary.fields
+              ? messages.requestDetail.edit.bannerFields(unreadSummary.fields)
+              : null,
+            unreadSummary.filesAdded
+              ? messages.requestDetail.edit.bannerFilesAdded(
+                  unreadSummary.filesAdded,
+                )
+              : null,
+            unreadSummary.filesRemoved
+              ? messages.requestDetail.edit.bannerFilesRemoved(
+                  unreadSummary.filesRemoved,
+                )
+              : null,
+            unreadSummary.at
+              ? messages.requestDetail.edit.bannerAt(when(unreadSummary.at))
+              : null,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          changesAnchor={viewerSide === "receiver" ? "request-card" : "work-card"}
+        />
+      )}
+
       {flowSteps.length > 0 && (
         <RequestStepper
           steps={flowSteps}
@@ -494,7 +689,7 @@ export default async function RequestDetailPage({
         what the reader has to do: the step's work, the decision, then the facts.
       */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.5fr)]">
-        <div className="space-y-2 max-lg:contents [&>*]:max-lg:order-4">
+        <div className="flex flex-col gap-2 max-lg:contents [&>*]:max-lg:order-4">
           {currentFlowStep && flowMoves && showStepCard && (
             <div className="max-lg:order-1!">
               <CurrentStepCard
@@ -521,9 +716,75 @@ export default async function RequestDetailPage({
             against the viewer's own id.
           */}
 
+          {/*
+            The two sides of the ticket, each with the data its own side edits:
+            what was asked (the requester's form and documents) and what was
+            done (the receiver's answers and the work's files).
+          */}
           <div>
-            <Card title={messages.requestDetail.infoTitle} size="small">
-              <RequestFacts request={request} withheldSet={withheldSet} />
+            <Card
+              id="request-card"
+              className="scroll-mt-4"
+              title={messages.requestDetail.edit.requestCardTitle}
+              size="small"
+              extra={
+                requesterCanEdit && request.requestType?.formSchema ? (
+                  <RequestEditButton
+                    requestId={request.id}
+                    side="requester"
+                    schema={request.requestType.formSchema}
+                    values={request.formData ?? {}}
+                    lockedFields={editRules?.locked_fields ?? {}}
+                    updatedAt={request.updatedAt}
+                    hint={
+                      requesterLive
+                        ? messages.requestDetail.edit.requestLiveHint
+                        : messages.requestDetail.edit.requestDraftHint
+                    }
+                  />
+                ) : requesterLock ? (
+                  <Text type="secondary" className="text-xs">
+                    {requesterLock}
+                  </Text>
+                ) : null
+              }
+            >
+              <div className="flex flex-col gap-4">
+                <RequestFacts
+                  request={request}
+                  withheldSet={withheldSet}
+                  originals={requesterOriginals}
+                />
+                <div>
+                  <p className="mb-1 text-sm font-medium text-gray-500">
+                    {messages.requestDetail.edit.requestFiles(
+                      requesterFiles.length,
+                    )}
+                  </p>
+                  <RequestFileList
+                    requestId={request.id}
+                    side="requester"
+                    files={requesterFiles}
+                    removableIds={requesterRemovable}
+                  />
+                  {/* A draft another screen raised has no form to attach its documents from. */}
+                  {requesterCanEdit && (
+                    <DraftAttachments
+                      requestId={request.id}
+                      requiredDocs={
+                        (request.status === "draft"
+                          ? undefined
+                          : request.typeSnapshot?.requiredDocs) ??
+                        request.requestType?.requiredDocs ??
+                        []
+                      }
+                      attachedCodes={attachments
+                        .map((entry) => entry.docCode)
+                        .filter((code): code is string => Boolean(code))}
+                    />
+                  )}
+                </div>
+              </div>
             </Card>
           </div>
           {/*
@@ -532,64 +793,59 @@ export default async function RequestDetailPage({
             completed request that shows only what was requested asks them to
             approve something they cannot see.
           */}
-          <div>
-            {receiverSchema &&
-              Object.keys(request.receiverFormData ?? {}).length > 0 && (
-                <Card
-                  title={messages.requestDetail.receiverFormTitle}
-                  size="small"
-                >
-                  <SchemaAnswers
-                    schema={receiverSchema}
-                    answers={request.receiverFormData ?? {}}
-                    withheldSet={withheldSet}
-                  />
-                </Card>
-              )}
-          </div>
-          <div>
-            <Card
-              title={messages.requestDetail.attachments(attachments.length)}
-              size="small"
-            >
-              <ul className="divide-y divide-black/5">
-                {attachments.map((entry) => (
-                  <li key={entry.id} className="py-2 text-sm">
-                    {hasStoredFile(entry) ? (
-                      <a href={attachmentFileUrl(request.id, entry.id)}>
-                        {entry.fileName}
-                      </a>
-                    ) : (
-                      entry.fileName
-                    )}{" "}
-                    <Text type="secondary">· {fileSize(entry.sizeBytes)}</Text>
-                    {!hasStoredFile(entry) && (
-                      <Text type="secondary" className="block text-xs">
-                        {messages.requestDetail.noFile}
-                      </Text>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {/* A draft another screen raised has no form to attach its documents from. */}
-              {["draft", "returned"].includes(request.status) &&
-                request.requesterId === viewerId && (
-                  <DraftAttachments
-                    requestId={request.id}
-                    requiredDocs={
-                      (request.status === "returned"
-                        ? request.typeSnapshot?.requiredDocs
-                        : undefined) ??
-                      request.requestType?.requiredDocs ??
-                      []
-                    }
-                    attachedCodes={attachments
-                      .map((entry) => entry.docCode)
-                      .filter((code): code is string => Boolean(code))}
-                  />
-                )}
-            </Card>
-          </div>
+          {showWorkCard && (
+            <div>
+              <Card
+                id="work-card"
+                className="scroll-mt-4"
+                title={messages.requestDetail.edit.workCardTitle}
+                size="small"
+                extra={
+                  receiverCanEdit &&
+                  request.status === "completed" &&
+                  receiverSchema &&
+                  !isFlowV2 ? (
+                    <RequestEditButton
+                      requestId={request.id}
+                      side="receiver"
+                      schema={receiverSchema}
+                      values={request.receiverFormData ?? {}}
+                      lockedFields={{}}
+                      updatedAt={request.updatedAt}
+                      hint={messages.requestDetail.edit.workLiveHint}
+                    />
+                  ) : receiverLock ? (
+                    <Text type="secondary" className="text-xs">
+                      {receiverLock}
+                    </Text>
+                  ) : null
+                }
+              >
+                <div className="flex flex-col gap-4">
+                  {receiverSchema && hasReceiverAnswers && (
+                    <SchemaAnswers
+                      schema={receiverSchema}
+                      answers={request.receiverFormData ?? {}}
+                      withheldSet={withheldSet}
+                      originals={receiverOriginals}
+                    />
+                  )}
+                  <div>
+                    <p className="mb-1 text-sm font-medium text-gray-500">
+                      {messages.requestDetail.edit.workFiles(workFiles.length)}
+                    </p>
+                    <RequestFileList
+                      requestId={request.id}
+                      side="receiver"
+                      files={workFiles}
+                      removableIds={workRemovable}
+                    />
+                    {receiverCanEdit && <WorkFileUpload requestId={request.id} />}
+                  </div>
+                </div>
+              </Card>
+            </div>
+          )}
           {/*
             H2.2 ข้อ 4 — the chain this request sits in. Above the timeline
             because it is about what the request *is*, and the timeline is
@@ -604,6 +860,8 @@ export default async function RequestDetailPage({
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
                   blocked={missingSubRequests > 0}
+                  updatedAt={request.updatedAt}
+                  unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />
               )}
           </div>
@@ -622,12 +880,12 @@ export default async function RequestDetailPage({
               <RequestComments
                 requestId={request.id}
                 comments={request.comments ?? []}
-                canComment={involved}
+                canComment={involved && !TERMINAL.includes(request.status)}
               />
             </Card>
           </div>
         </div>
-        <div className="space-y-2 max-lg:contents">
+        <div className="flex flex-col gap-2 max-lg:contents">
           <div className="max-lg:order-4">
             <Card title={messages.requestDetail.peopleTitle} size="small">
               <RequestPeople request={request} />
@@ -646,7 +904,7 @@ export default async function RequestDetailPage({
                       title: `${messages.requestDetail.chainStep(step.stepNo)} · ${step.approverRole}`,
                       description: (
                         <span className="text-xs">
-                          {step.approver?.displayName ?? "—"}
+                          {step.approver ? nameWithEmployeeId(step.approver) : "—"}
                           {" · "}
                           {step.status === "skipped"
                             ? messages.requestDetail.stepSkipped(
@@ -749,12 +1007,15 @@ function AnswerField({
   property,
   answers,
   withheldSet,
+  original,
 }: {
   readonly name: string;
   readonly property: FormSchemaProperty;
   readonly answers: Record<string, unknown>;
   /** From `withheldFields`; null falls back to "absent = withheld". */
   readonly withheldSet: ReadonlySet<string> | null;
+  /** Set when this answer changed after submit: its first change, old value included. */
+  readonly original?: FieldChange;
 }) {
   const withheld =
     !(name in answers) && (withheldSet ? withheldSet.has(name) : true);
@@ -765,7 +1026,7 @@ function AnswerField({
     const rows = Array.isArray(value) ? value.length : 0;
 
     return (
-      <div className="md:col-span-3">
+      <div className={FIELD_SPAN.full}>
         <Collapse
           ghost
           size="small"
@@ -779,6 +1040,7 @@ function AnswerField({
                 <span className="text-sm font-medium text-gray-500">
                   {label}
                   {rows > 0 && ` · ${messages.requestDetail.tableRows(rows)}`}
+                  {original && <EditedTag original={original} />}
                 </span>
               ),
               children: <FormAnswer property={property} value={value} />,
@@ -790,14 +1052,111 @@ function AnswerField({
   }
 
   return (
-    <div>
-      <p className="text-sm font-medium text-gray-500">{label}</p>
+    <div className={FIELD_SPAN[fieldWidthOf(property, "third")]}>
+      <p className="text-sm font-medium text-gray-500">
+        {label}
+        {original && <EditedTag original={original} />}
+      </p>
       {withheld ? (
         <Text type="secondary">{messages.requestDetail.masked}</Text>
       ) : (
-        <FormAnswer property={property} value={value} />
+        <div
+          className={
+            isMultilineField(property) ? "whitespace-pre-wrap" : undefined
+          }
+        >
+          <FormAnswer property={property} value={value} />
+        </div>
       )}
     </div>
+  );
+}
+
+/** Nothing typed: no value, blank text, or a table with no rows. */
+function isBlankAnswer(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/**
+ * A form's answers in the order the form asked for them, for a `FIELD_GRID`.
+ *
+ * Fields left blank fold into one line at the end naming them — seventeen
+ * fields of which eleven read "—" hid the six that mattered. A withheld field
+ * is not blank (it prints masked), and neither is one edited to blank: its
+ * "edited" tag is the only trace of what was there.
+ */
+function AnswerFields({
+  properties,
+  answers,
+  withheldSet,
+  originals,
+}: {
+  readonly properties: Record<string, FormSchemaProperty>;
+  readonly answers: Record<string, unknown>;
+  readonly withheldSet: ReadonlySet<string> | null;
+  readonly originals?: ReadonlyMap<string, FieldChange>;
+}) {
+  const entries = Object.entries(properties).sort(
+    ([, a], [, b]) => fieldOrder(a) - fieldOrder(b),
+  );
+  // Absent from the payload means withheld, unless the backend listed what it
+  // withheld and this field is not on the list.
+  const withheld = (name: string) =>
+    !(name in answers) && (withheldSet ? withheldSet.has(name) : true);
+  const unanswered = (name: string) =>
+    !withheld(name) && !originals?.has(name) && isBlankAnswer(answers[name]);
+
+  const filled = entries.filter(([name]) => !unanswered(name));
+  const empty = entries.filter(([name]) => unanswered(name));
+  const field = ([name, property]: [string, FormSchemaProperty]) => (
+    <AnswerField
+      key={name}
+      name={name}
+      property={property}
+      answers={answers}
+      withheldSet={withheldSet}
+      original={originals?.get(name)}
+    />
+  );
+
+  return (
+    <>
+      {filled.map(field)}
+      {empty.length > 0 && (
+        <details className={`${FIELD_SPAN.full} text-sm`}>
+          <summary className="cursor-pointer py-1 text-[var(--app-text-muted)]">
+            <span className="font-medium">
+              {messages.requestDetail.notFilled(empty.length)}
+            </span>{" "}
+            {empty.map(([name, property]) => property.title ?? name).join(", ")}
+          </summary>
+          <div className={`${FIELD_GRID} pt-3`}>{empty.map(field)}</div>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** "แก้ไขแล้ว" beside a label; the tooltip names the value it replaced. */
+function EditedTag({ original }: { readonly original: FieldChange }) {
+  const m = messages.requestDetail.edit;
+  return (
+    <Tooltip
+      title={
+        original.sensitive
+          ? m.editedSensitive
+          : m.editedBefore(valueText(original.before))
+      }
+    >
+      <Tag className="ml-2! align-middle" bordered={false}>
+        {m.editedTag}
+      </Tag>
+    </Tooltip>
   );
 }
 
@@ -813,22 +1172,21 @@ function SchemaAnswers({
   schema,
   answers,
   withheldSet,
+  originals,
 }: {
   schema: FormSchema;
   answers: Record<string, unknown>;
   withheldSet: ReadonlySet<string> | null;
+  originals?: ReadonlyMap<string, FieldChange>;
 }) {
   return (
-    <div className="grid sm:grid-cols-1 md:grid-cols-3 gap-4">
-      {Object.entries(schema.properties ?? {}).map(([name, property]) => (
-        <AnswerField
-          key={name}
-          name={name}
-          property={property}
-          answers={answers}
-          withheldSet={withheldSet}
-        />
-      ))}
+    <div className={FIELD_GRID}>
+      <AnswerFields
+        properties={schema.properties ?? {}}
+        answers={answers}
+        withheldSet={withheldSet}
+        originals={originals}
+      />
     </div>
   );
 }
@@ -901,16 +1259,18 @@ function FormAnswer({
 function RequestFacts({
   request,
   withheldSet,
+  originals,
 }: {
   request: RequestDetail;
   withheldSet: ReadonlySet<string> | null;
+  originals?: ReadonlyMap<string, FieldChange>;
 }) {
   const properties = request.requestType?.formSchema?.properties ?? {};
   const formData = request.formData ?? {};
 
   return (
-    <div className="grid sm:grid-cols-1 md:grid-cols-3 gap-4">
-      <div>
+    <div className={FIELD_GRID}>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.submittedAt}
         </p>
@@ -918,7 +1278,7 @@ function RequestFacts({
           {request.submittedAt ? when(request.submittedAt) : "—"}
         </p>
       </div>
-      <div>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.createdAt}
         </p>
@@ -926,7 +1286,7 @@ function RequestFacts({
           {request.createdAt ? when(request.createdAt) : "—"}
         </p>
       </div>
-      <div>
+      <div className={FIELD_SPAN.third}>
         <p className="text-sm font-medium text-gray-500">
           {messages.requestDetail.reference}
         </p>
@@ -940,22 +1300,19 @@ function RequestFacts({
         itself only if the reason happened to land in a timeline entry.
       */}
       {request.status === "cancelled" && (
-        <div>
+        <div className={FIELD_SPAN.third}>
           <p className="text-sm font-medium text-gray-500">
             {messages.requestDetail.cancelReasonLabel}
           </p>
           <p className="text-sm">{request.cancelReason || "—"}</p>
         </div>
       )}
-      {Object.entries(properties).map(([name, property]) => (
-        <AnswerField
-          key={name}
-          name={name}
-          property={property}
-          answers={formData}
-          withheldSet={withheldSet}
-        />
-      ))}
+      <AnswerFields
+        properties={properties}
+        answers={formData}
+        withheldSet={withheldSet}
+        originals={originals}
+      />
     </div>
   );
 }
@@ -1006,7 +1363,12 @@ function PersonCell({ person }: { person: RequestPerson }) {
 
   return (
     <div className="text-xs">
-      <div>{person.displayName}</div>
+      <div>
+        {person.displayName}
+        {person.employeeId && (
+          <Text type="secondary"> · {person.employeeId}</Text>
+        )}
+      </div>
       {role && <Text type="secondary">{role}</Text>}
       {role && contact && <br />}
       {contact && <Text type="secondary">{contact}</Text>}

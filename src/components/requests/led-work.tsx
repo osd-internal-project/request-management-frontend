@@ -73,7 +73,7 @@ export function LedWork({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onSearch={(value) => apply("q", value.trim() || undefined)}
-          style={{ width: 260 }}
+          style={{ width: 340 }}
         />
         <SearchSelect
           allowClear

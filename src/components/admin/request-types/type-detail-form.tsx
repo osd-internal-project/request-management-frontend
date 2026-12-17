@@ -8,6 +8,8 @@ import Title from "antd/es/typography/Title";
 import Paragraph from "antd/es/typography/Paragraph";
 import {
   SLA_COVERAGES,
+  SLA_STARTS,
+  RECEIVE_MODES,
   type DirectoryUser,
   type OrgUnitNode,
   type RequestType,
@@ -74,6 +76,20 @@ export function TypeDetailForm({
             onChange={(event) => onChange({ name: event.target.value })}
           />
         </label>
+        <label className="mt-4 block max-w-2xl">
+          <Text strong>{messages.requestTypes.description}</Text>
+          <Input.TextArea
+            className="mt-1"
+            rows={3}
+            maxLength={500}
+            showCount
+            value={draft.description}
+            onChange={(event) => onChange({ description: event.target.value })}
+          />
+          <Text type="secondary" className="mt-1 block text-xs">
+            {messages.requestTypes.descriptionHint}
+          </Text>
+        </label>
       </Section>
 
       <Section title={messages.requestTypes.sectionReceiving}>
@@ -106,6 +122,21 @@ export function TypeDetailForm({
               {messages.requestTypes.fixedReceiverHint}
             </Text>
           </label>
+
+          {/* 17 ธ.ค. 2569 — what a request sent to the team alone does. */}
+          <label className="block">
+            <Text strong>{messages.requestTypes.receiveMode}</Text>
+            <SearchSelect
+              className="mt-1 w-full"
+              value={draft.receiveMode}
+              disabled={Boolean(draft.fixedReceiver)}
+              onChange={(receiveMode) => onChange({ receiveMode })}
+              options={RECEIVE_MODES.map((value) => ({
+                value,
+                label: messages.requestTypes.receiveModes[value],
+              }))}
+            />
+          </label>
         </div>
 
         <label className="block">
@@ -126,6 +157,33 @@ export function TypeDetailForm({
                 label: messages.requestTypes.coverage[value],
               }))}
             />
+          </div>
+          <div className="mt-2 flex max-w-xl items-center gap-2">
+            <Text className="shrink-0">{messages.requestTypes.slaStartsAt}</Text>
+            <SearchSelect
+              className="min-w-0 flex-1"
+              value={draft.slaStart}
+              onChange={(slaStart) => onChange({ slaStart })}
+              options={SLA_STARTS.map((value) => ({
+                value,
+                label: messages.requestTypes.slaStart[value],
+              }))}
+            />
+          </div>
+          <div className="mt-2 flex max-w-xl items-center gap-2">
+            <Text className="shrink-0">{messages.requestTypes.slaWarnHours}</Text>
+            <InputNumber
+              className="w-24 shrink-0"
+              min={1}
+              max={168}
+              precision={0}
+              placeholder="4"
+              value={draft.slaWarnHours ?? undefined}
+              onChange={(next) => onChange({ slaWarnHours: next ?? null })}
+            />
+            <Text type="secondary" className="text-xs">
+              {messages.requestTypes.slaWarnHoursHint}
+            </Text>
           </div>
           <Link href={ROUTES.adminSla}>
             <Text type="secondary" className="text-xs underline">

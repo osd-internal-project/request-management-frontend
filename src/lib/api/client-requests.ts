@@ -9,6 +9,7 @@ import { adminApi, appApi, type ClientResult } from "./client";
 import type {
   SuggestedFlow,
   ChainPreview,
+  FlowChainPreview,
   RequestComment,
   RequestAttachment,
   RequestFlowVersion,
@@ -46,6 +47,8 @@ export function saveDraft(
     receiver_user_id?: string | null;
     receiver_org_unit_id?: string;
     severity?: RequestSeverity | null;
+    /** The `updatedAt` this edit started from; stale → `REQ_STALE`. */
+    expected_updated_at?: string;
   },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}`, {
@@ -173,6 +176,50 @@ export function removeAttachment(
   });
 }
 
+/** A file of the work, attached by whoever carries it; no document code. */
+export function uploadWorkAttachment(
+  id: string,
+  file: File,
+): Promise<ClientResult<RequestAttachment>> {
+  const form = new FormData();
+  form.append("file", file);
+
+  return appApi<RequestAttachment>(`requests/${id}/work-attachments`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function removeWorkAttachment(
+  id: string,
+  attachmentId: string,
+): Promise<ClientResult<void>> {
+  return appApi<void>(`requests/${id}/work-attachments/${attachmentId}`, {
+    method: "DELETE",
+  });
+}
+
+/** The receiver form saved without finishing: a draft, or a correction once completed. */
+export function saveReceiverForm(
+  id: string,
+  data: Record<string, unknown>,
+  expectedUpdatedAt?: string,
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver-form`, {
+    method: "PATCH",
+    body: JSON.stringify({ data, expected_updated_at: expectedUpdatedAt }),
+  });
+}
+
+/** The viewer has seen the other side's edits; clears the banner. */
+export function acknowledgeEdits(
+  id: string,
+): Promise<ClientResult<{ acknowledged: true }>> {
+  return appApi<{ acknowledged: true }>(`requests/${id}/edits/ack`, {
+    method: "POST",
+  });
+}
+
 /** The named receiver accepts the ticket — the working clock starts here. */
 export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/receive`, { method: "POST" });
@@ -184,6 +231,20 @@ export function assignRequest(
   input: { assignee_user_id: string; note?: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * A head hands the team's request to one of the team (17 ธ.ค. 2569): its
+ * receiver before anyone received it, its assignee after.
+ */
+export function transferRequest(
+  id: string,
+  input: { assignee_user_id: string; note?: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/transfer`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -257,6 +318,24 @@ export function previewChain(input: {
   chart_owner_user_id?: string;
 }): Promise<ClientResult<ChainPreview>> {
   return appApi<ChainPreview>("approvals/preview", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * APV-02 for a type on a v2 flow: the approval steps the flow itself holds.
+ *
+ * `previewChain` asks about a matrix, and a v2 flow routes off none — asked
+ * only that, FI05 showed one approver where its flow has two steps. A type
+ * with no v2 flow answers `flow_v2: false`, and the matrices are the route.
+ */
+export function previewFlowChain(input: {
+  request_type_id: string;
+  /** Whose chart a level that follows the worker climbs; omitted, the caller's. */
+  receiver_user_id?: string;
+}): Promise<ClientResult<FlowChainPreview>> {
+  return appApi<FlowChainPreview>("approvals/preview/flow", {
     method: "POST",
     body: JSON.stringify(input),
   });

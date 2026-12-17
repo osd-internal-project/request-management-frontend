@@ -1148,6 +1148,24 @@ export const messages = {
         "ผู้ดูแลระบบปิดการใช้งานบัญชีของคุณในระบบนี้ การเข้าสู่ระบบใหม่จะไม่ช่วยจนกว่าผู้ดูแลจะเปิดให้อีกครั้ง",
       contactPrefix: "หากคิดว่าไม่ถูกต้อง แจ้งผู้ดูแลระบบที่",
     },
+
+    /** Same page, when this login matches more than one user in this app. */
+    identityConflict: {
+      title: "บัญชีนี้ตรงกับผู้ใช้มากกว่าหนึ่งคน",
+      subtitle:
+        "ยืนยันตัวตนผ่านแล้ว แต่ชื่อผู้ใช้และอีเมลของคุณตรงกับผู้ใช้คนละคนในระบบนี้ การเข้าสู่ระบบใหม่จะไม่ช่วยจนกว่าผู้ดูแลจะแก้ข้อมูลบัญชีให้",
+      contactPrefix: "แจ้งชื่อผู้ใช้และอีเมลของคุณให้ผู้ดูแลระบบที่",
+    },
+
+    /** Same page, when the backend failed while opening the account. */
+    accountError: {
+      title: "ระบบเปิดบัญชีของคุณไม่ได้",
+      subtitle:
+        "ยืนยันตัวตนผ่านแล้ว แต่ระบบนี้เกิดข้อผิดพลาดขณะเปิดบัญชีของคุณ ระบบไม่ได้พาคุณวนกลับไปซ้ำ เพราะจะเกิดข้อผิดพลาดเดิม",
+      retryButton: "ลองเข้าสู่ระบบอีกครั้ง",
+      hint: "หากลองใหม่แล้วยังพบหน้านี้ แสดงว่าข้อมูลบัญชีของคุณในระบบนี้มีปัญหา ให้แจ้งผู้ดูแลระบบพร้อมชื่อผู้ใช้และเวลาที่พบ",
+      contactPrefix: "ยังเข้าไม่ได้หลังลองใหม่ แจ้งผู้ดูแลระบบที่",
+    },
   },
 
   nav: {
@@ -1261,7 +1279,7 @@ export const messages = {
     adminWorkflowTriggers: "เริ่ม Workflow อัตโนมัติ",
     adminMailSettings: "อีเมลงานขาย",
     adminLineSettings: "LINE ของบริษัท",
-    myLine: "LINE ของฉัน",
+    myProfile: "โปรไฟล์ของฉัน",
     adminErpSync: "คิวส่ง SAP",
     adminLlm: "LLM Gateway",
     adminAiAudit: "บันทึกการใช้ AI",
@@ -1376,6 +1394,10 @@ export const messages = {
     chart: {
       search: "ค้นหาแผนกหรือคน",
       headMark: "หัวหน้า",
+      directMark: "M",
+      totalMark: "T",
+      directTip: (count: number) => `M · ขึ้นตรงหน่วยนี้ ${count} คน`,
+      totalTip: (count: number) => `T · รวมทุกหน่วยย่อย ${count} คน`,
       more: (count: number) => `อีก ${count} คน`,
       noUnit: "ยังไม่มีแผนก",
       addUnit: "+ เพิ่มแผนก",
@@ -1814,6 +1836,7 @@ export const messages = {
       "request.cancel.own": "ยกเลิกของตน",
       "request.cancel.any": "ยกเลิกแทน",
       "request.complete": "ปิดงาน",
+      "request.transfer": "โอนงานในทีม (หัวหน้า)",
       "request.hold": "พักงาน",
       "request.sensitive.read": "เห็น margin",
       "approval.decide": "อนุมัติ",
@@ -1924,6 +1947,7 @@ export const messages = {
       "integration.request.create": "ยื่นคำขอแทนผู้ใช้",
       "integration.request.read": "อ่านคำขอแทนผู้ใช้",
       "integration.request.complete": "รับ/มอบหมาย/ปิดงานคำขอแทนผู้ใช้",
+      "integration.request.transfer": "โอนงานในทีมแทนหัวหน้าทีม",
       "integration.request.hold": "พัก/ทำต่อคำขอแทนผู้ใช้",
       "integration.request.return": "ส่งคืนคำขอแทนผู้ใช้",
       "integration.request.cancel.own": "ยกเลิกคำขอของผู้ใช้เอง",
@@ -2243,6 +2267,10 @@ export const messages = {
     receiverPlaceholder: "เลือกผู้รับเรื่อง — คำขอจะไปอยู่ในคิวของคนนี้",
     receiverFixedHint: "ประเภทคำขอนี้กำหนดผู้รับเรื่องไว้แล้ว",
     receiverRequired: "ต้องระบุผู้รับเรื่องก่อนยื่นคำขอ",
+    /* 17 ธ.ค. 2569 — a team alone is enough; the request waits in its queue. */
+    receiverOrTeamRequired: "ระบุทีมผู้รับหรือผู้รับเรื่องอย่างน้อยหนึ่งอย่าง",
+    receiverOptionalHint:
+      "ไม่ระบุก็ได้ — คำขอจะเข้าคิวของทีม ให้คนในทีมกดรับ (ทีมระดับฝ่ายขึ้นไปต้องระบุผู้รับ)",
     title: "ยื่นคำขอ",
     /** §16 หน้าที่ 3 — the page heading and the left-menu entry agree. */
     pageTitle: "ยื่นคำขอใหม่",
@@ -2252,8 +2280,8 @@ export const messages = {
     /* CD-80 — a field the system computes (e.g. margin after discount). */
     computedPending: "กรอกมูลค่า ส่วนลด และต้นทุน เพื่อคำนวณ",
     computedHint: "ระบบคำนวณให้ — คำนวณซ้ำอีกครั้งเมื่อบันทึก",
-    refLabel: "อ้างอิงโอกาสการขาย",
-    refRequired: "กรอกเลขอ้างอิงโอกาสการขายก่อนยื่น",
+    refLabel: "รหัสอ้างอิง",
+    refRequired: "กรอกรหัสอ้างอิงก่อนยื่น",
     requiredDocsTitle: "เอกสารบังคับตามประเภทคำขอ",
     autosaveAt: (time: string) => `บันทึกร่างอัตโนมัติล่าสุด ${time} น.`,
     /* A `type: "array"` field — the grid a requester adds rows to. */
@@ -2280,6 +2308,8 @@ export const messages = {
     submitted: "ยื่นคำขอแล้ว",
     chainTitle: "เส้นทางอนุมัติที่จะใช้",
     chainComputed: "คำนวณอัตโนมัติจากตารางอำนาจอนุมัติของประเภทคำขอนี้",
+    /** A type on a v2 flow: the approvers come from the flow's own steps. */
+    chainComputedFlow: "คำนวณอัตโนมัติจากขั้นตอนอนุมัติของประเภทคำขอนี้",
     chainNoPick: "ผู้ยื่นเลือกผู้อนุมัติเองไม่ได้",
     chainUnresolved: "ยังไม่มีผู้รับผิดชอบขั้นนี้ในผังทีม",
     /** A level naming several people: any one of them is enough. */
@@ -2330,6 +2360,8 @@ export const messages = {
     submitPickReceiver: "เลือกผู้รับเรื่องก่อนยื่น",
     submitPickReceiverHint:
       "ประเภทคำขอนี้ยังไม่ได้กำหนดผู้รับเรื่องประจำ — เลือกคนในทีมผู้รับ",
+    submitPickReceiverOrTeam:
+      "เลือกคนในทีมผู้รับ หรือยื่นเข้าคิวทีมโดยไม่ระบุคน ให้คนในทีมกดรับเอง",
     attachOther: "แนบเอกสารอื่น",
     submitNoCandidates: "ทีมผู้รับยังไม่มีสมาชิก — ให้ผู้ดูแลระบบตั้งผู้รับเรื่องประจำของประเภทนี้",
     /* H2.2 ข้อ 3 — the second form, filled in by whoever did the work. */
@@ -2373,6 +2405,21 @@ export const messages = {
     close: "ปิดคำขอ",
     assign: "มอบหมายงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
+    /* 17 ธ.ค. 2569 — a head hands the team's request to one of the team. */
+    transfer: "โอนงาน",
+    transferTitle: "โอนงานให้คนในทีม",
+    transferHintQueued:
+      "คนที่เลือกจะเป็นผู้รับเรื่อง และต้องกด “รับเรื่อง” เอง",
+    transferHintWorking: "คนที่เลือกจะเป็นผู้รับผิดชอบงานต่อจากนี้",
+    assignHintQueued:
+      "คนที่เลือกจะเป็นผู้รับเรื่องแทนคุณ และต้องกด “รับเรื่อง” เอง",
+    handOnNote: "หมายเหตุ (ไม่บังคับ)",
+    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
+    /* A request waiting in a team's queue with nobody named. */
+    teamQueue: (team: string) => `รอทีม ${team} รับเรื่อง`,
+    teamQueueHint:
+      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมโอนงานให้คนในทีม",
+    submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
     treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” ไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
@@ -2421,11 +2468,9 @@ export const messages = {
     assigneeLabel: "ผู้ดำเนินการ",
     createdAt: "สร้างเมื่อ",
     cancelReasonLabel: "เหตุผลการยกเลิก",
-    infoTitle: "ข้อมูลคำขอ",
     requester: "ผู้ยื่น",
     submittedAt: "ยื่นเมื่อ",
     reference: "อ้างอิง",
-    attachments: (count: number) => `เอกสารแนบ (${count})`,
     noFile: "ไม่มีไฟล์ — บันทึกไว้ก่อนเปิดใช้การเก็บไฟล์",
     timelineTitle: "ไทม์ไลน์ (บันทึกทุกการเปลี่ยนสถานะ)",
     timelineEmpty: "ยังไม่มีการเปลี่ยนสถานะ",
@@ -2452,6 +2497,8 @@ export const messages = {
     masked: "••••••",
     /** Beside a table field's name, so its size is known before it is read. */
     tableRows: (count: number) => `${count} แถว`,
+    typeInfo: (type: string) => `${type} คืออะไร`,
+    notFilled: (count: number) => `ไม่ได้กรอก ${count} ช่อง`,
     /*
       Every event type the backend can write, because the fallback prints the
       raw type: a timeline reading `RECEIVED` beside `ยื่นคำขอ` is the tell that
@@ -2494,9 +2541,75 @@ export const messages = {
       "approval.requested": "ขออนุมัติ",
       "sla.breached": "เกินกำหนด SLA",
       "sla.response_overdue": "ตอบรับช้ากว่ากำหนด",
+      "request.edited": "แก้ไขข้อมูล",
+      "request.edit_acknowledged": "รับทราบการแก้ไข",
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
+    edit: {
+      /* §16 หน้าที่ 4 names this box "ข้อมูลคำขอ"; the suffix says who edits it. */
+      requestCardTitle: "ข้อมูลคำขอ · ผู้ขอแก้ได้",
+      workCardTitle: "ผลงาน · ผู้รับแก้ได้",
+      editButton: "แก้ไข",
+      requestModalTitle: "แก้ไขคำขอ",
+      workModalTitle: "แก้ไขผลงาน",
+      save: "บันทึกการแก้ไข",
+      close: "ปิด",
+      saved: "บันทึกการแก้ไขแล้ว",
+      requestLiveHint:
+        "ผู้รับงานจะได้รับแจ้ง และไทม์ไลน์เก็บค่าเดิมของทุกช่องที่แก้ไว้",
+      workLiveHint: "งานแจ้งเสร็จแล้ว ผู้ขอจะได้รับแจ้งทุกครั้งที่แก้",
+      /* A draft another screen raised, or a returned request, is fixed here before sending. */
+      requestDraftHint: "แก้แล้วกดบันทึก จากนั้นกดยื่นคำขอที่ด้านบนของหน้า",
+      lockReason: {
+        bound: "ใบเบิกใช้ช่องนี้ แก้หลังส่งไม่ได้",
+        approval_condition: "สายอนุมัติใช้ช่องนี้เป็นเงื่อนไข แก้หลังส่งไม่ได้",
+        computed: "ระบบคำนวณจากช่องอื่น",
+      } as Record<string, string>,
+      lockedPendingApproval: "ล็อกระหว่างรออนุมัติ",
+      lockedFinished: "ล็อกแล้ว งานจบ",
+      stale: "มีคนบันทึกคำขอนี้หลังจากที่คุณเปิดดู ค่าที่คุณแก้ยังไม่ถูกบันทึก",
+      staleReload: "โหลดข้อมูลล่าสุด",
+      editedTag: "แก้ไขแล้ว",
+      editedBefore: (value: string) => `ค่าเดิม: ${value}`,
+      editedSensitive: "แก้ไขหลังส่ง ช่องนี้ไม่เก็บค่าเดิม",
+      bannerByRequester: (name: string) => `${name} แก้ไขคำขอหลังคุณรับงาน`,
+      bannerByReceiver: (name: string) => `${name} แก้ไขผลงานหลังแจ้งเสร็จ`,
+      bannerFields: (count: number) => `${count} ช่อง`,
+      bannerFilesAdded: (count: number) => `แนบ ${count} ไฟล์`,
+      bannerFilesRemoved: (count: number) => `ลบ ${count} ไฟล์`,
+      bannerAt: (at: string) => `ล่าสุด ${at}`,
+      viewChanges: "ดูการเปลี่ยนแปลง",
+      acknowledge: "รับทราบ",
+      acknowledged: "รับทราบแล้ว",
+      confirmCompleteTitle: "ผู้ขอแก้ไขคำขอที่คุณยังไม่ได้ดู",
+      confirmCompleteBody: (count: number) =>
+        `มีการแก้ไข ${count} ครั้งหลังคุณรับงาน ดูในไทม์ไลน์ก่อนแจ้งเสร็จได้`,
+      confirmCompleteOk: "แจ้งเสร็จเลย",
+      saveDraft: "บันทึกร่าง",
+      draftSaved: "บันทึกร่างแล้ว",
+      requestFiles: (count: number) => `เอกสารของผู้ขอ (${count})`,
+      workFiles: (count: number) => `ไฟล์ผลงาน (${count})`,
+      noFiles: "ยังไม่มีไฟล์",
+      attachWork: "แนบไฟล์ผลงาน",
+      removeFile: "ลบไฟล์",
+      removeFileConfirm: (name: string) => `ลบไฟล์ ${name}`,
+      timelineRequester: (count: number) => `ผู้ขอแก้ไข ${count} รายการ`,
+      timelineReceiver: (count: number) => `ผู้รับแก้ไขผลงาน ${count} รายการ`,
+      fileAdded: (name: string) => `แนบไฟล์ ${name}`,
+      fileRemoved: (name: string) => `ลบไฟล์ ${name}`,
+      sensitiveValue: "ช่องข้อมูลลับ ไม่แสดงค่า",
+      rows: (count: number) => `${count} แถว`,
+      /** Columns a draft or returned edit may change besides the form. */
+      settings: {
+        severity: "ระดับความรุนแรง",
+        ref_type: "ประเภทอ้างอิง",
+        ref_id: "เลขอ้างอิง",
+        receiver_user_id: "ผู้รับเรื่อง",
+        receiver_org_unit_id: "ทีมผู้รับ",
+      } as Record<string, string>,
+    },
   },
 
   /** APV-06 (CD-45) */
@@ -4296,6 +4409,21 @@ export const messages = {
     reasonsNote:
       "รายการนี้คือสิ่งที่ผู้อนุมัติเลือกตอนตีกลับ — ระบบปฏิเสธเหตุผลนอกรายการ เพื่อให้นับสาเหตุการตีกลับได้",
     addField: "+ เพิ่มฟิลด์",
+    description: "คำอธิบาย",
+    descriptionHint:
+      "ผู้ยื่นเห็นตอนเลือกประเภทนี้ และทุกคนเห็นจากปุ่มข้อมูลบนหน้าคำขอ",
+    layoutHint:
+      "ลากกล่องเพื่อย้าย ปรับความกว้างด้วยปุ่มในกล่องหรือลากขอบขวา กดปุ่มที่เลือกอยู่ซ้ำเพื่อกลับเป็นอัตโนมัติ",
+    layoutHintNarrow: "จอแคบแสดงเป็นรายการ เลือกความกว้างด้วยปุ่มในกล่อง",
+    fieldWidthLabels: {
+      third: "หนึ่งในสาม",
+      half: "ครึ่งแถว",
+      full: "เต็มแถว",
+    },
+    fieldWidthAuto: "อัตโนมัติ",
+    fieldWidthGroup: (title: string) => `ความกว้างของ ${title}`,
+    fieldResize: (title: string) => `ปรับความกว้าง ${title}`,
+    fieldEdit: (title: string) => `แก้ไขฟิลด์ ${title}`,
     fieldName: "ชื่อฟิลด์ (key)",
     fieldTitle: "ป้ายกำกับ",
     fieldType: "ชนิด",
@@ -4374,8 +4502,23 @@ export const messages = {
       H8X7: "8x7 — นับเฉพาะเวลาทำการ ทุกวัน",
       H8X5: "8x5 — นับเฉพาะเวลาทำการ วันทำงาน",
     } as Record<string, string>,
+    /** When the clock starts — a case type (ระดับความรุนแรง) always counts from ยื่น. */
+    slaStartsAt: "เริ่มนับ",
+    slaStart: {
+      SUBMIT: "ตอนยื่นคำขอ",
+      RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
+    } as Record<string, string>,
+    /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
+    receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
+    receiveModes: {
+      POOL: "รอคนในทีมกดรับ (คิวทีม)",
+      AUTO: "ระบบเลือกคนที่งานค้างน้อยสุด",
+    } as Record<string, string>,
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
-    /* REQ-03 — `อ้างอิงโอกาสการขาย` is per type, not a rule of the submit screen. */
+    slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
+    slaWarnHoursHint:
+      "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
+    /* REQ-03 — `รหัสอ้างอิง` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
     tableEditColumn: "แก้ไข",
     tableAddColumn: "+ เพิ่มคอลัมน์",
@@ -4385,9 +4528,8 @@ export const messages = {
     tableMaxRows: "จำนวนแถวสูงสุด",
     tableNoCap: "ไม่จำกัด",
     tableMaxRowsHint: "เว้นว่างไว้ ผู้ยื่นจะเพิ่มแถวได้ไม่จำกัด",
-    refRequired: "ต้องระบุอ้างอิงโอกาสการขาย",
-    refRequiredHint:
-      "เปิดไว้เมื่อคำขอประเภทนี้ผูกกับโอกาสการขายเสมอ · ปิดไว้ ผู้ยื่นจะเว้นว่างได้",
+    refRequired: "ต้องระบุรหัสอ้างอิง",
+    refRequiredHint: "เปิดไว้เมื่อคำขอประเภทนี้ต้องมีรหัสอ้างอิงเสมอ · ปิดไว้ ผู้ยื่นจะเว้นว่างได้",
     eligibleUnits: "หน่วยงานที่เปิดคำขอนี้ได้",
     eligibleUnitsAll: "ไม่ได้เลือก = ทุกหน่วยงานเปิดได้",
     eligibleUnitsHint: "เลือกหน่วยงานไหน หน่วยงานที่อยู่ใต้หน่วยงานนั้นก็เปิดคำขอนี้ได้ด้วย",
@@ -4420,6 +4562,11 @@ export const messages = {
     save: "บันทึก",
     saved: "บันทึกแล้ว",
     endBeforeStart: "เวลาปิดต้องอยู่หลังเวลาเปิด",
+    breakStart: "พักเที่ยง เริ่ม",
+    breakEnd: "พักเที่ยง ถึง",
+    /** The break is not counted by the SLA clock, so 08:30–17:30 with 12:00–13:00 off is an 8-hour day. */
+    breakHint: "SLA ไม่นับช่วงพัก เว้นว่างทั้งสองช่อง = ไม่มีพัก",
+    breakInvalid: "เวลาพักต้องใส่ทั้งเริ่มและถึง และอยู่ในช่วงเวลาเปิด–ปิด",
     days: ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"],
   },
 
@@ -4476,7 +4623,11 @@ export const messages = {
     /** The badge beside it: how many are actually waiting on this person. */
     awaitingMe: "รอคุณตัดสิน",
     emptyIncoming: "ไม่มีคำขอที่ส่งมาให้คุณ",
-    search: "ค้นหาเลขที่ / ลูกค้า / โอกาสการขาย",
+    /* 17 ธ.ค. 2569 — sent to a team I am in or head, nobody named yet. */
+    tabTeamPool: "รอทีมรับ",
+    emptyTeamPool: "ไม่มีคำขอที่รอทีมของคุณกดรับ",
+    /** What `q` actually matches: number, reference, and the requester/receiver/assignee (14 Dec 2026). */
+    search: "ค้นหาเลขที่ / อ้างอิง / ชื่อ / อีเมล / รหัสพนักงาน",
     filterStatus: "สถานะ",
     filterType: "ประเภท",
     /**
@@ -4511,11 +4662,23 @@ export const messages = {
       "หน้านี้แสดงเฉพาะงานที่คุณเกี่ยวข้อง — คำขอของฉัน คำขอที่ฉันรับเรื่อง และคำขอที่รออนุมัติจากฉัน",
     empty: "ยังไม่มีคำขอ",
     emptyApprovals: "ไม่มีรายการรออนุมัติ",
-    clockPaused: "นาฬิกาหยุด",
+    /** A stopped clock with no hour budget to read. */
+    clockPaused: "หยุด",
+    /** Stopped with budget left / already past it — the figure is frozen while stopped. */
+    pausedLeft: (text: string) => `หยุด / เหลือ ${text}`,
+    pausedOver: (text: string) => `หยุด / เกิน ${text}`,
+    /** The type counts from receipt and no one has received it yet. */
+    waitingBudget: (text: string) => `รอรับ / งบ ${text}`,
     overdueBy: (text: string) => `เกิน ${text}`,
     dueIn: (text: string) => `เหลือ ${text}`,
     /** A finished request whose clock stopped inside its SLA (`state: met`). */
     onTime: "ทันกำหนด",
+    /** Finished late; the type has no hour budget to measure the overrun by. */
+    late: "เกินกำหนด",
+    /** Finished late: working time past the SLA budget, fixed at the finish. */
+    lateByWork: (text: string) => `เกิน ${text} (เวลาทำงาน)`,
+    /** An imported request with no clock: Mon–Fri days past its due date. */
+    lateByWorkdays: (days: number) => `เกิน ${days} วันทำงาน`,
     /** REQ-02 issues the number at submit, so a draft has none yet. */
     noNumber: "ยังไม่ออกเลข",
     /** Shown under the assignee when the ticket was handed on from someone else. */
@@ -4809,11 +4972,121 @@ export const messages = {
     resetConfirm: "ลบข้อความของบริษัทนี้และกลับไปใช้ข้อความมาตรฐาน?",
     resetDone: "กลับไปใช้ข้อความมาตรฐานแล้ว",
     standardIs: (title: string) => `ข้อความมาตรฐาน: “${title}”`,
+    emailLabel: "ส่งอีเมล",
+    emailOn: "เปิด",
+    emailOff: "ปิด",
+    emailOnTag: "อีเมลเปิด",
+    emailHint:
+      "ปิดอยู่ = ไม่มีอีเมลของเหตุการณ์นี้ออกเลย กระดิ่งในระบบยังแจ้งตามปกติ",
+    emailFollowsItems:
+      "อีเมลสรุปรายวันแสดงเฉพาะเหตุการณ์ที่เปิดส่งอีเมลไว้ จึงไม่มีสวิตช์ของตัวเอง",
+    emailCount: (on: number, total: number) =>
+      `ส่งอีเมลอยู่ ${on} จาก ${total} เหตุการณ์`,
+    emailAllOn: "เปิดอีเมลทั้งหมด",
+    emailAllOff: "ปิดอีเมลทั้งหมด",
+    emailAllOnConfirm: (total: number) =>
+      `เปิดส่งอีเมลทั้ง ${total} เหตุการณ์ของบริษัทนี้?`,
+    emailAllOffConfirm: "ปิดส่งอีเมลทุกเหตุการณ์ของบริษัทนี้?",
+    emailSwitched: (on: boolean) =>
+      on ? "เปิดส่งอีเมลของเหตุการณ์นี้แล้ว" : "ปิดส่งอีเมลของเหตุการณ์นี้แล้ว",
+    emailAllDone: (on: boolean) =>
+      on ? "เปิดส่งอีเมลทุกเหตุการณ์แล้ว" : "ปิดส่งอีเมลทุกเหตุการณ์แล้ว",
+    emailNoServer: "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าอีเมล",
+    emailNoServerBody:
+      "เปิดสวิตช์ไว้ล่วงหน้าได้ แต่จะยังไม่มีอีเมลออกจนกว่าผู้ดูแลเซิร์ฟเวอร์จะตั้งค่า SMTP",
   },
 
   /** CD-53 — กติกาแจ้งเตือนจากเหตุการณ์ ต่อบริษัท. */
   /** CD-132 — ออกแบบ Solution (Pre-Sales) */
   presales: {
+    /** CD-298 — สถานะคำขอ Pre-Sales 14 ชื่อ */
+    status: {
+      title: "สถานะคำขอ Pre-Sales",
+      hint: "ด่านเลื่อนโดยกระบวนการใน OSD Workflow · ช่วงงานภายใต้ \"กำลังดำเนินการ\" วิศวกรเปลี่ยนเองที่นี่",
+      names: {
+        DRAFT: "ร่าง",
+        SUBMITTED: "ยื่นแล้ว รอมอบหมาย",
+        ASSIGNED: "มอบหมายแล้ว",
+        ANALYSIS: "วิเคราะห์ความต้องการ",
+        WAITING_INFO: "รอข้อมูลเพิ่ม",
+        SURVEY: "สำรวจหน้างาน",
+        DESIGNING: "ออกแบบ Solution",
+        PRODUCT_MAPPING: "เลือกสินค้า",
+        BOM_DRAFT: "จัดทำ BOM",
+        TECHNICAL_REVIEW: "ตรวจทางเทคนิค",
+        APPROVAL: "รออนุมัติต้นทุน",
+        REVISION: "ส่งกลับแก้ไข",
+        // gates that are not a status of their own — the history names them
+        IN_PROGRESS: "กำลังดำเนินการ",
+        APPROVED: "อนุมัติแล้ว",
+        COMPLETED: "เสร็จสิ้น",
+        CANCELLED: "ยกเลิก",
+      } as Record<string, string>,
+      gates: {
+        DRAFT: "ร่าง",
+        SUBMITTED: "ยื่น",
+        ASSIGNED: "มอบหมาย",
+        IN_PROGRESS: "กำลังดำเนินการ",
+        TECHNICAL_REVIEW: "ตรวจเทคนิค",
+        APPROVAL: "อนุมัติ",
+        COMPLETED: "เสร็จสิ้น",
+      } as Record<string, string>,
+      pickPhase: "เลือกช่วงงาน",
+      note: "หมายเหตุ (ถ้ามี)",
+      savePhase: "บันทึกช่วงงาน",
+      saved: "บันทึกช่วงงานแล้ว",
+      moved: (from: string | null | undefined, to: string) =>
+        from ? `${from} → ${to}` : to,
+      byWorkflow: (who: string | null) =>
+        who ? `OSD Workflow · ${who}` : "OSD Workflow",
+      byUser: "วิศวกรเปลี่ยนช่วงงาน",
+      /** ปุ่มด่าน — กดแล้ว OSD Workflow เป็นผู้ตัดสินและเลื่อนด่าน */
+      actions: {
+        START_WORK: "เริ่มงาน",
+        SUBMIT_REVIEW: "ส่งตรวจทางเทคนิค",
+        REVIEW_PASS: "ตรวจผ่าน",
+        REVIEW_RETURN: "ส่งกลับแก้ไข",
+        APPROVE: "อนุมัติ",
+        APPROVE_RETURN: "ไม่อนุมัติ ส่งกลับ",
+        REQUEST_REVISION: "ขอแก้ไขคำขอ",
+        RESUME_WORK: "กลับมาแก้ไข",
+      } as Record<string, string>,
+      asked: (action: string) => `กด "${action}"`,
+      pending: (action: string) =>
+        `กด "${action}" แล้ว — รอ OSD Workflow ดำเนินการ (รีเฟรชหน้าเพื่อดูผล)`,
+      sent: "ส่งให้ OSD Workflow แล้ว",
+      approved:
+        "อนุมัติแล้ว — ผู้รับผิดชอบกด \"แจ้งงานเสร็จ\" ของคำขอเพื่อปิดเป็นเสร็จสิ้น",
+      reason: "เหตุผล",
+      reasonRequired: "กรุณาระบุเหตุผล",
+      confirm: "ยืนยัน",
+      cancel: "ยกเลิก",
+    },
+    /** CD-297 — คำขอ Pre-Sales */
+    requests: {
+      priority: {
+        LOW: "ต่ำ",
+        MEDIUM: "ปานกลาง",
+        HIGH: "สูง",
+        URGENT: "เร่งด่วน",
+      } as Record<string, string>,
+      requiredBy: (date: string) => `ต้องการ ${date}`,
+    },
+    /** CD-297 — ประเภทโครงการที่ฟอร์มคำขอ Pre-Sales ให้เลือก */
+    projectTypes: {
+      title: "ประเภทโครงการ (คำขอ Pre-Sales)",
+      hint: "รายการที่ฟอร์ม \"ขอ Solution\" ให้เลือก · หนึ่งดีลขอได้หลายคำขอ แยกตามประเภทโครงการ · ปิดใช้งานแทนการลบ เพราะคำขอเก่ายังอ้างถึงอยู่",
+      code: "รหัส",
+      name: "ชื่อ",
+      active: "ใช้งาน",
+      inactive: "ปิดใช้งาน",
+      add: "เพิ่มประเภทโครงการ",
+      save: "บันทึก",
+      saved: "บันทึกแล้ว",
+      empty: "ยังไม่มีประเภทโครงการ",
+      codeHint: "ตัวพิมพ์ใหญ่ ตัวเลข และ _ ไม่เกิน 30 ตัว แก้ภายหลังไม่ได้",
+      pick: "เลือกประเภทโครงการ",
+    },
     title: "ออกแบบ Solution",
     /** CD-198 — handoff 3 Pre-Sales → Pricing */
     quotation: {
@@ -5387,8 +5660,9 @@ export const messages = {
     resetDone: "กลับไปใช้ค่ามาตรฐานแล้ว",
     updatedAt: (at: Date) => `แก้ล่าสุด ${at.toLocaleString("th-TH")}`,
     slaTitle: "เตือนใกล้ครบกำหนด / เกินกำหนดของคำขอ (SLA)",
-    slaBody: "ตั้งต่อประเภทคำขอ เพราะแต่ละประเภทมีเวลามาตรฐานต่างกัน —",
-    slaLink: "ไปที่หน้าตั้งค่า SLA",
+    slaBody:
+      "ตั้งต่อประเภทคำขอ ในช่อง “เตือนก่อนครบกำหนด (ชม.)” ของแต่ละประเภท (เว้นว่าง = 4 ชั่วโมง) ระบบเตือนผู้ถืองานครั้งเดียว และแจ้งหัวหน้าเมื่อเกินกำหนด —",
+    slaLink: "ไปที่หน้าประเภทคำขอ",
   },
 
   /** CD-55 — ส่งถึงใคร เมื่อไร ช่องทางใด อ่านแล้วหรือยัง. */
@@ -6245,6 +6519,11 @@ export const messages = {
         placeholder: "สถานะ Lead (เว้นว่าง = ทุกการเปลี่ยนสถานะ)",
         hint: "พิมพ์รหัสสถานะจากตั้งค่า CRM → สถานะ Lead แล้วกด Enter เช่น qualified (ผ่านคัดกรอง)",
         only: (codes: string) => `เฉพาะสถานะ ${codes}`,
+      },
+      presales_action: {
+        placeholder: "ปุ่มด่าน (เว้นว่าง = ทุกปุ่ม)",
+        hint: "START_WORK (เริ่มงาน) · SUBMIT_REVIEW (ส่งตรวจ) · REVIEW_PASS (ตรวจผ่าน) · REVIEW_RETURN (ตรวจแล้วส่งกลับ) · APPROVE (อนุมัติ) · APPROVE_RETURN (ไม่อนุมัติ ส่งกลับ) · REQUEST_REVISION (Sales ขอแก้ไข) · RESUME_WORK (กลับมาแก้ไข)",
+        only: (codes: string) => `เฉพาะปุ่ม ${codes}`,
       },
       email_intent: {
         placeholder: "ผลจัดประเภทคำตอบ (เว้นว่าง = ทุกคำตอบ)",
@@ -7140,6 +7419,93 @@ export const messages = {
     },
   },
 
+  /** โปรไฟล์ของฉัน — `/pages/me`. */
+  profile: {
+    title: "โปรไฟล์ของฉัน",
+    loadFailed: "โหลดโปรไฟล์ไม่สำเร็จ",
+    pendingTitle: "คุณยังไม่ถูกจัดสังกัด",
+    pendingBody:
+      "ผู้ดูแลระบบจะกำหนดหน่วยงานและหัวหน้าให้ ระหว่างนี้ยื่นคำขอที่ต้องอนุมัติยังไม่ได้",
+    pendingTag: "รอจัดสังกัด",
+    notSet: "ยังไม่ได้กำหนด",
+    none: "—",
+    photo: {
+      add: "เพิ่มรูปโปรไฟล์",
+      change: "เปลี่ยนรูป",
+      changeLabel: "เปลี่ยนรูปโปรไฟล์",
+      remove: "ลบรูป",
+      removeConfirm: "ลบรูปโปรไฟล์? ระบบจะแสดงตัวอักษรแรกของชื่อแทน",
+      removed: "ลบรูปโปรไฟล์แล้ว",
+      changed: "เปลี่ยนรูปโปรไฟล์แล้ว",
+      alt: (name: string) => `รูปโปรไฟล์ของ ${name}`,
+      wrongType: (name: string) =>
+        `ไฟล์ ${name} ไม่ใช่รูปที่รองรับ เลือกไฟล์ JPG, PNG หรือ WebP`,
+      tooLarge: (megabytes: string) =>
+        `รูปนี้ใหญ่ ${megabytes} MB เกินขนาดที่รับได้ เลือกรูปที่ไม่เกิน 5 MB`,
+      unreadable: "เปิดรูปนี้ไม่ได้ ไฟล์อาจเสีย ลองเลือกรูปอื่น",
+      cropTitle: "จัดตำแหน่งรูปโปรไฟล์",
+      cropHint: "ลากรูปเพื่อจัดให้ใบหน้าอยู่ในวงกลม",
+      cropArea: "ตัวอย่างรูปในกรอบวงกลม ลากหรือกดปุ่มลูกศรเพื่อเลื่อนรูป",
+      zoom: "ขยาย",
+      use: "ใช้รูปนี้",
+      cancel: "ยกเลิก",
+    },
+    strip: {
+      employeeId: "รหัสพนักงาน",
+      orgUnit: "สังกัด",
+      supervisor: "หัวหน้า",
+      startWork: "วันเริ่มงาน",
+      tenure: (years: number, months: number) =>
+        `อายุงาน ${[years ? `${years} ปี` : "", months ? `${months} เดือน` : ""]
+          .filter(Boolean)
+          .join(" ")}`,
+    },
+    contact: {
+      title: "ข้อมูลติดต่อ",
+      edit: "แก้ไข",
+      phone: "เบอร์ติดต่อ",
+      extension: "เบอร์ภายใน",
+      email: "อีเมล",
+      unset: "ยังไม่ได้ระบุ",
+      add: "เพิ่มเบอร์",
+      phonePlaceholder: "เช่น 081 234 5678",
+      extensionPlaceholder: "4 หลัก",
+      phoneInvalid: "ใส่ตัวเลขอย่างน้อย 9 หลัก",
+      extensionInvalid: "ต้องเป็นตัวเลข 4 หลัก",
+      save: "บันทึก",
+      saving: "กำลังบันทึก…",
+      cancel: "ยกเลิก",
+      saved: "บันทึกแล้ว",
+    },
+    hr: {
+      title: "ระดับและทักษะ",
+      empty: "ฝ่ายบุคคลยังไม่ได้บันทึกระดับ ประเภทการจ้าง และทักษะของคุณ",
+    },
+    account: {
+      title: "บัญชีและสิทธิ์",
+      username: "ชื่อผู้ใช้",
+      companies: "บริษัทของฉัน",
+      primary: "บริษัทหลัก",
+      roles: (company: string) => (company ? `role ใน ${company}` : "role"),
+      lastLogin: "เข้าระบบล่าสุด",
+    },
+    channels: {
+      title: "ช่องทางการแจ้งเตือน",
+      inApp: "ในระบบ",
+      always: "เปิดเสมอ",
+      email: "อีเมล",
+      teams: "Microsoft Teams",
+      line: "LINE",
+      digest: "สรุปรายวัน",
+      on: "เปิด",
+      off: "ปิด",
+      lineNotFriend: "ยังส่งไม่ถึง",
+      lineNone: "ยังไม่ผูก",
+      lineUnset: "ยังไม่เปิดใช้",
+      settings: "ตั้งค่าการแจ้งเตือน",
+    },
+  },
+
   hr: {
     /** CD-229 ทะเบียนพนักงาน */
     employees: {
@@ -7865,21 +8231,22 @@ export const messages = {
     title: "การแจ้งเตือน",
     line: {
       title: "LINE",
-      pageTitle: "LINE ของฉัน",
-      pageSubtitle: (company: string) =>
-        company
-          ? `ผูก LINE ของคุณกับ OA ของ ${company} — อยู่หลายบริษัท ให้สลับบริษัทแล้วผูกทีละที่`
-          : "ผูก LINE ของคุณกับ OA ของบริษัทที่เลือกอยู่",
+      /** The link is per company, so the heading names the one it belongs to. */
+      titleFor: (company: string) => (company ? `LINE ของ ${company}` : "LINE"),
+      tagLinked: "ผูกแล้ว",
+      tagNotFriend: "ยังส่งไม่ถึง",
+      tagNone: "ยังไม่ผูก",
+      multiCompany: "อยู่หลายบริษัท ให้สลับบริษัทแล้วผูกทีละที่",
       intro: "ผูก LINE ของคุณกับ OA ของบริษัท เพื่อรับการ์ดอนุมัติและกดตอบใน LINE ได้เลย",
       notConfigured:
-        "บริษัทนี้ยังไม่ได้ตั้งค่า LINE — แจ้งผู้ดูแลระบบให้ตั้งที่ ตั้งค่า → LINE ของบริษัท",
+        "บริษัทนี้ยังไม่ได้ตั้งค่า LINE แจ้งผู้ดูแลระบบให้ตั้งที่ ตั้งค่า > LINE ของบริษัท",
       link: "ผูก LINE",
       linking: "กำลังไปหน้า LINE…",
       linkedAt: (date: string) => `ผูกเมื่อ ${date}`,
       notFriend: (oa: string) =>
         oa
-          ? `ยังไม่ได้แอด ${oa} เป็นเพื่อน — การ์ดจะส่งไม่ถึงจนกว่าจะแอด`
-          : "ยังไม่ได้แอด OA ของบริษัทเป็นเพื่อน — การ์ดจะส่งไม่ถึงจนกว่าจะแอด",
+          ? `ยังไม่ได้แอด ${oa} เป็นเพื่อน การ์ดอนุมัติจะส่งไม่ถึงจนกว่าจะแอด`
+          : "ยังไม่ได้แอด OA ของบริษัทเป็นเพื่อน การ์ดอนุมัติจะส่งไม่ถึงจนกว่าจะแอด",
       addFriend: "แอดเพื่อน",
       unlink: "ยกเลิกผูก",
       unlinkConfirm: "ยกเลิกผูก LINE? การ์ดอนุมัติจะไม่ส่งมาที่ LINE นี้อีก",
@@ -8870,9 +9237,10 @@ export const messages = {
         solutions: {
           title: "Solution (Pre-Sales)",
           design: "แบบ Solution",
+          subject: "หัวข้อ",
           raise: "ขอ Solution และประเมินต้นทุน",
           empty:
-            "ยังไม่ได้ขอ Solution — ต้องกรอกความต้องการ ขอบเขต ไซต์ กำหนดเวลา ผู้ตัดสินใจ และกรอบงบประมาณให้ครบจึงยื่นได้",
+            "ยังไม่ได้ขอ Solution — หนึ่งดีลขอได้หลายคำขอ แยกตามประเภทโครงการ · ต้องกรอกหัวข้อ ประเภทโครงการ ความสำคัญ วันที่ต้องการ ความต้องการ ขอบเขต ไซต์ กำหนดเวลา ผู้ตัดสินใจ และกรอบงบประมาณให้ครบจึงยื่นได้",
           cannotRaise: "คุณยังยื่นคำขอ Solution ไม่ได้ — ติดต่อผู้ดูแลระบบ",
           draftNo: "(ร่าง)",
           columns: {

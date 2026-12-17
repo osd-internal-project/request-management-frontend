@@ -58,7 +58,7 @@ The rules are in
 and apply here unchanged: never take one side of a conflict whole, read
 `git show --remerge-diff HEAD` before committing a merge, and keep the diff to
 the task. The frontend check before calling a change done is
-`npx tsc --noEmit` plus `yarn build` — and every page that calls an endpoint
+`npx tsc --noEmit` plus `yarn build` — unless the user chose to skip the build; that choice stands through the deploy, so never re-run it on my own (14 Dec 2026, build started on "deploy" after the user had said skip, disk 2.3 GB → 627 MB) — and every page that calls an endpoint
 you changed, not only the page you were asked about.
 
 ## Screens
@@ -79,11 +79,17 @@ An approved mock is the spec, not the existing screen: open the mock file, list 
 
 A redesign that drops a tab or section answers, per item, "removed or moved — to where — why" before asking anything; the permission-screen redesign asked "where should visibility go?" when the user asked where it went (30 Nov 2026).
 
+A sample the user types (`[0] [33]`) is the brief, not the finished screen: design how it looks — size, colour, zero state, meaning on hover — and show that; the org chart plan pasted `[ขึ้นตรง] [รวม]` literally and the user had to ask how it would actually show (14 Dec 2026).
+
 "Let admins adjust X" means a control on the Role screen for every X the user named, checked item by item against their picture before calling it done — the BCD work split only the customer tabs BCD had to lose, so 9 tabs had no permission and the Role screen had no per-tab setting at all (2 Dec 2026).
 
 "Staff see only X" includes the menus `menu.tsx` opens to everyone (no `permissions`, or `notification.read` / `request.read`): give each its own code instead of listing them as a risk — prod's permission SQL shipped with 16 such menus noted under ความเสี่ยง, and the user had to ask twice (2 Dec 2026).
 
 A deck or any new visual surface runs impeccable's whole path — `init` (PRODUCT.md) → `new-work.md` direction roll → rendered previews the user picks from — before code, and carries only what the brief and the user's picked option name: the CRM booth deck shipped as plain bordered boxes after only `craft-floor.md` was read, with a CR-01…16 slide from an option the user had not chosen (23 Nov 2026).
+
+"Add a switch in X" starts by opening every screen the name could mean, listing what each already switches (which records, which channel), and giving one answer that stays put — the email on/off for action notifications was placed on ข้อความแจ้งเตือน, then กติกาแจ้งเตือน, then back, across four turns, because the rule cards' existing switch was read only after the user pointed at it (15 Dec 2026).
+
+A risk seen while writing is reported in that same message and settled before any push — never left for a later check that may be skipped; and a question the user asks is answered in words first, a button never stands in for the answer. The request page imported `@ant-design/icons` into a server component: the missing "use client" was noticed, written off as "the build will show it", the build was then skipped, prod's build failed, and the user's "did the hook not help?" was met with a button instead of an answer (15–16 Dec 2026).
 
 ## A page must not fetch what its viewer cannot read
 
@@ -119,3 +125,5 @@ instances exist → bind to the instance whose `document.currentScript` is this 
 ## Spacing between antd components
 
 `space-y-*` between antd `Card`s did nothing — the lead-detail cards touched after a "margin fix" → antd's unlayered `margin: 0` reset beats Tailwind v4's `@layer utilities` → stack antd components with `flex flex-col gap-*` on the parent, never `space-y-*` / `mt-*` on the child (31 Oct 2026).
+
+A new backend path a screen calls is added to `CORE_SERVICE_PREFIXES` in `src/lib/backend.ts` in the same commit, and "Cannot GET /api/v1/…" is traced through `serviceUrlFor` before anything is said about deploys — `/admin/notification-email` was missing there, the BFF sent it to user-service, and three replies blamed an old prod build from deploy tags while the user kept saying it was deployed (16 Dec 2026).

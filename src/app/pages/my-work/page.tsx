@@ -117,6 +117,7 @@ export default async function MyWorkPage({
     approverResult,
     typesResult,
     awaitingResult,
+    teamPoolResult,
   ] =
     await Promise.all([
       readsRequests ? requests.getRequests({ ...filterArgs, view: "involved", page: pageFor("involved") }) : null,
@@ -129,6 +130,8 @@ export default async function MyWorkPage({
         not change because somebody narrowed the table to one request type.
       */
       decides ? requests.myWorkViews.awaiting() : null,
+      // 17 ธ.ค. 2569 — รอทีมรับ: a team's requests nobody has taken yet.
+      readsRequests ? requests.getRequests({ ...filterArgs, view: "team_pool", page: pageFor("team_pool") }) : null,
     ]);
 
   const failed = [
@@ -136,6 +139,7 @@ export default async function MyWorkPage({
     createdResult,
     incomingResult,
     approverResult,
+    teamPoolResult,
   ].find((result) => result !== null && !result.ok);
 
   return (
@@ -169,6 +173,7 @@ export default async function MyWorkPage({
         involved={involvedResult ? toTab(involvedResult, pageFor("involved")) : EMPTY_TAB}
         created={createdResult ? toTab(createdResult, pageFor("created")) : EMPTY_TAB}
         incoming={incomingResult ? toTab(incomingResult, pageFor("incoming")) : EMPTY_TAB}
+        teamPool={teamPoolResult ? toTab(teamPoolResult, pageFor("team_pool")) : EMPTY_TAB}
         approver={approverResult ? toTab(approverResult, pageFor("approver")) : null}
         awaiting={awaitingResult?.ok ? awaitingResult.data.total : 0}
         filters={filters}

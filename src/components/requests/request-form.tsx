@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CostCenterSelect } from "./cost-center-select";
+import { ProjectTypeSelect } from "./project-type-select";
 import {
   Alert,
   App,
@@ -32,6 +33,7 @@ import {
   attachmentFileUrl,
   createDraft,
   previewChain,
+  previewFlowChain,
   removeAttachment,
   saveDraft,
   submitRequest,
@@ -41,14 +43,17 @@ import {
   booleanLabelsOf,
   fieldKindOf,
   fieldOrder,
+  fieldWidthOf,
   isMultilineField,
   isRequiredDoc,
   isSensitiveField,
 } from "@/lib/api/types";
-import type { ClientResult } from "@/lib/api/client";
+import { failureText, type ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
+  FlowChainPreview,
+  FieldWidth,
   FormSchemaProperty,
   OrgUnitShape,
   RequestAttachment,
@@ -57,6 +62,8 @@ import type {
 } from "@/lib/api/types";
 import { REQUEST_SEVERITIES } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FIELD_GRID, FIELD_SPAN } from "./field-grid";
+import { personPickLabel } from "@/lib/person-label";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import { buildUnitTree, subtreeIds } from "@/lib/org/org-tree";
 import { ROUTES } from "@/lib/routes";
@@ -105,6 +112,21 @@ function toStage(result: ClientResult<ChainPreview>): StageChain {
   return result.ok
     ? { preview: result.data, error: null }
     : { preview: null, error: { code: result.code, message: result.message } };
+}
+
+/** How the server says "this stage has no ladder"; `StageNote` reads it as configuration. */
+const STAGE_OFF = "APV_MATRIX_NOT_FOUND";
+
+/**
+ * One side of a v2 flow's approval steps, as the panel reads it.
+ *
+ * A flow with no approval step on this side is that stage being off — what a
+ * missing matrix means on the fixed lifecycle — so it is said the same way.
+ */
+function flowStage(steps: FlowChainPreview["before_work"]): StageChain {
+  return steps.length
+    ? { preview: { amount: null, currency: "THB", steps }, error: null }
+    : { preview: null, error: { code: STAGE_OFF, message: "" } };
 }
 
 function fileSize(bytes: number): string {
@@ -258,6 +280,8 @@ export function RequestForm({
    */
   const [preWork, setPreWork] = useState<StageChain>(EMPTY_STAGE);
   const [afterWork, setAfterWork] = useState<StageChain>(EMPTY_STAGE);
+  /** Whether the two stages above came from the type's v2 flow, not its matrices. */
+  const [routeFromFlow, setRouteFromFlow] = useState(false);
   /** Sequence number of the newest preview call — see `refreshPreview`. */
   const previewAttempt = useRef(0);
   const [busy, setBusy] = useState(false);
@@ -344,7 +368,7 @@ export function RequestForm({
    */
   const amountField = amountFieldOf(type);
 
-  /** REQ-03 — the type decides whether `อ้างอิงโอกาสการขาย` blocks a submit. */
+  /** REQ-03 — the type decides whether `รหัสอ้างอิง` blocks a submit. */
   const refRequired = type?.refRequired ?? false;
   const severityTargets = type?.severityTargets ?? null;
   const sentSeverity = severityTargets ? severity : undefined;
@@ -369,7 +393,7 @@ export function RequestForm({
     });
 
     if (!created.ok) {
-      setError(created.message);
+      setError(failureText(created));
       return null;
     }
 
@@ -393,9 +417,8 @@ export function RequestForm({
     // both before it changes the code, and both start null.
     if (!code) return;
 
-    const field = amountFieldOf(
-      types.find((entry) => entry.code === code) ?? null,
-    );
+    const chosen = types.find((entry) => entry.code === code) ?? null;
+    const field = amountFieldOf(chosen);
     const raw = field ? nextValues[field] : undefined;
 
     // Sent as a string: money must not be rounded through a JS number on the
@@ -424,19 +447,38 @@ export function RequestForm({
       chart (the caller, so it is left unsaid) and the after-work one climbs
       the chart of whoever carries the request — the receiver chosen here.
     */
-    const [pre, post] = await Promise.all([
+    /*
+      And the flow, asked for beside them.
+
+      A type on a v2 flow routes off neither matrix: its ladders sit on the
+      flow's own steps, and submit walks those. Asked only about the matrices,
+      FI05 — head, then executive — showed the one level its unused `:pre`
+      matrix happened to hold. Where the flow answers, it is the route; where
+      it does not (no v2 flow, or a backend older than the question), the two
+      matrices are, exactly as before.
+    */
+    const [pre, post, flow] = await Promise.all([
       previewChain({ subject_type: `request:${code}:pre`, ...amount }),
       previewChain({
         subject_type: `request:${code}`,
         ...amount,
         ...(nextReceiverId ? { chart_owner_user_id: nextReceiverId } : {}),
       }),
+      chosen?.id
+        ? previewFlowChain({
+            request_type_id: chosen.id,
+            ...(nextReceiverId ? { receiver_user_id: nextReceiverId } : {}),
+          })
+        : null,
     ]);
 
     if (attempt !== previewAttempt.current) return;
 
-    setPreWork(toStage(pre));
-    setAfterWork(toStage(post));
+    const fromFlow = flow?.ok && flow.data.flow_v2 ? flow.data : null;
+
+    setRouteFromFlow(fromFlow !== null);
+    setPreWork(fromFlow ? flowStage(fromFlow.before_work) : toStage(pre));
+    setAfterWork(fromFlow ? flowStage(fromFlow.after_work) : toStage(post));
   }
 
   /**
@@ -497,7 +539,7 @@ export function RequestForm({
             minute: "2-digit",
           }),
         );
-      } else setError(saved.message);
+      } else setError(failureText(saved));
     }
 
     setBusy(false);
@@ -540,6 +582,12 @@ export function RequestForm({
       setError(messages.severity.required);
       return;
     }
+    // The backend says which (team kind, empty team); this is only the case
+    // the screen can see for itself — neither chosen.
+    if (!receiverId && !receiverOrgUnitId && !fixedReceiver) {
+      setError(messages.requestForm.receiverOrTeamRequired);
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -571,7 +619,7 @@ export function RequestForm({
         return;
       }
 
-      setError(sent.message);
+      setError(failureText(sent));
     }
 
     setBusy(false);
@@ -586,14 +634,14 @@ export function RequestForm({
   const computedValues = applyComputedFields(schema?.properties, values);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <div className="grid gap-4 max-md:pb-20 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         {error && <Alert type="error" showIcon title={error} />}
 
         <Card>
-          {/* Two columns from `md` up, matching §16; the long answer spans both. */}
-          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-            <Field label={messages.requestForm.type} required>
+          {/* Two columns by default, matching §16; a field's own width comes from A2. */}
+          <div className={FIELD_GRID}>
+            <Field width="full" label={messages.requestForm.type} required>
               <SearchSelect
                 className="w-full"
                 value={typeCode}
@@ -607,6 +655,7 @@ export function RequestForm({
                   // is still being asked for.
                   setPreWork(EMPTY_STAGE);
                   setAfterWork(EMPTY_STAGE);
+                  setRouteFromFlow(false);
                   setDraftId(null);
                   setAttachments([]);
                   setSeverity(undefined);
@@ -618,19 +667,31 @@ export function RequestForm({
                   setReceiverId(chosen?.receiverUserId ?? undefined);
                 }}
                 placeholder={messages.requestForm.type}
-                options={types.map((entry) => ({
-                  value: entry.code,
-                  label: `${entry.name} (${entry.code})`,
-                }))}
+                // `code : name`, A→Z by that label — sorted here so the order
+                // holds whatever order the API answers in.
+                options={types
+                  .map((entry) => ({
+                    value: entry.code,
+                    label: `${entry.code} : ${entry.name}`,
+                  }))
+                  .sort((a, b) => a.label.localeCompare(b.label, "th"))}
               />
             </Field>
+
+            {type?.description && (
+              <p
+                className={`${FIELD_SPAN.full} m-0 rounded-md bg-[var(--app-surface-sunken)] px-3 py-2 text-sm whitespace-pre-wrap text-[var(--app-text-secondary)]`}
+              >
+                {type.description}
+              </p>
+            )}
 
             {/*
               §16 A2 calls this ทีมผู้รับ. It arrives preselected from the type
               and stays changeable — the type configures where work usually
               goes, not where this particular request has to.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.receiverTeam}
               hint={messages.requestForm.receiverTeamHint}
             >
@@ -651,25 +712,29 @@ export function RequestForm({
             </Field>
 
             {/*
-              A ticket is handed to a person. The backend refuses a submit
-              without one, so this is required here rather than discovered at
-              the last click.
+              A person, or since 17 ธ.ค. 2569 a team alone: with no person named
+              the request waits in the team's queue and a member takes it (or
+              the type auto-picks one). Required only while no team is chosen.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.receiver}
-              required
+              required={!receiverOrgUnitId && !fixedReceiver}
               hint={
                 fixedReceiver
                   ? messages.requestForm.receiverFixedHint
                   : receiverOrgUnitId && receiverCandidates.length === 0
                     ? messages.requestForm.receiverTeamEmpty
-                    : undefined
+                    : receiverOrgUnitId && !receiverId
+                      ? messages.requestForm.receiverOptionalHint
+                      : undefined
               }
             >
               <SearchSelect
                 className="w-full"
                 value={receiverId}
                 onChange={selectReceiver}
+                // Clearing it sends the request to the team's queue instead.
+                allowClear={!fixedReceiver}
                 disabled={Boolean(fixedReceiver)}
                 placeholder={messages.requestForm.receiverPlaceholder}
                 options={
@@ -677,14 +742,14 @@ export function RequestForm({
                     ? [{ value: fixedReceiver.id, label: fixedReceiver.displayName }]
                     : receiverCandidates.map((person) => ({
                         value: person.id,
-                        label: `${person.displayName} · ${person.username}`,
+                        label: personPickLabel(person),
                       }))
                 }
               />
             </Field>
 
             {severityTargets && (
-              <Field
+              <Field width="half"
                 label={messages.severity.label}
                 required
                 hint={messages.severity.hint}
@@ -715,7 +780,7 @@ export function RequestForm({
               a field is a lookup when it is a text box is a screen lying to the
               person filling it in.
             */}
-            <Field
+            <Field width="half"
               label={messages.requestForm.refLabel}
               required={refRequired}
             >
@@ -738,7 +803,7 @@ export function RequestForm({
                 />
               ))
             ) : (
-              <div className="md:col-span-2">
+              <div className={FIELD_SPAN.full}>
                 <Empty description={messages.requestForm.typeRequired} />
               </div>
             )}
@@ -867,12 +932,17 @@ export function RequestForm({
           </Card>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {/*
+          Always within reach: pinned to the screen's bottom edge on a phone
+          (as the detail page's actions are), and to the bottom of the form
+          column from `md`, so a long form never hides the way out of it.
+        */}
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--app-border-soft)] bg-[var(--app-bg)] py-3 max-md:fixed max-md:inset-x-0 max-md:z-20 max-md:bg-white max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Text type="secondary" className="text-xs">
             {savedAt ? messages.requestForm.autosaveAt(savedAt) : ""}
           </Text>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-md:ml-auto">
             <Button onClick={() => void onSaveDraft()} loading={busy}>
               {messages.requestForm.saveDraft}
             </Button>
@@ -894,6 +964,7 @@ export function RequestForm({
         <ChainPanel
           preWork={preWork}
           afterWork={afterWork}
+          fromFlow={routeFromFlow}
           typeChosen={Boolean(typeCode)}
           requesterName={requesterName}
           receiverName={fixedReceiverName ?? receiverName}
@@ -1075,6 +1146,10 @@ function kindInput(
   if (property["x-options-source"] === "cost_centers") {
     return <CostCenterSelect value={text} onChange={onChange} />;
   }
+  // CD-297 — ประเภทโครงการของคำขอ Pre-Sales
+  if (property["x-options-source"] === "presales_project_types") {
+    return <ProjectTypeSelect value={text} onChange={onChange} />;
+  }
 
   switch (kind) {
     case "select":
@@ -1151,8 +1226,7 @@ export function SchemaField({
     <Field
       label={property.title ?? name}
       required={required}
-      // A grid of inputs never fits a form column.
-      wide={multiline || isTable}
+      width={fieldWidthOf(property, "half")}
       badge={
         // SCOPE-04 — states who will see the value, next to the value itself.
         isSensitiveField(property) ? (
@@ -1229,7 +1303,7 @@ export function Field({
   required,
   badge,
   hint,
-  wide,
+  width,
   children,
 }: {
   label: string;
@@ -1237,12 +1311,12 @@ export function Field({
   badge?: React.ReactNode;
   /** A line under the control — what the value means, not an error. */
   hint?: string;
-  /** Spans both columns — for long answers. */
-  wide?: boolean;
+  /** Inside a `FIELD_GRID`: the share of a row. Omit outside one. */
+  width?: FieldWidth;
   children: React.ReactNode;
 }) {
   return (
-    <label className={`block ${wide ? "md:col-span-2" : ""}`}>
+    <label className={`block ${width ? FIELD_SPAN[width] : ""}`}>
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
         <Text strong>
           {label} {required && <Text type="danger">*</Text>}
@@ -1356,7 +1430,7 @@ function StageNote({
     );
   }
 
-  if (stage.error.code !== "APV_MATRIX_NOT_FOUND") {
+  if (stage.error.code !== STAGE_OFF) {
     return (
       <Alert
         type="warning"
@@ -1425,10 +1499,20 @@ function stageRows(
         </Text>
       )}
 
-      {step.step_no === 1 && (
+      {/*
+        A flow step says what it is for in its own name; a matrix level has
+        only its place in the ladder, and the first one is the check on asking.
+      */}
+      {step.step_name ? (
         <Text type="secondary" className="block text-xs">
-          {messages.requestForm.stepReasonFirst}
+          {step.step_name}
         </Text>
+      ) : (
+        step.step_no === 1 && (
+          <Text type="secondary" className="block text-xs">
+            {messages.requestForm.stepReasonFirst}
+          </Text>
+        )
       )}
 
       {/*
@@ -1462,6 +1546,7 @@ function stageRows(
 function ChainPanel({
   preWork,
   afterWork,
+  fromFlow,
   typeChosen,
   requesterName,
   receiverName,
@@ -1470,6 +1555,8 @@ function ChainPanel({
   preWork: StageChain;
   /** When the work comes back — climbs the chart of whoever carried it. */
   afterWork: StageChain;
+  /** The stages are a v2 flow's approval steps, not the two matrix ladders. */
+  fromFlow: boolean;
   typeChosen: boolean;
   requesterName: string;
   /** The person, or the team, or nothing yet — whatever has been chosen. */
@@ -1481,7 +1568,9 @@ function ChainPanel({
   return (
     <Card title={messages.requestForm.chainTitle} size="small">
       <Paragraph className="mb-1! text-xs">
-        {messages.requestForm.chainComputed}
+        {fromFlow
+          ? messages.requestForm.chainComputedFlow
+          : messages.requestForm.chainComputed}
       </Paragraph>
       <Paragraph type="secondary" className="mb-4! text-xs">
         — {messages.requestForm.chainNoPick}

@@ -14,7 +14,10 @@ import {
 } from "@/lib/api/sales";
 import { SalesAutomationCard } from "@/components/crm/leads/sales-automation-card";
 import { getRequests, getRequestTypes } from "@/lib/api/requests";
-import { getDealSolutions } from "@/lib/api/presales";
+import {
+  getDealPresalesRequests,
+  getDealSolutions,
+} from "@/lib/api/presales";
 import { getCustomers } from "@/lib/api/customers";
 import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { HOME_PATH } from "@/lib/routes";
@@ -63,6 +66,7 @@ export default async function OpportunityDetailPage({
     handoverResult,
     teamsResult,
     solutionsResult,
+    presalesRequestsResult,
     marginResult,
     automationResult,
   ] = await Promise.all([
@@ -107,6 +111,10 @@ export default async function OpportunityDetailPage({
     // CD-132 — same `crm.sales.read`; only a deal that asks for solutions.
     opportunityResult.data.solutionRequestTypeCode
       ? getDealSolutions(id)
+      : Promise.resolve(null),
+    // CD-297 — same `crm.sales.read`; what each solution request is about.
+    opportunityResult.data.solutionRequestTypeCode
+      ? getDealPresalesRequests(id)
       : Promise.resolve(null),
     // CD-199 — same `crm.sales.read`; cost and margin masked by the API.
     getDealMargin(id),
@@ -159,6 +167,9 @@ export default async function OpportunityDetailPage({
         solutionTypeName={solutionTypeName}
         demoTypeName={demoTypeName}
         solutions={solutionsResult?.ok ? solutionsResult.data : []}
+        presalesRequests={
+          presalesRequestsResult?.ok ? presalesRequestsResult.data : []
+        }
         currentUserId={session?.user.id ?? null}
         negotiations={negotiationsResult.ok ? negotiationsResult.data : null}
         phoneNumbers={phoneResult.ok ? phoneResult.data : null}

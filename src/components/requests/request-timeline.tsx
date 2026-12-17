@@ -8,8 +8,10 @@ import {
   CloseCircleOutlined,
   SyncOutlined,
 } from "@ant-design/icons";
-import type { RequestEventRow } from "@/lib/api/types";
+import type { RequestEditData, RequestEventRow } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId } from "@/lib/person-label";
+import { editDataOf, valueText } from "@/components/requests/request-edits";
 
 /** Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.` */
 function when(iso: string): string {
@@ -113,8 +115,13 @@ export function RequestTimeline({
         const actor =
           event.actorLabel === "system"
             ? messages.requestDetail.system
-            : (event.actor?.displayName ?? messages.requestDetail.system);
-        const label = messages.requestDetail.events[event.type] ?? event.type;
+            : event.actor
+              ? nameWithEmployeeId(event.actor)
+              : messages.requestDetail.system;
+        const edit = editDataOf(event);
+        const label = edit
+          ? editTitle(edit)
+          : (messages.requestDetail.events[event.type] ?? event.type);
         // A v2 step event carries the step's name; without it every move read the same.
         const stepName =
           typeof event.data?.name === "string" ? event.data.name : null;
@@ -171,6 +178,8 @@ export function RequestTimeline({
                 </div>
               )}
 
+              {edit && <EditDiff edit={edit} />}
+
               {reason && (
                 <div className="rounded-md border-l-2 border-slate-300 bg-white/70 px-2 py-1 text-sm leading-6 whitespace-pre-wrap text-gray-700">
                   {reason}
@@ -181,5 +190,68 @@ export function RequestTimeline({
         );
       })}
     </ol>
+  );
+}
+
+function editCount(edit: RequestEditData): number {
+  return (
+    (edit.fields?.length ?? 0) +
+    (edit.files_added?.length ?? 0) +
+    (edit.files_removed?.length ?? 0)
+  );
+}
+
+function editTitle(edit: RequestEditData): string {
+  const m = messages.requestDetail.edit;
+  return edit.side === "requester"
+    ? m.timelineRequester(editCount(edit))
+    : m.timelineReceiver(editCount(edit));
+}
+
+/**
+ * What one edit changed, folded: the old value struck through in muted grey above
+ * the new one. No red or green — red on this screen means "not approved".
+ */
+function EditDiff({ edit }: { readonly edit: RequestEditData }) {
+  const m = messages.requestDetail.edit;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-xs text-[var(--app-text-muted)]">
+        {m.viewChanges}
+      </summary>
+      <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
+        {(edit.fields ?? []).map((change) => (
+          <li key={change.field}>
+            <div className="text-xs font-medium text-gray-600">
+              {m.settings[change.field] ?? change.title}
+            </div>
+            {change.sensitive ? (
+              <div className="text-xs text-[var(--app-text-muted)]">
+                {m.sensitiveValue}
+              </div>
+            ) : (
+              <>
+                <div className="break-words text-[var(--app-text-muted)] line-through">
+                  {valueText(change.before)}
+                </div>
+                <div className="break-words text-gray-800">
+                  {valueText(change.after)}
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+        {(edit.files_added ?? []).map((name) => (
+          <li key={`+${name}`} className="text-gray-800">
+            {m.fileAdded(name)}
+          </li>
+        ))}
+        {(edit.files_removed ?? []).map((name) => (
+          <li key={`-${name}`} className="text-[var(--app-text-muted)] line-through">
+            {m.fileRemoved(name)}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
