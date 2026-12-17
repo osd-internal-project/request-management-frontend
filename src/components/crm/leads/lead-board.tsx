@@ -12,6 +12,7 @@ import {
 } from "@/components/crm/leads/lead-actions";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
+import { leadSourceLabel, useLeadSources } from "./lead-sources";
 import { ROUTES } from "@/lib/routes";
 import type { LeadRow, LeadStatus } from "@/lib/api/types";
 
@@ -234,6 +235,7 @@ function LeadCard({
   onConvert: () => void;
   onDisqualify: () => void;
 }) {
+  const sources = useLeadSources();
   const contact = [lead.contactName, lead.phone, lead.email]
     .filter(Boolean)
     .join(" · ");
@@ -271,7 +273,11 @@ function LeadCard({
           </Text>
         )}
 
-        {lead.sourceCode && <Tag className="m-0! mt-1">{lead.sourceCode}</Tag>}
+        {lead.sourceCode && (
+          <Tag className="m-0! mt-1">
+            {leadSourceLabel(sources, lead.sourceCode)}
+          </Tag>
+        )}
 
         {lead.convertedOpportunity &&
           (canSeeDeals ? (

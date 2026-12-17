@@ -8555,7 +8555,7 @@ export const messages = {
         contactIsDecisionMaker: "ผู้ติดต่อนี้เป็นผู้มีอำนาจตัดสินใจ",
         email: "อีเมล",
         emailInvalid: "อีเมลไม่ถูกต้อง",
-        source: "แหล่งที่มา เช่น เว็บไซต์ / งานอีเวนต์ / แนะนำต่อ",
+        source: "เลือกแหล่งที่มา",
         sourceDetail: "รายละเอียดแหล่งที่มา",
         sourceDetailPlaceholder: "เช่น ประเภท Event: Trade Show / Seminar",
         note: "บันทึกเพิ่มเติม",
@@ -10144,6 +10144,17 @@ export const messages = {
       quotationApprovalTypeCode: "ประเภทคำขออนุมัติราคา (ทุกใบเสนอราคา)",
       sectionTargets: "เป้าขาย",
       targetApprovalTypeCode: "ประเภทคำขอที่ใช้ขออนุมัติการปรับเป้า",
+      sectionLeadSources: "แหล่งที่มาของ Lead",
+      leadSourcesHint:
+        "ตัวเลือกของช่อง “แหล่งที่มา” บนฟอร์ม Lead เรียงตามลำดับนี้ — ปิดใช้ = เลิกให้เลือก แต่ Lead เดิมยังแสดงชื่อนี้ · รหัสคือค่าที่เก็บใน Lead ตั้งครั้งเดียว (รหัส event ใช้นับ Lead จากงานอีเวนต์บนแดชบอร์ด)",
+      leadSourceLabel: "ชื่อที่แสดง",
+      leadSourceCode: "รหัส เช่น line-oa",
+      leadSourceActive: "เปิดใช้",
+      leadSourceMoveUp: "เลื่อนขึ้น",
+      leadSourceMoveDown: "เลื่อนลง",
+      leadSourceRemove: "ลบ",
+      leadSourceAdd: "เพิ่มแหล่งที่มา",
+      leadSourceSave: "บันทึกแหล่งที่มา",
       /* CD-79 */
       sectionTradeTerms: "เงื่อนไขการค้ามาตรฐาน",
       tradeTermsHint:
