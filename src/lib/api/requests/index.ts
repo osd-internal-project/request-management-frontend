@@ -28,7 +28,9 @@ export async function getRequests(options?: {
     | "incoming"
     | "approver"
     | "awaiting"
-    | "led";
+    | "led"
+    /** 17 ธ.ค. 2569 — waiting in the queue of a team I am in or head. */
+    | "team_pool";
   status?: string;
   type_code?: string;
   q?: string;
@@ -83,6 +85,9 @@ export const myWorkViews = {
    * server still had to compute.
    */
   awaiting: () => getRequests({ view: "awaiting", page_size: 1 }),
+  /** รอทีมรับ — sent to a team I am in or head, nobody named yet (17 ธ.ค. 2569). */
+  teamPool: (pageSize = 100) =>
+    getRequests({ view: "team_pool", page_size: pageSize }),
 };
 
 /**

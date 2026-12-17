@@ -9,6 +9,7 @@ import Paragraph from "antd/es/typography/Paragraph";
 import {
   SLA_COVERAGES,
   SLA_STARTS,
+  RECEIVE_MODES,
   type DirectoryUser,
   type OrgUnitNode,
   type RequestType,
@@ -120,6 +121,21 @@ export function TypeDetailForm({
             <Text type="secondary" className="mt-1 block text-xs">
               {messages.requestTypes.fixedReceiverHint}
             </Text>
+          </label>
+
+          {/* 17 ธ.ค. 2569 — what a request sent to the team alone does. */}
+          <label className="block">
+            <Text strong>{messages.requestTypes.receiveMode}</Text>
+            <SearchSelect
+              className="mt-1 w-full"
+              value={draft.receiveMode}
+              disabled={Boolean(draft.fixedReceiver)}
+              onChange={(receiveMode) => onChange({ receiveMode })}
+              options={RECEIVE_MODES.map((value) => ({
+                value,
+                label: messages.requestTypes.receiveModes[value],
+              }))}
+            />
           </label>
         </div>
 

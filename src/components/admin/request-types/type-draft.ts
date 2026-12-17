@@ -1,5 +1,6 @@
 import type {
   CodedLabel,
+  ReceiveMode,
   RequestType,
   RequiredDoc,
   SeverityTargets,
@@ -15,6 +16,9 @@ export const DEFAULT_COVERAGE: SlaCoverage = "H24X7";
 /** A type without a start counts from the first receive, as the backend does. */
 export const DEFAULT_SLA_START: SlaStart = "RECEIVE";
 
+/** A type without a mode queues a team-only request, as the backend does for a new type. */
+export const DEFAULT_RECEIVE_MODE: ReceiveMode = "POOL";
+
 /** Everything the รายละเอียด tab edits, held as one value until บันทึก. */
 export interface TypeDraft {
   readonly name: string;
@@ -28,6 +32,8 @@ export interface TypeDraft {
   readonly severityTargets: SeverityTargets | null;
   readonly receiver: string | null;
   readonly fixedReceiver: string | null;
+  /** 17 ธ.ค. 2569 — a request sent to the team alone: queue it or pick a member. */
+  readonly receiveMode: ReceiveMode;
   readonly eligibleUnits: string[];
   readonly refRequired: boolean;
   readonly rows: FieldRow[];
@@ -49,6 +55,7 @@ export function draftFrom(type: RequestType | undefined): TypeDraft {
     severityTargets: type?.severityTargets ?? null,
     receiver: type?.receiverOrgUnitId ?? null,
     fixedReceiver: type?.receiverUserId ?? null,
+    receiveMode: type?.receiveMode ?? DEFAULT_RECEIVE_MODE,
     eligibleUnits: type?.eligibleUnits?.map((entry) => entry.orgUnitId) ?? [],
     refRequired: type?.refRequired ?? false,
     rows: rowsFromSchema(type?.formSchema),
@@ -89,6 +96,7 @@ export function draftToPatch(draft: TypeDraft): Record<string, unknown> {
     receiver_org_unit_id: draft.receiver,
     // Sent even when cleared, like the team: null hands the choice back to the requester.
     receiver_user_id: draft.fixedReceiver,
+    receive_mode: draft.receiveMode,
     required_docs: draft.docs,
     return_reason_codes: draft.reasons,
     sub_request_types: draft.subRequests,
