@@ -236,6 +236,20 @@ export function assignRequest(
   });
 }
 
+/**
+ * A head hands the team's request to one of the team (17 ธ.ค. 2569): its
+ * receiver before anyone received it, its assignee after.
+ */
+export function transferRequest(
+  id: string,
+  input: { assignee_user_id: string; note?: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/transfer`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 /** The doing team says the work is finished. */
 /**
  * H2.2 ข้อ 3 — finishing the work, with the receiver's form if the type has one.

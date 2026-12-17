@@ -297,26 +297,47 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
-  const [people, units] = needsReceiver
-    ? await Promise.all([getAllDirectoryUsers(), getOrgUnitShapes()])
-    : [null, null];
-  const receiverChoices = needsReceiver
-    ? (() => {
-        const all = people?.ok ? people.data : [];
-        const branch =
-          request.receiverOrgUnitId && units?.ok
-            ? subtreeIds(units.data, request.receiverOrgUnitId)
-            : null;
-        return all
-          .filter(
-            (person) =>
-              !branch || (person.orgUnitId && branch.has(person.orgUnitId)),
-          )
-          .map((person) => ({
-            id: person.id,
-            label: personPickLabel(person),
-          }));
-      })()
+  /*
+    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
+    transfer and the holder's assign both pick from the receiving team.
+  */
+  const handsOn = (request.available_actions ?? []).some(
+    (action) => action === "transfer" || action === "assign",
+  );
+  const queued =
+    request.status === "submitted" &&
+    !request.receiverUserId &&
+    Boolean(request.receiverOrgUnitId);
+  const [people, units] = await Promise.all([
+    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+  ]);
+  const teamChoices =
+    needsReceiver || handsOn
+      ? (() => {
+          const all = people?.ok ? people.data : [];
+          const branch =
+            request.receiverOrgUnitId && units?.ok
+              ? subtreeIds(units.data, request.receiverOrgUnitId)
+              : null;
+          return all
+            .filter(
+              (person) =>
+                !branch || (person.orgUnitId && branch.has(person.orgUnitId)),
+            )
+            .map((person) => ({
+              id: person.id,
+              label: personPickLabel(person),
+            }));
+        })()
+      : null;
+  const receiverChoices = needsReceiver ? teamChoices : null;
+  const handOnChoices = handsOn ? teamChoices : null;
+  // A team's request with nobody named yet: say so where the receiver would be.
+  const teamQueueName = queued
+    ? ((units?.ok
+        ? units.data.find((unit) => unit.id === request.receiverOrgUnitId)?.name
+        : null) ?? "")
     : null;
 
   /*
@@ -488,6 +509,14 @@ export default async function RequestDetailPage({
           content: chatLines.filter((line) => line !== null).join("\n"),
         }}
       />
+      {teamQueueName !== null && (
+        <Alert
+          type="info"
+          showIcon
+          title={messages.requestDetail.teamQueue(teamQueueName)}
+          description={messages.requestDetail.teamQueueHint}
+        />
+      )}
       {/*
         The buttons that move the ticket. Rendered above the detail because a
         request open on this page is usually open in order to do something to
@@ -509,6 +538,7 @@ export default async function RequestDetailPage({
           flowMoves,
           stepNames,
           receiverChoices,
+          handOnChoices,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}
