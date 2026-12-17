@@ -1820,6 +1820,13 @@ export interface SegmentValue {
   sortOrder: number;
 }
 
+/** One choice of a Lead's แหล่งที่มา — `code` is what `sourceCode` keeps (ตั้งค่า CRM). */
+export interface LeadSourceOption {
+  code: string;
+  label: string;
+  active: boolean;
+}
+
 /** CM-02/03 per-company configuration. */
 export interface CrmConfig {
   dedupThreshold: number;
@@ -1910,6 +1917,8 @@ export interface CrmConfig {
   discoveryRequired?: boolean;
   /** CD-86 — ไม่ได้ติดต่อลูกค้าเดิมเกินกี่วันนับเป็นความเสี่ยง. */
   healthNoContactDays?: number;
+  /** ตัวเลือกแหล่งที่มาของ Lead ตามลำดับที่แสดง. */
+  leadSources?: LeadSourceOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */

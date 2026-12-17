@@ -21,6 +21,7 @@ import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import type { CustomerRow, LeadRow, LeadStatus } from "@/lib/api/types";
 import type { CampaignRow } from "@/lib/api/campaigns";
+import { LeadSourceSelect } from "./lead-sources";
 
 const m = messages.sales.leads;
 
@@ -214,7 +215,7 @@ export function LeadFormModal({
           </Col>
           <Col xs={24} md={12}>
             <Form.Item name="source_code" label={m.columns.source}>
-              <Input maxLength={64} placeholder={m.form.source} />
+              <LeadSourceSelect />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
@@ -782,11 +783,9 @@ export function LeadInfoModal({
           />
         </Form.Item>
         <Form.Item label={m.columns.source}>
-          <Input
-            maxLength={64}
-            placeholder={m.form.source}
+          <LeadSourceSelect
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(value) => setSource(value ?? "")}
           />
         </Form.Item>
         <Form.Item
