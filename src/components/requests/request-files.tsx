@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/client-requests";
 import { hasStoredFile, type EditSide, type RequestAttachment } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 function fileSize(bytes: number): string {
   return bytes >= 1_048_576
@@ -69,7 +70,12 @@ export function RequestFileList({
         <li key={entry.id} className="flex items-start gap-2 py-2 text-sm">
           <div className="min-w-0 flex-1">
             {hasStoredFile(entry) ? (
-              <a href={attachmentFileUrl(requestId, entry.id)}>{entry.fileName}</a>
+              <FilePreviewLink
+                href={attachmentFileUrl(requestId, entry.id)}
+                fileName={entry.fileName}
+                mimeType={entry.mimeType}
+                sizeBytes={entry.sizeBytes}
+              />
             ) : (
               entry.fileName
             )}{" "}

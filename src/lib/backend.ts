@@ -74,6 +74,8 @@ export const CORE_SERVICE_PREFIXES = [
   // Find Lead jobs handed to Vuvagent, and their live status stream
   "/agent-records",
   "/opportunities",
+  // แดชบอร์ดงานขายบน Lead
+  "/lead-dashboards",
   "/quotations",
   "/sale-orders",
   "/handovers",

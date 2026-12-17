@@ -29,6 +29,7 @@ import type {
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { PartnerPicker } from "./partner-picker";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 const mc = messages.presales.cost;
 
@@ -564,13 +565,10 @@ export function CostCard({ solution }: { solution: SolutionDetail }) {
               width: 160,
               render: (_: unknown, row) =>
                 row.fileName ? (
-                  <a
+                  <FilePreviewLink
                     href={`/api/app/presales/solutions/${solution.id}/quotes/${row.id}/file`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {row.fileName}
-                  </a>
+                    fileName={row.fileName}
+                  />
                 ) : editable ? (
                   <Button
                     size="small"

@@ -71,6 +71,7 @@ import {
   applyComputedFields,
   isComputedField,
 } from "@/lib/computed-fields";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 
 /**
@@ -841,12 +842,15 @@ export function RequestForm({
 
                     {attached ? (
                       <>
-                        <a
+                        <FilePreviewLink
                           href={attachmentFileUrl(attached.requestId, attached.id)}
+                          fileName={attached.fileName}
+                          mimeType={attached.mimeType}
+                          sizeBytes={attached.sizeBytes}
                           className="text-xs"
                         >
                           {attached.fileName} · {fileSize(attached.sizeBytes)}
-                        </a>
+                        </FilePreviewLink>
                         <Button
                           size="small"
                           type="link"
@@ -887,12 +891,17 @@ export function RequestForm({
                       key={entry.id}
                       className="flex items-center justify-between py-2 text-sm"
                     >
-                      <a href={attachmentFileUrl(entry.requestId, entry.id)}>
+                      <FilePreviewLink
+                        href={attachmentFileUrl(entry.requestId, entry.id)}
+                        fileName={entry.fileName}
+                        mimeType={entry.mimeType}
+                        sizeBytes={entry.sizeBytes}
+                      >
                         {entry.fileName}{" "}
                         <Text type="secondary">
                           · {fileSize(entry.sizeBytes)}
                         </Text>
-                      </a>
+                      </FilePreviewLink>
                       <Button
                         size="small"
                         type="link"
