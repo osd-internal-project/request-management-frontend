@@ -1935,6 +1935,23 @@ export interface LeadSourceOption {
   active: boolean;
 }
 
+/** One Sub Product of a Lead's Product Group — a Lead keeps the `name`. */
+export interface LeadSubProductOption {
+  name: string;
+  active: boolean;
+}
+
+/**
+ * One choice of a Lead's Product Group (ตั้งค่า Product Group). A `solution`
+ * group has no Sub Products of its own: the Lead picks several from all groups.
+ */
+export interface LeadProductGroupOption {
+  name: string;
+  active: boolean;
+  solution: boolean;
+  subProducts: LeadSubProductOption[];
+}
+
 /** CM-02/03 per-company configuration. */
 export interface CrmConfig {
   dedupThreshold: number;
@@ -2027,6 +2044,8 @@ export interface CrmConfig {
   healthNoContactDays?: number;
   /** ตัวเลือกแหล่งที่มาของ Lead ตามลำดับที่แสดง. */
   leadSources?: LeadSourceOption[];
+  /** Product Group / Sub Product ของ Lead ตามลำดับที่แสดง. */
+  leadProductGroups?: LeadProductGroupOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */
