@@ -50,6 +50,7 @@ export function StepApprovalLevels({
                 unitTree={unitTree}
                 conditionFields={conditionFields}
                 withChartOf
+                onChanged={emit}
                 onRemove={() => {
                   remove(field.name);
                   emit();
