@@ -1015,6 +1015,8 @@ export interface MatrixLevelOptions {
   noteRequired?: "always" | "reject_or_return";
   condition?: FlowCondition;
   slaHours?: number;
+  /** ส่งอนุมัติผ่าน LINE: the `approval.line` workflow trigger; absent = no LINE card. */
+  line?: { workflowTriggerId: string };
 }
 
 export type MatrixLevel = MatrixLevelOptions &
@@ -2102,6 +2104,9 @@ export interface NotificationPreferences {
   /** CD-51 — the Teams switch; `teams_available` false = no Teams channel. */
   teams: boolean;
   teams_available: boolean;
+  /** 18 ธ.ค. 2569 — approval cards in LINE; works only while `line_linked`. */
+  line_approval: boolean;
+  line_linked: boolean;
   /** CD-52 — Bangkok hour the daily digest goes out, working days. */
   digest_hour: number;
   categories: {

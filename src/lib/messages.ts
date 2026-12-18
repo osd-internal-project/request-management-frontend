@@ -4778,6 +4778,13 @@ export const messages = {
     noteRejectOnly: "เฉพาะไม่อนุมัติ/ส่งกลับ",
     levelSla: "เวลาอนุมัติ (ชม.)",
     levelSlaHint: "เกินแล้วเตือนผู้อนุมัติ และแจ้งหัวหน้าเมื่อเกินอีกครึ่งหนึ่งของเวลา",
+    levelLine: "ส่งอนุมัติผ่าน LINE",
+    levelLineWorkflow: "workflow ที่ใช้ส่ง",
+    levelLineHint:
+      "ส่งการ์ดให้ผู้อนุมัติ (และผู้รับมอบอำนาจ) ที่ผูก LINE กับบริษัทนี้และเปิดรับงานอนุมัติทาง LINE ไว้ — คนอื่นได้แจ้งเตือนตามเดิม",
+    levelLineNone:
+      "ยังไม่มี workflow ชนิด \"อนุมัติผ่าน LINE\" — เพิ่มที่หน้า Workflow triggers ก่อน",
+    levelLineInactive: "(ปิดอยู่)",
     levelCondition: "ใช้ชั้นนี้เมื่อ",
     conditionAlways: "ทุกครั้ง",
     addCondition: "ใส่เงื่อนไข",
@@ -6508,6 +6515,8 @@ export const messages = {
     formName: "ชื่อที่อ่านแล้วรู้ว่าเริ่มอะไร เช่น Lead ใหม่ → ขั้นที่ 1",
     formEvent: "เหตุการณ์ใน CTD",
     formVariables: (names: string) => `ตัวแปรที่ส่งไป: ${names}`,
+    formStartedByLevel:
+      "ชนิดนี้ไม่เริ่มจากเหตุการณ์ — ไปติ๊ก \"ส่งอนุมัติผ่าน LINE\" แล้วเลือก workflow นี้ที่ชั้นอนุมัติ (ตารางอำนาจอนุมัติ หรือขั้นอนุมัติของ flow v2) ระบบส่งทีละผู้อนุมัติที่ผูก LINE และเปิดรับงานทาง LINE",
     /** the filter box, by what the event's codes are */
     filter: {
       request_type: {
@@ -8297,6 +8306,10 @@ export const messages = {
       teams: "Microsoft Teams",
       teamsHint:
         "ข้อความส่วนตัวจากบอทแจ้งเตือนใน Teams — เรื่องเดียวกับที่แจ้งในระบบ (รายการที่รวมเป็นสรุปรายวันจะไปพร้อมสรุป)",
+      lineApproval: "รับงานอนุมัติทาง LINE",
+      lineApprovalHint:
+        "ขั้นอนุมัติที่ผู้ดูแลเปิด \"ส่งอนุมัติผ่าน LINE\" จะส่งการ์ดให้กดอนุมัติหรือไม่อนุมัติใน LINE ได้",
+      lineApprovalNotLinked: "ผูก LINE ที่ส่วน LINE ของหน้านี้ก่อน จึงจะรับงานทาง LINE ได้",
       /* CD-52 */
       perCategory: "แยกตามเรื่อง",
       perCategoryHint:

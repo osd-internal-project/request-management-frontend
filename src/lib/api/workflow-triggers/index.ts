@@ -16,7 +16,19 @@ export interface WorkflowTriggerEvent {
   filters_by_type: boolean;
   /** what the codes in `type_codes` are — null when the event cannot filter */
   filter_kind: WorkflowTriggerFilterKind | null;
+  /** `approval_level`: started only by an approval level that picks it (อนุมัติผ่าน LINE) */
+  started_by: "event" | "approval_level";
 }
+
+/** อนุมัติผ่าน LINE — a trigger an approval level may pick. */
+export interface LineApprovalOption {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+/** The `approval.line` kind — started by an approval level, never by an event. */
+export const LINE_APPROVAL_EVENT = "approval.line";
 
 export type WorkflowTriggerFilterKind =
   "request_type" | "lead_status" | "email_intent" | "presales_action";
@@ -125,7 +137,15 @@ export async function testWorkflowTrigger(
   });
 }
 
+/** The company's LINE-approval workflows, for the approval level form (matrix + flow v2). */
+export async function listLineApprovalOptions(): Promise<
+  ClientResult<LineApprovalOption[]>
+> {
+  return adminApi<LineApprovalOption[]>("workflow-triggers/line-approval");
+}
+
 const workflowTriggers = {
+  listLineApprovalOptions,
   listWorkflowTriggerEvents,
   listWorkflowTriggers,
   createWorkflowTrigger,
