@@ -1,8 +1,8 @@
+import { Fragment } from "react";
 import {
   Alert,
   Card,
   Collapse,
-  Descriptions,
   Steps,
   Tag,
   Tooltip,
@@ -29,6 +29,7 @@ import {
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
+import { PersonName } from "@/components/requests/person-name";
 import { RequestActions } from "@/components/requests/request-actions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -688,7 +689,12 @@ export default async function RequestDetailPage({
         Below `lg` both columns dissolve (`contents`) into one stack ordered by
         what the reader has to do: the step's work, the decision, then the facts.
       */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.5fr)]">
+      {/*
+        The side column is sized in pixels, not as a fraction: at 0.5fr it was
+        ~330px on a laptop, and the people and timeline inside wrapped every
+        line two or three times — the page ran twice the height of its content.
+      */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <div className="flex flex-col gap-2 max-lg:contents [&>*]:max-lg:order-4">
           {currentFlowStep && flowMoves && showStepCard && (
             <div className="max-lg:order-1!">
@@ -881,6 +887,11 @@ export default async function RequestDetailPage({
                 requestId={request.id}
                 comments={request.comments ?? []}
                 canComment={involved && !TERMINAL.includes(request.status)}
+                readOnlyNote={
+                  TERMINAL.includes(request.status)
+                    ? messages.requestDetail.commentClosed
+                    : messages.requestDetail.commentReadOnly
+                }
               />
             </Card>
           </div>
@@ -1336,42 +1347,26 @@ function RequestPeople({ request }: { request: RequestDetail }) {
       { label: messages.requestDetail.assigneeLabel, person: request.assignee },
     ];
 
-  const known = people.filter((entry) => entry.person);
+  // Every role keeps its own row, even when one person holds two: this card
+  // is a record of who held which part of the request (21 Dec 2026).
+  const known = people.filter(
+    (entry): entry is { label: string; person: RequestPerson } =>
+      Boolean(entry.person),
+  );
 
   if (!known.length) return <Text type="secondary">—</Text>;
 
+  // Role and name only; the rest is a click away, on the name (21 Dec 2026).
   return (
-    <Descriptions
-      size="small"
-      styles={{ label: { width: "30%" } }}
-      column={{ xs: 1, md: known.length > 1 ? 1 : 1 }}
-      items={known.map(({ label, person }) => ({
-        key: label,
-        label,
-        children: <PersonCell person={person as RequestPerson} />,
-      }))}
-    />
-  );
-}
-
-/** Name first, then the facts that let someone act on it. */
-function PersonCell({ person }: { person: RequestPerson }) {
-  const contact = [person.extension, person.email].filter(Boolean).join(" · ");
-  const role = [person.position, person.orgUnit?.name]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <div className="text-xs">
-      <div>
-        {person.displayName}
-        {person.employeeId && (
-          <Text type="secondary"> · {person.employeeId}</Text>
-        )}
-      </div>
-      {role && <Text type="secondary">{role}</Text>}
-      {role && contact && <br />}
-      {contact && <Text type="secondary">{contact}</Text>}
-    </div>
+    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+      {known.map(({ label, person }) => (
+        <Fragment key={label}>
+          <dt className="whitespace-nowrap text-gray-500">{label}</dt>
+          <dd className="m-0 min-w-0">
+            <PersonName person={person} />
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }
