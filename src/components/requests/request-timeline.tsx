@@ -37,8 +37,10 @@ function when(iso: string): string {
 function reasonOf(event: RequestEventRow): string | null {
   const data = event.data ?? {};
   const value = data.note ?? data.reason;
+  if (typeof value !== "string" || !value.trim()) return null;
 
-  return typeof value === "string" && value.trim() ? value : null;
+  // A code the backend wrote, not words a person typed.
+  return messages.requestDetail.eventReasons[value] ?? value;
 }
 
 type Tone = "green" | "red" | "gold" | "blue";
@@ -140,48 +142,59 @@ export function RequestTimeline({
         const isLast = index === events.length - 1;
 
         return (
-          <li key={event.id} className={`flex gap-3 ${isLast ? "" : "pb-4"}`}>
-            <span className="w-20 shrink-0 pt-1 text-right text-xs whitespace-nowrap text-gray-500">
-              {when(event.createdAt)}
-            </span>
-
+          /*
+            What happened and when, who did it, and the status move — the
+            `ร่าง → รอรับ` line stays: it is the log of who moved the request
+            where (21 Dec 2026). The time used to be a column of its own and each event
+            a bordered card, which left the text ~150px in the side column and
+            wrapped one event over five lines.
+          */
+          <li key={event.id} className={`flex gap-2 ${isLast ? "" : "pb-2"}`}>
             <div className="flex flex-col items-center">
               <span
-                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-sm ring-4 ring-white ${DOT_STYLE[tone]}`}
+                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] ring-2 ring-white ${DOT_STYLE[tone]}`}
               >
                 {DOT_ICON[tone]}
               </span>
               {!isLast && (
-                <span className="-mb-4 mt-1 w-px flex-1 bg-slate-200" />
+                <span className="-mb-2 mt-0.5 w-px flex-1 bg-slate-200" />
               )}
             </div>
 
-            <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 shadow-sm transition-shadow duration-200 hover:shadow-md">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <Typography.Text strong className="text-sm text-gray-800">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <Typography.Text strong className="text-xs text-gray-800">
                   {title}
                 </Typography.Text>
-                <Typography.Text type="secondary" className="text-xs">
-                  {actor}
-                </Typography.Text>
+                <span className="shrink-0 text-xs whitespace-nowrap text-gray-500">
+                  {when(event.createdAt)}
+                </span>
               </div>
 
-              {(fromStatus || toStatus) && (
-                <div className="mb-1 text-xs text-gray-500">
-                  {fromStatus && toStatus ? (
-                    <>
-                      {fromStatus} → {toStatus}
-                    </>
-                  ) : (
-                    (fromStatus ?? toStatus)
-                  )}
-                </div>
-              )}
+              {/*
+                Who, then the status move on the same line. The move is one
+                nowrap unit: when it does not fit it drops whole to the next
+                line instead of breaking inside a Thai word.
+              */}
+              <div className="text-xs leading-[18px] text-gray-500">
+                {actor}
+                {(fromStatus || toStatus) && (
+                  <>
+                    {" "}
+                    <span className="whitespace-nowrap">
+                      ·{" "}
+                      {fromStatus && toStatus
+                        ? `${fromStatus} → ${toStatus}`
+                        : (fromStatus ?? toStatus)}
+                    </span>
+                  </>
+                )}
+              </div>
 
               {edit && <EditDiff edit={edit} />}
 
               {reason && (
-                <div className="rounded-md border-l-2 border-slate-300 bg-white/70 px-2 py-1 text-sm leading-6 whitespace-pre-wrap text-gray-700">
+                <div className="mt-1 rounded border-l-2 border-slate-300 bg-slate-50 px-2 py-0.5 text-xs leading-[18px] break-words whitespace-pre-wrap text-gray-700">
                   {reason}
                 </div>
               )}
