@@ -2391,11 +2391,15 @@ export const messages = {
     commentSend: "ส่ง",
     commentEmpty: "ยังไม่มีความเห็น",
     commentReadOnly: "คุณไม่ได้เกี่ยวข้องกับคำขอนี้ จึงแสดงความเห็นไม่ได้",
+    /** A finished request takes no more comments — from anyone, involved or not. */
+    commentClosed: "คำขอนี้จบแล้ว จึงแสดงความเห็นเพิ่มไม่ได้",
+    /** No comments and no box to write one: a single line instead of two. */
+    commentEmptyWith: (note: string) => `ยังไม่มีความเห็น · ${note}`,
     /* H2.2 ข้อ 4 — the request chain. */
     treeTitle: "สายคำขอ",
     /* Written when the panel was first planned; it exists now. */
     treeOpenedFrom: (requestNo: string) => `เปิดจาก ${requestNo}`,
-    treeEmpty: "ยังไม่มีคำขอย่อยภายใต้คำขอนี้",
+    treeEmpty: "ไม่มีคำขอย่อย",
     treeOpenBold: "คำขอที่ยังไม่ปิด — คำขอแม่จะปิดไม่ได้จนกว่าจะปิดครบ",
     /* H2.2 ข้อ 4 — who a waiting step is waiting on. */
     waitingOn: (names: string) => `รออนุมัติจาก ${names}`,
@@ -2463,6 +2467,16 @@ export const messages = {
     cancelled: "ยกเลิกคำขอแล้ว",
     /** §16 หน้าที่ 4 — who the request passes through. */
     peopleTitle: "ผู้เกี่ยวข้อง",
+    /** The employee card a name in ผู้เกี่ยวข้อง opens. */
+    personModal: {
+      title: "ข้อมูลพนักงาน",
+      position: "ตำแหน่ง",
+      team: "ทีม",
+      extension: "เบอร์ภายใน",
+      phone: "เบอร์โทร",
+      email: "อีเมล",
+      close: "ปิด",
+    },
     receiverLabel: "ผู้รับเรื่อง",
     assigneeLabel: "ผู้ดำเนินการ",
     createdAt: "สร้างเมื่อ",
@@ -2473,6 +2487,14 @@ export const messages = {
     noFile: "ไม่มีไฟล์ — บันทึกไว้ก่อนเปิดใช้การเก็บไฟล์",
     timelineTitle: "ไทม์ไลน์ (บันทึกทุกการเปลี่ยนสถานะ)",
     timelineEmpty: "ยังไม่มีการเปลี่ยนสถานะ",
+    /**
+     * Reason codes the backend stores in `RequestEvent.data.reason`. Printed raw
+     * they read as a bug (`no_approval_matrix` under "รับมอบงาน").
+     */
+    eventReasons: {
+      no_approval_matrix: "ประเภทคำขอนี้ไม่มีขั้นอนุมัติ ระบบรับมอบงานให้อัตโนมัติ",
+      all_levels_skipped: "ทุกขั้นอนุมัติถูกข้าม ระบบอนุมัติให้อัตโนมัติ",
+    } as Record<string, string>,
     system: "ระบบ",
     chainTitle: "เส้นทางอนุมัติ",
     chainStep: (n: number) => `ขั้น ${n}`,
