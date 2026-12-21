@@ -20,5 +20,5 @@ configmap:
   EXTERNAL_SERVICE_URL: "http://request-external-service.request-management.svc.cluster.local:8886"
   EXTERNAL_API_PUBLIC_URL: "https://ctd.osd.co.th/external-api"
   RUN_NUMBER_SERVICE_URL: "http://request-run-number-service.request-management.svc.cluster.local:8887"
-  SESSION_IDLE_TIMEOUT_SECONDS: "900"
+  SESSION_IDLE_TIMEOUT_SECONDS: "3600"
   SESSION_REFRESH_INTERVAL_SECONDS: "300"
