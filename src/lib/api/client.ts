@@ -50,12 +50,25 @@ type Namespace = "admin" | "app";
  * call invalidates the token the other four are holding, and a session that
  * would have renewed cleanly is destroyed instead.
  */
-let renewal: Promise<boolean> | null = null;
+let renewal: Promise<RenewOutcome> | null = null;
 
-function renewSession(): Promise<boolean> {
+/**
+ * `expired` only when the BFF said the session is over (401). A 503 or a
+ * network failure means the backend could not be asked, which is no reason to
+ * sign anyone out — the call fails like any other and the user can retry.
+ */
+type RenewOutcome = "renewed" | "expired" | "unavailable";
+
+function renewSession(): Promise<RenewOutcome> {
   renewal ??= fetch("/api/auth/refresh", { method: "POST" })
-    .then((response) => response.ok)
-    .catch(() => false)
+    .then((response): RenewOutcome =>
+      response.ok
+        ? "renewed"
+        : response.status === 401
+          ? "expired"
+          : "unavailable",
+    )
+    .catch((): RenewOutcome => "unavailable")
     .finally(() => {
       renewal = null;
     });
@@ -96,7 +109,16 @@ async function send<T>(
    * logout rather than in a loop.
    */
   if (response.status === 401 && !isRetry) {
-    if (await renewSession()) return send<T>(namespace, path, init, true);
+    const outcome = await renewSession();
+    if (outcome === "renewed") return send<T>(namespace, path, init, true);
+
+    if (outcome === "unavailable") {
+      return {
+        ok: false,
+        code: "AUTH_UNAVAILABLE",
+        message: messages.session.unavailable,
+      };
+    }
 
     window.location.href = SESSION_EXPIRED_PATH;
     return {
