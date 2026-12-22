@@ -9299,6 +9299,7 @@ export const messages = {
         /** CD-65 กิจกรรมและการติดตาม */
         activitiesTitle: "กิจกรรมและการติดตาม",
         pendingTitle: "นัดติดตามที่ค้างอยู่",
+        fromLeadActivity: "ลงไว้บน Lead",
         doneTitle: (n: number) => `ทำแล้ว · ${n}`,
         noPending: "ไม่มีนัดติดตามค้าง — ใส่กำหนดตอนลงกิจกรรมเพื่อนัดครั้งถัดไป",
         noActivities: "ยังไม่มีกิจกรรม",

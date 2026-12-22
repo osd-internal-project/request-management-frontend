@@ -1437,6 +1437,12 @@ export interface ActivityPhoto {
 /** CD-65 — `GET /opportunities/:id/activities`, รูปเดียวกับกิจกรรมของ Lead. */
 export interface OpportunityActivity extends SalesActivity {
   opportunityId: string;
+  /**
+   * `lead` = ลงไว้บน Lead ที่ดีลนี้แปลงมา — แถวยังเป็นของ Lead จึงแก้ผ่าน
+   * `leads/<leadId>/activities/<id>` และไม่มีรูปแนบ.
+   */
+  source?: "opportunity" | "lead";
+  leadId?: string;
   /** CD-75 — photos taken at the visit. */
   photos?: ActivityPhoto[];
 }
