@@ -47,6 +47,7 @@ import {
 import { appApi } from "@/lib/api/client";
 import { CustomerApprovalBanner } from "@/components/crm/customers/customer-approval-banner";
 import { messages } from "@/lib/messages";
+import type { CustomerTabKey } from "@/lib/customer-tabs";
 import { ROUTES } from "@/lib/routes";
 import type {
   ContactConsentStatus,
@@ -92,7 +93,7 @@ export function CustomerDetailView({
   timeline,
   segmentOptions,
   canManage,
-  canReadFinancials,
+  tabs,
   summary,
   consents,
   relatedRequests,
@@ -102,7 +103,6 @@ export function CustomerDetailView({
   customerSaleOrders,
   canManageSales = false,
   canMerge = false,
-  canReadAssets = false,
   canManageAssets = false,
   approval = null,
 }: {
@@ -111,8 +111,8 @@ export function CustomerDetailView({
   timeline: CustomerTimelineEvent[];
   segmentOptions: SegmentOption[];
   canManage: boolean;
-  /** C360-04 — ยอดค้างชำระอยู่ใต้สิทธิ์แยก `crm.customer.financial.read`. */
-  canReadFinancials: boolean;
+  /** แท็บที่ผู้ดูเปิดได้ (2 ธ.ค. 2569) — `visibleCustomerTabs` ของสิทธิ์ผู้ดู. */
+  tabs: ReadonlySet<CustomerTabKey>;
   /** C360-01 header-card numbers; null when the fetch failed. */
   summary: CustomerSummary | null;
   /** CM-05 — live consent per contact from the central PDPA service. */
@@ -125,18 +125,16 @@ export function CustomerDetailView({
   relatedRequests: RequestRow[] | null;
   /** CD-68 — the contract request type (CD-81); null = no contracts tab. */
   contractRequestTypeCode?: string | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.deal.read. */
   customerOpportunities: OpportunityRow[] | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.quotation.read. */
   customerQuotations: QuotationRow[] | null;
-  /** null = viewer has no crm.sales.read. */
+  /** null = viewer has no crm.order.read. */
   customerSaleOrders: SaleOrderRow[] | null;
   /** CD-86 — may open an expansion deal from the account tab. */
   canManageSales?: boolean;
   /** CD-122 — admin.customer.merge: may fold this duplicate into another. */
   canMerge?: boolean;
-  /** CD-236 — the installed base tab. */
-  canReadAssets?: boolean;
   canManageAssets?: boolean;
   /** CD-62 — only fetched for a customer not yet approved. */
   approval?: CustomerApprovalView | null;
@@ -179,6 +177,264 @@ export function CustomerDetailView({
     router.refresh();
     return true;
   }
+
+  // แต่ละแท็บขึ้นตามสิทธิ์ของแท็บนั้น (2 ธ.ค. 2569); หน้าเว็บไม่ fetch แท็บที่ปิด (C360-04)
+  const tabItems = [
+    ...(tabs.has("contacts")
+      ? [
+          {
+            key: "contacts",
+            label: `${m.detail.tabContacts} · ${customer.contacts.length}`,
+            children: (
+              <ContactsTab
+                customer={customer}
+                consents={consents}
+                editable={editable}
+                onError={setError}
+              />
+            ),
+          },
+        ]
+      : []),
+    // CD-86 — Keeper: plan, health, reviews, what it buys
+    ...(!isAlias && tabs.has("account")
+      ? [
+          {
+            key: "account",
+            label: m.detail.tabAccount,
+            children: (
+              <CustomerAccountTab
+                customerId={customer.id}
+                canManage={editable}
+                canCreateDeal={canManageSales}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(tabs.has("locations")
+      ? [
+          {
+            key: "locations",
+            label: `${m.detail.tabLocations} · ${customer.locations.length}`,
+            children: (
+              <LocationsTab
+                customer={customer}
+                editable={editable}
+                onError={setError}
+                openAdd={searchParams.get("add") === "1"}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(tabs.has("branchCustomers") && customer.branchCustomers.length > 0
+      ? [
+          {
+            key: "branchCustomers",
+            label: `${m.detail.tabBranchCustomers} · ${customer.branchCustomers.length}`,
+            children: <BranchCustomersTab rows={customer.branchCustomers} />,
+          },
+        ]
+      : []),
+    ...(tabs.has("segments")
+      ? [
+          {
+            key: "segments",
+            label: m.form.sectionSegments,
+            children: (
+              <SegmentsTab
+                customer={customer}
+                segmentOptions={segmentOptions}
+                editable={editable}
+                onError={setError}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(customerOpportunities !== null
+      ? [
+          {
+            key: "opportunities",
+            label: `${m.detail.tabOpportunities} · ${customerOpportunities?.length ?? 0}`,
+            children: <CustomerOpportunitiesTab rows={customerOpportunities ?? []} />,
+          },
+        ]
+      : []),
+    ...(customerQuotations !== null
+      ? [
+          {
+            key: "quotations",
+            label: `${m.detail.tabQuotations} · ${customerQuotations?.length ?? 0}`,
+            children: <CustomerQuotationsTab rows={customerQuotations ?? []} />,
+          },
+        ]
+      : []),
+    // CD-205 — what this customer was allowed outside the policy.
+    ...(tabs.has("pricingExceptions")
+      ? [
+          {
+            key: "pricingExceptions",
+            label: messages.pricing.exceptions.tab,
+            children: <PricingExceptionsTable query={{ customer_id: customer.id }} />,
+          },
+        ]
+      : []),
+    // CD-214 — which version the customer runs, project by project.
+    ...(tabs.has("softwareVersions")
+      ? [
+          {
+            key: "softwareVersions",
+            label: messages.projects.releases.customerTab,
+            children: <CustomerVersionsTab customerId={customer.id} />,
+          },
+        ]
+      : []),
+    // CD-236 — what the customer has installed (the service team)
+    ...(tabs.has("installedBase")
+      ? [
+          {
+            key: "installedBase",
+            label: messages.service.assets.tab,
+            children: (
+              <AssetRegister
+                canManage={canManageAssets}
+                customerId={customer.id}
+              />
+            ),
+          },
+        ]
+      : []),
+    // CD-237 — what covers it: warranties and service contracts
+    ...(tabs.has("entitlements")
+      ? [
+          {
+            key: "entitlements",
+            label: messages.service.assets.entitlements.title,
+            children: (
+              <Entitlements
+                canManage={canManageAssets}
+                customerId={customer.id}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(customerSaleOrders !== null
+      ? [
+          {
+            key: "saleOrders",
+            label: `${m.detail.tabSaleOrders} · ${customerSaleOrders?.length ?? 0}`,
+            children: <CustomerSaleOrdersTab rows={customerSaleOrders ?? []} />,
+          },
+        ]
+      : []),
+    ...(relatedRequests !== null && tabs.has("requests")
+      ? [
+          {
+            key: "requests",
+            label: `${m.detail.tabRequests} · ${relatedRequests?.length ?? 0}`,
+            children: <RelatedRequestsTab rows={relatedRequests ?? []} />,
+          },
+        ]
+      : []),
+    // CD-70 — the contract register, with the contract requests sent to Legal underneath
+    ...(tabs.has("contracts")
+      ? [
+          {
+            key: "contracts",
+            label: m.detail.futureTabs.contracts.label,
+            children: (
+              <CustomerContractsTab
+                customerId={customer.id}
+                editable={editable}
+              >
+                {relatedRequests !== null && contractRequestTypeCode ? (
+                  <RelatedRequestsTab rows={contractRows} />
+                ) : null}
+              </CustomerContractsTab>
+            ),
+          },
+        ]
+      : []),
+    // CD-68 — the projects (PM) the viewer may see, loaded on opening
+    ...(tabs.has("projects")
+      ? [
+          {
+            key: "projects",
+            label: m.detail.projects.tab,
+            children: <CustomerProjectsTab customerId={customer.id} />,
+          },
+        ]
+      : []),
+    // CD-68 — cases: requests submitted with a severity (CD-67).
+    ...(relatedRequests !== null && tabs.has("cases")
+      ? [
+          {
+            key: "cases",
+            label: `${m.detail.futureTabs.cases.label} · ${caseRows.length}`,
+            children: <RelatedRequestsTab rows={caseRows} />,
+          },
+        ]
+      : []),
+    ...(tabs.has("history")
+      ? [
+          {
+            key: "history",
+            label: m.detail.tabHistory,
+            children: <HistoryTab history={history} />,
+          },
+        ]
+      : []),
+    ...(tabs.has("timeline")
+      ? [
+          {
+            key: "timeline",
+            label: m.detail.tabTimeline,
+            children: <TimelineTab timeline={timeline} />,
+          },
+        ]
+      : []),
+    // CD-61 — KYC: risk, validity, live screening, every verification
+    ...(tabs.has("kyc")
+      ? [
+          {
+            key: "kyc",
+            label: m.kyc.tab,
+            children: <CustomerKycTab customerId={customer.id} />,
+          },
+        ]
+      : []),
+    // CD-89 — แท็บการเงินอยู่ใต้สิทธิ์เดียวกับการ์ดยอดค้างชำระ (C360-04)
+    ...(tabs.has("financials")
+      ? [
+          {
+            key: "financials",
+            label: m.detail.tabFinancials,
+            children: <CustomerInvoicesTab customerId={customer.id} />,
+          },
+        ]
+      : []),
+    // C360-01 — มากับโมดูลไหน บอกตอนเปิด ไม่ fetch อะไร (C360-04)
+    ...(tabs.has("assets")
+      ? [
+          {
+            key: "future-assets",
+            label: m.detail.futureTabs.assets.label,
+            children: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={m.detail.futureTabNote(
+                  m.detail.futureTabs.assets.phase,
+                )}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+  const firstTab = tabItems[0]?.key;
 
   return (
     <div className="space-y-4">
@@ -402,30 +658,37 @@ export function CustomerDetailView({
               </Text>
             </Card>
           )}
-          <Card size="small">
-            <Text type="secondary" className="block text-xs">
-              {m.detail.cards.contacts}
-            </Text>
-            <div className="text-xl font-semibold">{summary.contacts}</div>
-          </Card>
-          <Card size="small">
-            <Text type="secondary" className="block text-xs">
-              {m.detail.cards.locations}
-            </Text>
-            <div className="text-xl font-semibold">{summary.locations}</div>
-          </Card>
-          <Card size="small">
-            <Text type="secondary" className="block text-xs">
-              {m.detail.cards.branchCustomers}
-            </Text>
-            <div className="text-xl font-semibold">
-              {summary.branchCustomers}
-            </div>
-          </Card>
+          {/* each card follows its tab; the backend sends null without it */}
+          {summary.contacts !== null && (
+            <Card size="small">
+              <Text type="secondary" className="block text-xs">
+                {m.detail.cards.contacts}
+              </Text>
+              <div className="text-xl font-semibold">{summary.contacts}</div>
+            </Card>
+          )}
+          {summary.locations !== null && (
+            <Card size="small">
+              <Text type="secondary" className="block text-xs">
+                {m.detail.cards.locations}
+              </Text>
+              <div className="text-xl font-semibold">{summary.locations}</div>
+            </Card>
+          )}
+          {summary.branchCustomers !== null && (
+            <Card size="small">
+              <Text type="secondary" className="block text-xs">
+                {m.detail.cards.branchCustomers}
+              </Text>
+              <div className="text-xl font-semibold">
+                {summary.branchCustomers}
+              </div>
+            </Card>
+          )}
           {/* C360-02 — ยอดค้างชำระจาก cache ของรอบ sync (CM-06); ยังไม่เคย
               sync = บอกตรง ๆ ว่ารอ SAP ไม่โชว์ขีดลอย ๆ · C360-04 ผู้ไม่มีสิทธิ์
               ไม่เห็นการ์ดนี้เลย และ summary ก็ไม่ส่งตัวเลขมาให้ตั้งแต่แรก */}
-          {canReadFinancials && (
+          {tabs.has("financials") && (
             <Card size="small">
               <Text type="secondary" className="block text-xs">
                 {m.detail.cards.outstanding}
@@ -449,232 +712,8 @@ export function CustomerDetailView({
       )}
 
       <Tabs
-        defaultActiveKey={searchParams.get("tab") ?? "contacts"}
-        items={[
-          {
-            key: "contacts",
-            label: `${m.detail.tabContacts} · ${customer.contacts.length}`,
-            children: (
-              <ContactsTab
-                customer={customer}
-                consents={consents}
-                editable={editable}
-                onError={setError}
-              />
-            ),
-          },
-          // CD-86 — Keeper: plan, health, reviews, what it buys
-          ...(isAlias
-            ? []
-            : [
-                {
-                  key: "account",
-                  label: m.detail.tabAccount,
-                  children: (
-                    <CustomerAccountTab
-                      customerId={customer.id}
-                      canManage={editable}
-                      canCreateDeal={canManageSales}
-                    />
-                  ),
-                },
-              ]),
-          {
-            key: "locations",
-            label: `${m.detail.tabLocations} · ${customer.locations.length}`,
-            children: (
-              <LocationsTab
-                customer={customer}
-                editable={editable}
-                onError={setError}
-                openAdd={searchParams.get("add") === "1"}
-              />
-            ),
-          },
-          ...(customer.branchCustomers.length
-            ? [
-                {
-                  key: "branchCustomers",
-                  label: `${m.detail.tabBranchCustomers} · ${customer.branchCustomers.length}`,
-                  children: (
-                    <BranchCustomersTab rows={customer.branchCustomers} />
-                  ),
-                },
-              ]
-            : []),
-          {
-            key: "segments",
-            label: m.form.sectionSegments,
-            children: (
-              <SegmentsTab
-                customer={customer}
-                segmentOptions={segmentOptions}
-                editable={editable}
-                onError={setError}
-              />
-            ),
-          },
-          ...(customerOpportunities !== null
-            ? [
-                {
-                  key: "opportunities",
-                  label: `${m.detail.tabOpportunities} · ${customerOpportunities.length}`,
-                  children: (
-                    <CustomerOpportunitiesTab rows={customerOpportunities} />
-                  ),
-                },
-              ]
-            : []),
-          ...(customerQuotations !== null
-            ? [
-                {
-                  key: "quotations",
-                  label: `${m.detail.tabQuotations} · ${customerQuotations.length}`,
-                  children: <CustomerQuotationsTab rows={customerQuotations} />,
-                },
-                // CD-205 — what this customer was allowed outside the policy.
-                {
-                  key: "pricingExceptions",
-                  label: messages.pricing.exceptions.tab,
-                  children: (
-                    <PricingExceptionsTable
-                      query={{ customer_id: customer.id }}
-                    />
-                  ),
-                },
-                // CD-214 — which version the customer runs, project by project.
-                {
-                  key: "softwareVersions",
-                  label: messages.projects.releases.customerTab,
-                  children: <CustomerVersionsTab customerId={customer.id} />,
-                },
-              ]
-            : []),
-          // CD-236 — what the customer has installed (the service team)
-          ...(canReadAssets
-            ? [
-                {
-                  key: "installedBase",
-                  label: messages.service.assets.tab,
-                  children: (
-                    <AssetRegister
-                      canManage={canManageAssets}
-                      customerId={customer.id}
-                    />
-                  ),
-                },
-                // CD-237 — what covers it: warranties and service contracts
-                {
-                  key: "entitlements",
-                  label: messages.service.assets.entitlements.title,
-                  children: (
-                    <Entitlements
-                      canManage={canManageAssets}
-                      customerId={customer.id}
-                    />
-                  ),
-                },
-              ]
-            : []),
-          ...(customerSaleOrders !== null
-            ? [
-                {
-                  key: "saleOrders",
-                  label: `${m.detail.tabSaleOrders} · ${customerSaleOrders.length}`,
-                  children: <CustomerSaleOrdersTab rows={customerSaleOrders} />,
-                },
-              ]
-            : []),
-          ...(relatedRequests !== null
-            ? [
-                {
-                  key: "requests",
-                  label: `${m.detail.tabRequests} · ${relatedRequests.length}`,
-                  children: <RelatedRequestsTab rows={relatedRequests} />,
-                },
-              ]
-            : []),
-          // CD-70 — the contract register, with the contract requests sent to
-          // Legal (CD-68/CD-81) underneath when the viewer reads requests.
-          {
-            key: "contracts",
-            label: m.detail.futureTabs.contracts.label,
-            children: (
-              <CustomerContractsTab
-                customerId={customer.id}
-                editable={editable}
-              >
-                {relatedRequests !== null && contractRequestTypeCode ? (
-                  <RelatedRequestsTab rows={contractRows} />
-                ) : null}
-              </CustomerContractsTab>
-            ),
-          },
-          // CD-68 — the projects (PM) the viewer may see, loaded on opening
-          {
-            key: "projects",
-            label: m.detail.projects.tab,
-            children: <CustomerProjectsTab customerId={customer.id} />,
-          },
-          // CD-68 — cases: requests submitted with a severity (CD-67).
-          ...(relatedRequests !== null
-            ? [
-                {
-                  key: "cases",
-                  label: `${m.detail.futureTabs.cases.label} · ${caseRows.length}`,
-                  children: <RelatedRequestsTab rows={caseRows} />,
-                },
-              ]
-            : []),
-          {
-            key: "history",
-            label: m.detail.tabHistory,
-            children: <HistoryTab history={history} />,
-          },
-          {
-            key: "timeline",
-            label: m.detail.tabTimeline,
-            children: <TimelineTab timeline={timeline} />,
-          },
-          // CD-61 — KYC: risk, validity, live screening, every verification
-          {
-            key: "kyc",
-            label: m.kyc.tab,
-            children: <CustomerKycTab customerId={customer.id} />,
-          },
-          /* C360-01 — โครงหน้าครบตั้งแต่แรก: แท็บที่ยังไม่มา เปิดแล้วบอกว่า
-             มากับโมดูลไหน ไม่ fetch อะไร (C360-04) */
-          // CD-89 — แท็บการเงินอยู่ใต้สิทธิ์เดียวกับการ์ดยอดค้างชำระ (C360-04)
-          ...(canReadFinancials
-            ? [
-                {
-                  key: "financials",
-                  label: m.detail.tabFinancials,
-                  children: <CustomerInvoicesTab customerId={customer.id} />,
-                },
-              ]
-            : []),
-          ...Object.entries(m.detail.futureTabs)
-            .filter(
-              ([key]) =>
-                !(key === "opportunities" && customerOpportunities !== null) &&
-                !(key === "quotations" && customerQuotations !== null) &&
-                key !== "contracts" &&
-                key !== "projects" &&
-                !(key === "cases" && relatedRequests !== null) &&
-                key !== "financials",
-            )
-            .map(([key, tab]) => ({
-              key: `future-${key}`,
-              label: tab.label,
-              children: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={m.detail.futureTabNote(tab.phase)}
-                />
-              ),
-            })),
-        ]}
+        defaultActiveKey={searchParams.get("tab") ?? firstTab}
+        items={tabItems}
       />
     </div>
   );

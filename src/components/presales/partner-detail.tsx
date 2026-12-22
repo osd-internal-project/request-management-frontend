@@ -37,6 +37,7 @@ import type {
 } from "@/lib/api/presales";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { FilePreviewLink } from "@/components/ui/file-preview";
 
 const mp = messages.presales.partners;
 const CATEGORIES = ["certificate", "datasheet", "catalog", "other"] as const;
@@ -275,7 +276,7 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
             <Text strong>{mp.brands}</Text>
             <Table
               className="mt-1"
-              rowKey={(_, index) => String(index)}
+              rowKey={(row) => String(brands.indexOf(row))}
               size="small"
               pagination={false}
               dataSource={brands}
@@ -358,7 +359,7 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
             <Text strong>{mp.certifications}</Text>
             <Table
               className="mt-1"
-              rowKey={(_, index) => String(index)}
+              rowKey={(row) => String(certs.indexOf(row))}
               size="small"
               pagination={false}
               dataSource={certs}
@@ -439,7 +440,7 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
             <Text strong>{mp.contacts}</Text>
             <Table
               className="mt-1"
-              rowKey={(_, index) => String(index)}
+              rowKey={(row) => String(contacts.indexOf(row))}
               size="small"
               pagination={false}
               dataSource={contacts}
@@ -542,13 +543,12 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
               title: mp.files,
               dataIndex: "fileName",
               render: (name: string, row) => (
-                <a
+                <FilePreviewLink
                   href={`/api/app/${base}/files/${row.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {name}
-                </a>
+                  fileName={name}
+                  mimeType={row.mimeType}
+                  sizeBytes={row.sizeBytes}
+                />
               ),
             },
             {

@@ -7,6 +7,7 @@ import { SendOutlined } from "@ant-design/icons";
 import { addComment } from "@/lib/api/client-requests";
 import type { RequestComment } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { nameWithEmployeeId } from "@/lib/person-label";
 
 /** Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.` */
 function when(iso: string): string {
@@ -39,11 +40,18 @@ export function RequestComments({
   requestId,
   comments,
   canComment,
+  readOnlyNote,
 }: {
   readonly requestId: string;
   readonly comments: RequestComment[];
-  /** False for somebody reading a request they are not involved in. */
+  /** False for somebody not involved, and for everyone once the request is over. */
   readonly canComment: boolean;
+  /**
+   * Why there is no box, when there is none. Passed in because only the page
+   * knows which it is: a closed request used to tell its own assignee
+   * "คุณไม่ได้เกี่ยวข้องกับคำขอนี้".
+   */
+  readonly readOnlyNote: string;
 }) {
   // antd's `message` from context, so it inherits the app theme.
   const { message } = App.useApp();
@@ -105,16 +113,17 @@ export function RequestComments({
             </Button>
           </div>
         </div>
-      ) : (
+      ) : thread.length ? (
         <Typography.Text type="secondary" className="block text-xs">
-          {messages.requestDetail.commentReadOnly}
+          {readOnlyNote}
         </Typography.Text>
-      )}
+      ) : null}
       {thread.length ? (
         <ul className="m-0 max-h-80 list-none space-y-2 overflow-y-auto p-0 pr-1">
           {thread.map((comment) => {
-            const author =
-              comment.author?.displayName ?? messages.requestDetail.system;
+            const author = comment.author
+              ? nameWithEmployeeId(comment.author)
+              : messages.requestDetail.system;
 
             return (
               <li
@@ -145,8 +154,11 @@ export function RequestComments({
           })}
         </ul>
       ) : (
-        <Typography.Text type="secondary" className="block py-2 text-sm">
-          {messages.requestDetail.commentEmpty}
+        // Read-only and empty: one line that says both, not two stacked notes.
+        <Typography.Text type="secondary" className="block text-sm">
+          {canComment
+            ? messages.requestDetail.commentEmpty
+            : messages.requestDetail.commentEmptyWith(readOnlyNote)}
         </Typography.Text>
       )}
     </div>

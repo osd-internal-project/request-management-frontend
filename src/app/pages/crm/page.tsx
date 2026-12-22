@@ -23,7 +23,7 @@ export default async function CrmDashboardPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.target.read")) redirect(HOME_PATH);
 
   const { view } = await searchParams;
   const result = await getCrmDashboard({ view });

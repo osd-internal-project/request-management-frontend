@@ -9,8 +9,11 @@ import { adminApi, appApi, type ClientResult } from "./client";
 import type {
   SuggestedFlow,
   ChainPreview,
+  CodedLabel,
+  FlowChainPreview,
   RequestComment,
   RequestAttachment,
+  RequestDetail,
   RequestFlowVersion,
   RequestRow,
   RequestSeverity,
@@ -46,6 +49,8 @@ export function saveDraft(
     receiver_user_id?: string | null;
     receiver_org_unit_id?: string;
     severity?: RequestSeverity | null;
+    /** The `updatedAt` this edit started from; stale → `REQ_STALE`. */
+    expected_updated_at?: string;
   },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}`, {
@@ -64,8 +69,9 @@ export function saveDraft(
  * person it moved away from.
  */
 /**
- * REQ-04. `reason_code` is singular and required — one code from the type's
- * own list, which is what makes bounce causes countable.
+ * REQ-04. `reason_code` is singular — one code from the type's own list, which
+ * is what makes bounce causes countable. Required only when the type declares
+ * a list; a type without one is returned on `note` alone (17 ธ.ค. 2569).
  *
  * This was typed `reason_codes: string[]` until 1 ก.ย. 2569: a field the API
  * has never had. Because the wrapper declared the wrong shape faithfully, the
@@ -74,12 +80,36 @@ export function saveDraft(
  */
 export function returnRequest(
   id: string,
-  input: { reason_code: string; note: string },
+  input: { reason_code?: string; note: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {
     method: "POST",
-    body: JSON.stringify(input),
+    // `undefined` drops out of the JSON — no list, no code sent.
+    body: JSON.stringify({ ...input, reason_code: input.reason_code || undefined }),
   });
+}
+
+/**
+ * The bounce causes a list row's "ตีกลับ" dialog offers.
+ *
+ * A row carries no type configuration, so it asks for the request itself —
+ * snapshot first, then the live type, the same order the server validates in.
+ * Without this the row could only ever send no code, which a type that does
+ * declare a list refuses.
+ */
+export async function getReturnReasons(
+  id: string,
+): Promise<ClientResult<CodedLabel[]>> {
+  const result = await appApi<RequestDetail>(`requests/${id}`);
+  if (!result.ok) return result;
+
+  return {
+    ok: true,
+    data:
+      result.data.typeSnapshot?.returnReasonCodes ??
+      result.data.requestType?.returnReasonCodes ??
+      [],
+  };
 }
 
 export function cancelRequest(
@@ -173,6 +203,50 @@ export function removeAttachment(
   });
 }
 
+/** A file of the work, attached by whoever carries it; no document code. */
+export function uploadWorkAttachment(
+  id: string,
+  file: File,
+): Promise<ClientResult<RequestAttachment>> {
+  const form = new FormData();
+  form.append("file", file);
+
+  return appApi<RequestAttachment>(`requests/${id}/work-attachments`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function removeWorkAttachment(
+  id: string,
+  attachmentId: string,
+): Promise<ClientResult<void>> {
+  return appApi<void>(`requests/${id}/work-attachments/${attachmentId}`, {
+    method: "DELETE",
+  });
+}
+
+/** The receiver form saved without finishing: a draft, or a correction once completed. */
+export function saveReceiverForm(
+  id: string,
+  data: Record<string, unknown>,
+  expectedUpdatedAt?: string,
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver-form`, {
+    method: "PATCH",
+    body: JSON.stringify({ data, expected_updated_at: expectedUpdatedAt }),
+  });
+}
+
+/** The viewer has seen the other side's edits; clears the banner. */
+export function acknowledgeEdits(
+  id: string,
+): Promise<ClientResult<{ acknowledged: true }>> {
+  return appApi<{ acknowledged: true }>(`requests/${id}/edits/ack`, {
+    method: "POST",
+  });
+}
+
 /** The named receiver accepts the ticket — the working clock starts here. */
 export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/receive`, { method: "POST" });
@@ -184,6 +258,20 @@ export function assignRequest(
   input: { assignee_user_id: string; note?: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * A head hands the team's request to one of the team (17 ธ.ค. 2569): its
+ * receiver before anyone received it, its assignee after.
+ */
+export function transferRequest(
+  id: string,
+  input: { assignee_user_id: string; note?: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/transfer`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -257,6 +345,24 @@ export function previewChain(input: {
   chart_owner_user_id?: string;
 }): Promise<ClientResult<ChainPreview>> {
   return appApi<ChainPreview>("approvals/preview", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * APV-02 for a type on a v2 flow: the approval steps the flow itself holds.
+ *
+ * `previewChain` asks about a matrix, and a v2 flow routes off none — asked
+ * only that, FI05 showed one approver where its flow has two steps. A type
+ * with no v2 flow answers `flow_v2: false`, and the matrices are the route.
+ */
+export function previewFlowChain(input: {
+  request_type_id: string;
+  /** Whose chart a level that follows the worker climbs; omitted, the caller's. */
+  receiver_user_id?: string;
+}): Promise<ClientResult<FlowChainPreview>> {
+  return appApi<FlowChainPreview>("approvals/preview/flow", {
     method: "POST",
     body: JSON.stringify(input),
   });

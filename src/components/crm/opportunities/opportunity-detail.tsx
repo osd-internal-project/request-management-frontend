@@ -51,7 +51,7 @@ import {
 } from "@/components/crm/sale-orders/sale-order-parts";
 import { appApi } from "@/lib/api/client";
 import type { DealMargin } from "@/lib/api/types";
-import type { DealSolution } from "@/lib/api/presales";
+import type { DealPresalesRequest, DealSolution } from "@/lib/api/presales";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import type {
@@ -96,6 +96,7 @@ export function OpportunityDetailView({
   solutionTypeName = null,
   demoTypeName = null,
   solutions = [],
+  presalesRequests = [],
   handover = null,
   handoverTeams = [],
   openSaleOrderOnLoad = false,
@@ -130,6 +131,8 @@ export function OpportunityDetailView({
   demoTypeName?: string | null;
   /** CD-132 — the Solutions Pre-Sales designed for this deal. */
   solutions?: DealSolution[];
+  /** CD-297 — title, project type, priority and due date of each solution request. */
+  presalesRequests?: DealPresalesRequest[];
   /** CD-84 — null = could not be read (the card is hidden). */
   handover?: DealHandoverView | null;
   /** CD-84 — teams the salesperson may hand over to. */
@@ -531,6 +534,9 @@ export function OpportunityDetailView({
           labels={md.solutions}
           designs={Object.fromEntries(
             solutions.map((solution) => [solution.requestId, solution]),
+          )}
+          briefs={Object.fromEntries(
+            presalesRequests.map((row) => [row.requestId, row]),
           )}
           requests={relatedRequests.filter(
             (row) => row.typeCode === opportunity.solutionRequestTypeCode,

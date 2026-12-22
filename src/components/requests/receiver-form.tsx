@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Card, Tooltip } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
-import { completeRequest } from "@/lib/api/client-requests";
+import { completeRequest, saveReceiverForm } from "@/lib/api/client-requests";
+import { failureText } from "@/lib/api/client";
+import { FIELD_GRID } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
 import { fieldOrder, type FormSchema } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
@@ -31,6 +33,8 @@ export function ReceiverForm({
   schema,
   initial,
   blocked = false,
+  updatedAt,
+  unreadEdits = 0,
 }: {
   readonly requestId: string;
   readonly schema: FormSchema;
@@ -38,9 +42,14 @@ export function ReceiverForm({
   readonly initial: Record<string, unknown>;
   /** A required sub request is still missing; the server would refuse. */
   readonly blocked?: boolean;
+  /** For "บันทึกร่าง": a save over someone else's answers `REQ_STALE`. */
+  readonly updatedAt?: string;
+  /** The requester's edits this receiver has not acknowledged; asked about before finishing. */
+  readonly unreadEdits?: number;
 }) {
   // antd's `message` from context, so it inherits the app theme.
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const [saving, setSaving] = useState(false);
   const router = useRouter();
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const [busy, setBusy] = useState(false);
@@ -54,6 +63,39 @@ export function ReceiverForm({
     ([, a], [, b]) => fieldOrder(a) - fieldOrder(b),
   );
 
+  /** A draft: kept without finishing, completeness checked only by "ทำเสร็จแล้ว". */
+  async function saveDraft() {
+    setSaving(true);
+    setError(null);
+    const result = await saveReceiverForm(requestId, values, updatedAt);
+    setSaving(false);
+    if (!result.ok) {
+      setError(
+        result.code === "REQ_STALE"
+          ? messages.requestDetail.edit.stale
+          : failureText(result),
+      );
+      return;
+    }
+    void message.success(messages.requestDetail.edit.draftSaved);
+    router.refresh();
+  }
+
+  function finish() {
+    if (!unreadEdits) {
+      void submit();
+      return;
+    }
+    const m = messages.requestDetail.edit;
+    void modal.confirm({
+      title: m.confirmCompleteTitle,
+      content: m.confirmCompleteBody(unreadEdits),
+      okText: m.confirmCompleteOk,
+      cancelText: m.close,
+      onOk: () => submit(),
+    });
+  }
+
   async function submit() {
     setBusy(true);
     setError(null);
@@ -63,9 +105,8 @@ export function ReceiverForm({
     setBusy(false);
 
     if (!result.ok) {
-      // The backend names every missing field at once; its message is more
-      // useful than a count computed here.
-      setError(result.message);
+      // The backend names every missing field at once, in `details`.
+      setError(failureText(result));
       return;
     }
 
@@ -82,7 +123,7 @@ export function ReceiverForm({
           {messages.requestDetail.receiverFormHint}
         </Paragraph>
 
-        <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+        <div className={FIELD_GRID}>
           {fields.map(([name, property]) => (
             <SchemaField
               key={name}
@@ -106,11 +147,18 @@ export function ReceiverForm({
             type="primary"
             loading={busy}
             disabled={blocked}
-            onClick={() => void submit()}
+            onClick={finish}
           >
             {messages.requestDetail.complete}
           </Button>
         </Tooltip>
+        <Button
+          className="ml-2"
+          loading={saving}
+          onClick={() => void saveDraft()}
+        >
+          {messages.requestDetail.edit.saveDraft}
+        </Button>
       </div>
     </Card>
   );

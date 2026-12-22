@@ -22,7 +22,7 @@ export default async function SaleOrdersPage({
   }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.order.read")) redirect(HOME_PATH);
 
   const query = await searchParams;
   const page = Number(query.page) || 1;

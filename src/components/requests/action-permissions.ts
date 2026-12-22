@@ -12,6 +12,7 @@ export const ACTION_PERMISSION: Readonly<Record<string, string>> = {
   create_child: "request.create",
   receive: "request.complete",
   assign: "request.complete",
+  transfer: "request.transfer",
   complete: "request.complete",
   // Missing until 12 ต.ค. 2569: every v2 step's forward button was filtered out here.
   advance: "request.complete",

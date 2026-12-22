@@ -70,7 +70,21 @@ export default async function LeadDetailPage({
         running={runningResult.ok ? runningResult.data.data : []}
         customers={customersResult?.ok ? customersResult.data.data : []}
         canManage={canManage}
-        canSeeDeals={can(session, "crm.sales.read")}
+        canSeeDeals={can(session, "crm.deal.read")}
+        agentRights={{
+          research: {
+            read: can(session, "agent.research.read"),
+            start: can(session, "agent.research.manage"),
+          },
+          products: {
+            read: can(session, "agent.products.read"),
+            start: can(session, "agent.products.manage"),
+          },
+          proposal: {
+            read: can(session, "agent.proposal.read"),
+            start: can(session, "agent.proposal.manage"),
+          },
+        }}
         canReadCustomers={canReadCustomers}
         people={(usersResult?.ok ? usersResult.data : []).map((user) => ({
           id: user.id,

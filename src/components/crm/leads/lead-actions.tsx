@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   App,
+  Checkbox,
   Col,
   Divider,
   Form,
@@ -20,6 +21,8 @@ import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import type { CustomerRow, LeadRow, LeadStatus } from "@/lib/api/types";
 import type { CampaignRow } from "@/lib/api/campaigns";
+import { ProductGroupSelect, SubProductSelect } from "./lead-product-groups";
+import { LeadSourceSelect } from "./lead-sources";
 
 const m = messages.sales.leads;
 
@@ -46,8 +49,11 @@ export interface LeadFormValues {
   contact_name?: string | null;
   contact_position?: string | null;
   phone?: string | null;
+  mobile?: string | null;
   email?: string | null;
+  contact_is_decision_maker?: boolean | null;
   source_code?: string | null;
+  source_detail?: string | null;
   /** CD-71 — รหัสแคมเปญ; ว่าง = ไม่ผูก. */
   campaign_code?: string | null;
   note?: string | null;
@@ -72,8 +78,11 @@ export function leadToFormValues(lead: LeadRow): LeadFormValues {
     contact_name: lead.contactName,
     contact_position: lead.contactPosition,
     phone: lead.phone,
+    mobile: lead.mobile,
     email: lead.email,
+    contact_is_decision_maker: lead.contactIsDecisionMaker ?? false,
     source_code: lead.sourceCode,
+    source_detail: lead.sourceDetail,
     campaign_code: lead.campaign?.code ?? null,
     note: lead.note,
     name_en: lead.nameEn,
@@ -128,6 +137,7 @@ export function LeadFormModal({
 }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<LeadFormValues>();
+  const productGroup = Form.useWatch("product_group", form);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // CD-71 — แคมเปญที่เปิดอยู่ (+ แคมเปญเดิมของใบนี้ถ้าปิดไปแล้ว ให้ยังเห็นชื่อ).
@@ -207,7 +217,15 @@ export function LeadFormModal({
           </Col>
           <Col xs={24} md={12}>
             <Form.Item name="source_code" label={m.columns.source}>
-              <Input maxLength={64} placeholder={m.form.source} />
+              <LeadSourceSelect />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item name="source_detail" label={m.form.sourceDetail}>
+              <Input
+                maxLength={120}
+                placeholder={m.form.sourceDetailPlaceholder}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
@@ -252,12 +270,27 @@ export function LeadFormModal({
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
+            <Form.Item name="mobile" label={m.form.mobile}>
+              <Input maxLength={50} inputMode="tel" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
             <Form.Item
               name="email"
               label={m.form.email}
               rules={[{ type: "email", message: m.form.emailInvalid }]}
             >
               <Input maxLength={255} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="contact_is_decision_maker"
+              valuePropName="checked"
+              label=" "
+              colon={false}
+            >
+              <Checkbox>{m.form.contactIsDecisionMaker}</Checkbox>
             </Form.Item>
           </Col>
           <Col span={24}>
@@ -298,12 +331,15 @@ export function LeadFormModal({
           </Col>
           <Col xs={24} md={8}>
             <Form.Item name="product_group" label={m.form.productGroup}>
-              <Input maxLength={120} />
+              <ProductGroupSelect
+                // another group's Sub Products do not carry over
+                onPicked={() => form.setFieldValue("sub_product", null)}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
             <Form.Item name="sub_product" label={m.form.subProduct}>
-              <Input maxLength={120} />
+              <SubProductSelect group={productGroup} />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
@@ -752,11 +788,9 @@ export function LeadInfoModal({
           />
         </Form.Item>
         <Form.Item label={m.columns.source}>
-          <Input
-            maxLength={64}
-            placeholder={m.form.source}
+          <LeadSourceSelect
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(value) => setSource(value ?? "")}
           />
         </Form.Item>
         <Form.Item

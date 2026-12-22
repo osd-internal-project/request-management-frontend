@@ -91,6 +91,9 @@ export function replaceHolidayCalendar(
   input: {
     workday_start_minute: number;
     workday_end_minute: number;
+    /** Both null = no lunch break. */
+    break_start_minute: number | null;
+    break_end_minute: number | null;
     working_weekdays: number[];
     holidays: string[];
   },

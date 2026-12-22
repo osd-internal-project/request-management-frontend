@@ -1,7 +1,11 @@
+import { redirect } from "next/navigation";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import { messages } from "@/lib/messages";
 import { TimesheetWeek } from "@/components/hr/timesheet-week";
+import { canAny, getSession } from "@/lib/session";
+import { HOME_PATH } from "@/lib/routes";
+import { MENU_GATES } from "@/app/configs/menu";
 
 const m = messages.hr.timesheet;
 
@@ -11,7 +15,8 @@ function bangkokToday() {
 }
 
 /** CD-231 — Timesheet ของฉัน: one week at a time. */
-export default function MyTimesheetPage() {
+export default async function MyTimesheetPage() {
+  if (!canAny(await getSession(), MENU_GATES.hrSelf)) redirect(HOME_PATH);
   const today = bangkokToday();
   return (
     <div className="space-y-3">

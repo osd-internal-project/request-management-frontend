@@ -14,7 +14,10 @@ import {
 } from "@/lib/api/sales";
 import { SalesAutomationCard } from "@/components/crm/leads/sales-automation-card";
 import { getRequests, getRequestTypes } from "@/lib/api/requests";
-import { getDealSolutions } from "@/lib/api/presales";
+import {
+  getDealPresalesRequests,
+  getDealSolutions,
+} from "@/lib/api/presales";
 import { getCustomers } from "@/lib/api/customers";
 import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { HOME_PATH } from "@/lib/routes";
@@ -35,12 +38,12 @@ export default async function OpportunityDetailPage({
   searchParams: Promise<{ action?: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.deal.read")) redirect(HOME_PATH);
 
   const { id } = await params;
   const { action } = await searchParams;
   const canReadRequests = can(session, "request.read");
-  const canManage = can(session, "crm.sales.manage");
+  const canManage = can(session, "crm.deal.manage");
 
   const opportunityResult = await getOpportunity(id);
   // SCOPE-03: unseen answers 404 — render the same.
@@ -63,6 +66,7 @@ export default async function OpportunityDetailPage({
     handoverResult,
     teamsResult,
     solutionsResult,
+    presalesRequestsResult,
     marginResult,
     automationResult,
   ] = await Promise.all([
@@ -107,6 +111,10 @@ export default async function OpportunityDetailPage({
     // CD-132 — same `crm.sales.read`; only a deal that asks for solutions.
     opportunityResult.data.solutionRequestTypeCode
       ? getDealSolutions(id)
+      : Promise.resolve(null),
+    // CD-297 — same `crm.sales.read`; what each solution request is about.
+    opportunityResult.data.solutionRequestTypeCode
+      ? getDealPresalesRequests(id)
       : Promise.resolve(null),
     // CD-199 — same `crm.sales.read`; cost and margin masked by the API.
     getDealMargin(id),
@@ -159,6 +167,9 @@ export default async function OpportunityDetailPage({
         solutionTypeName={solutionTypeName}
         demoTypeName={demoTypeName}
         solutions={solutionsResult?.ok ? solutionsResult.data : []}
+        presalesRequests={
+          presalesRequestsResult?.ok ? presalesRequestsResult.data : []
+        }
         currentUserId={session?.user.id ?? null}
         negotiations={negotiationsResult.ok ? negotiationsResult.data : null}
         phoneNumbers={phoneResult.ok ? phoneResult.data : null}

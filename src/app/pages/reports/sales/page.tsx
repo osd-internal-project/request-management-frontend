@@ -26,7 +26,7 @@ export default async function SalesReportPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const session = await getSession();
-  if (!can(session, "crm.sales.read")) redirect(HOME_PATH);
+  if (!can(session, "crm.target.read")) redirect(HOME_PATH);
 
   const filters = await searchParams;
   const result = await getSalesReport(filters);

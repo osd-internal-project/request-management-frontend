@@ -33,6 +33,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   MailOutlined,
+  MobileOutlined,
   PhoneOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
@@ -43,6 +44,7 @@ import { LeadFilesCard } from "./lead-files-card";
 import { LeadFocusCard } from "./lead-focus-card";
 import { LeadProposalCard } from "./lead-proposal-card";
 import { LeadQuoteItemsCard } from "./lead-quote-items-card";
+import { leadSourceLabel, useLeadSources } from "./lead-sources";
 import {
   ConvertLeadModal,
   DisqualifyLeadModal,
@@ -63,6 +65,12 @@ import {
 import { appApi } from "@/lib/api/client";
 import type { LeadFile } from "@/lib/api/sales";
 import type { AgentRecordRow } from "@/lib/api/agent-records";
+
+type AgentRight = { readonly read: boolean; readonly start: boolean };
+/** งาน AI ที่การ์ดบน Lead ใช้ — `agent.<งาน>.read` / `.manage`. */
+export type AgentRights = Readonly<
+  Record<"research" | "products" | "proposal", AgentRight>
+>;
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import type {
@@ -115,6 +123,7 @@ export function LeadDetailView({
   customers,
   canManage,
   canSeeDeals,
+  agentRights,
   canReadCustomers,
   people,
   me,
@@ -133,8 +142,11 @@ export function LeadDetailView({
   me: LeadOwnerOption;
   /** `crm.sales.read` — a lead-only seller keeps the deal's name but not a link to a page that redirects them home */
   canSeeDeals: boolean;
+  /** สิทธิ์งาน AI ต่องาน — ไม่มี `read` = การ์ดหาย, ไม่มี `start` = ปุ่มสั่งหาย */
+  agentRights: AgentRights;
 }) {
   const router = useRouter();
+  const sources = useLeadSources();
   const { message } = App.useApp();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -277,11 +289,18 @@ export function LeadDetailView({
             {lead.name}
           </Title>
           <Space size={6} wrap>
+            {lead.leadCode && (
+              <Text type="secondary" className="text-xs">
+                {lead.leadCode}
+              </Text>
+            )}
             <Tag color={m.statusColor[lead.status]}>
               {m.status[lead.status] ?? lead.status}
             </Tag>
             {lead.sourceCode && (
-              <Tag bordered={false}>{md.sourceLabel(lead.sourceCode)}</Tag>
+              <Tag variant="filled">
+                {md.sourceLabel(leadSourceLabel(sources, lead.sourceCode))}
+              </Tag>
             )}
             {lead.campaign && (
               <Link href={`${ROUTES.leads}?campaign_id=${lead.campaign.id}`}>
@@ -328,7 +347,7 @@ export function LeadDetailView({
       <Card size="small">
         <Steps
           size="small"
-          progressDot
+          type="dot"
           current={disqualified ? PIPELINE.length : currentStep}
           status={lead.status === "converted" ? "finish" : "process"}
           onChange={editable && !busy ? onStep : undefined}
@@ -384,6 +403,11 @@ export function LeadDetailView({
                     {lead.contactPosition}
                   </Text>
                 )}
+                {lead.contactIsDecisionMaker && (
+                  <Tag color="blue" variant="filled" className="mt-1 text-xs">
+                    {md.contactCard.decisionMaker}
+                  </Tag>
+                )}
               </div>
             </div>
             <div className="mt-3 space-y-1 text-xs">
@@ -403,6 +427,12 @@ export function LeadDetailView({
                 <div className="flex items-start gap-2">
                   <PhoneOutlined className="mt-0.5 text-gray-400" />
                   <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+                </div>
+              )}
+              {lead.mobile && (
+                <div className="flex items-start gap-2">
+                  <MobileOutlined className="mt-0.5 text-gray-400" />
+                  <a href={`tel:${lead.mobile}`}>{lead.mobile}</a>
                 </div>
               )}
             </div>
@@ -462,22 +492,27 @@ export function LeadDetailView({
                     editable={editable}
                     onEdit={() => setDiscovering(true)}
                   />
-                  <LeadFocusCard
-                    leadId={lead.id}
-                    research={research}
-                    suggestions={productSuggestions}
-                    selected={selectedProduct}
-                    running={running}
-                    canStart={editable}
-                  />
-                  <LeadProposalCard
-                    leadId={lead.id}
-                    suggestions={productSuggestions}
-                    selected={selectedProduct}
-                    latest={files.find((file) => file.kind === "proposal")}
-                    running={running}
-                    canStart={editable}
-                  />
+                  {agentRights.research.read && (
+                    <LeadFocusCard
+                      leadId={lead.id}
+                      research={research}
+                      suggestions={productSuggestions}
+                      selected={selectedProduct}
+                      running={running}
+                      canStart={editable && agentRights.research.start}
+                    />
+                  )}
+                  {(agentRights.products.read || agentRights.proposal.read) && (
+                    <LeadProposalCard
+                      leadId={lead.id}
+                      suggestions={productSuggestions}
+                      selected={selectedProduct}
+                      latest={files.find((file) => file.kind === "proposal")}
+                      running={running}
+                      canSuggest={editable && agentRights.products.start}
+                      canWrite={editable && agentRights.proposal.start}
+                    />
+                  )}
                   <LeadQuoteItemsCard
                     leadId={lead.id}
                     product={
@@ -514,8 +549,16 @@ export function LeadDetailView({
                         {dash(lead.owner?.displayName)}
                       </Descriptions.Item>
                       <Descriptions.Item label={m.columns.source}>
-                        {dash(lead.sourceCode)}
+                        {dash(
+                          lead.sourceCode &&
+                            leadSourceLabel(sources, lead.sourceCode),
+                        )}
                       </Descriptions.Item>
+                      {lead.sourceDetail && (
+                        <Descriptions.Item label={md.fields.sourceDetail}>
+                          {lead.sourceDetail}
+                        </Descriptions.Item>
+                      )}
                       <Descriptions.Item label={md.fields.customer}>
                         {lead.customer ? (
                           <Link href={ROUTES.customerDetail(lead.customer.id)}>
@@ -545,6 +588,11 @@ export function LeadDetailView({
                           "—"
                         )}
                       </Descriptions.Item>
+                      {lead.convertedAt && (
+                        <Descriptions.Item label={md.fields.convertedAt}>
+                          {formatWhen(lead.convertedAt)}
+                        </Descriptions.Item>
+                      )}
                       <Descriptions.Item
                         label={md.fields.updatedAt}
                         span="filled"

@@ -19,6 +19,10 @@ export type MenuIconKey =
   | "keeper"
   | "targetAccount"
   | "lead"
+  | "leadExecutive"
+  | "leadSalesOverview"
+  | "leadFollowUp"
+  | "leadWeeklySummary"
   | "agentRecord"
   | "visitLog"
   | "handover"
@@ -129,6 +133,25 @@ export interface MenuEntry {
 }
 
 /**
+ * เมนูที่เคยเปิดทุกคนในโค้ด — admin ถอดได้บนหน้าบทบาท (2 ธ.ค. 2569). หน้าเดียวกันตรวจชุดเดียวกัน;
+ * route backend ยัง `@Authenticated` (คุมแค่การเห็นเมนูและหน้า).
+ */
+export const MENU_GATES = {
+  handover: ["crm.handover.read", "crm.deal.manage"],
+  brand: ["crm.brand.read", "crm.campaign.manage"],
+  hrSelf: ["hr.self.read"],
+  hrTeam: ["hr.team.read", "hr.employee.manage"],
+  projects: ["pm.workspace.read", "pm.project.read", "pm.project.manage"],
+  kb: ["kb.article.read", "kb.article.manage"],
+  disbursement: [
+    "disbursement.list.read",
+    "disbursement.read.any",
+    "disbursement.verify",
+    "disbursement.pay",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+/**
  * The navigation from the §16 mockups, each entry tagged with the permission
  * that reveals it.
  */
@@ -212,7 +235,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.crmDashboard,
     href: ROUTES.crmDashboard,
     icon: "crmDashboard",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
   /** CRM ระยะ 1 (CD-59) — หน้ารายละเอียดลูกค้าจะโตเป็นมุมมอง 360°. */
@@ -228,7 +251,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.keeper,
     href: ROUTES.keeper,
     icon: "keeper",
-    permissions: ["crm.customer.read"],
+    permissions: ["crm.keeper.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-85 — บริษัทเป้าหมายของแกน Getter: เล็ง จัดลำดับ แล้วเริ่มเข้าหาเป็น Lead. */
@@ -236,7 +259,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.targetAccounts,
     href: ROUTES.targetAccounts,
     icon: "targetAccount",
-    permissions: ["crm.lead.read"],
+    permissions: ["crm.targetaccount.read"],
     group: messages.nav.crmGroup,
   },
   {
@@ -246,19 +269,53 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     permissions: ["crm.lead.read"],
     group: messages.nav.crmGroup,
   },
+  /** แดชบอร์ดงานขายบน Lead — หนึ่งสิทธิ์ต่อหนึ่งหน้า; แถวที่นับตามขอบเขต Lead ของผู้เปิด. */
+  {
+    label: messages.nav.leadExecutive,
+    href: ROUTES.leadExecutive,
+    icon: "leadExecutive",
+    permissions: ["crm.salesexecutive.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadSalesOverview,
+    href: ROUTES.leadSalesOverview,
+    icon: "leadSalesOverview",
+    permissions: ["crm.salesoverview.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadFollowUp,
+    href: ROUTES.leadFollowUp,
+    icon: "leadFollowUp",
+    permissions: ["crm.followup.read"],
+    group: messages.nav.crmGroup,
+  },
+  {
+    label: messages.nav.leadWeeklySummary,
+    href: ROUTES.leadWeeklySummary,
+    icon: "leadWeeklySummary",
+    permissions: ["crm.weeklysummary.read"],
+    group: messages.nav.crmGroup,
+  },
   /** งานของ AI agent — สิทธิ์ `read` ของทุก action ใน `AGENT_ACTIONS` (backend); มีอย่างใดก็เห็นเมนู. */
   {
     label: messages.nav.agentRecords,
     href: ROUTES.agentRecords,
     icon: "agentRecord",
-    permissions: ["crm.lead.read"],
+    permissions: [
+      "agent.find.read",
+      "agent.research.read",
+      "agent.products.read",
+      "agent.proposal.read",
+    ],
     group: messages.nav.crmGroup,
   },
   {
     label: messages.nav.visitLog,
     href: ROUTES.visitLog,
     icon: "visitLog",
-    permissions: ["crm.sales.manage"],
+    permissions: ["crm.visit.manage"],
     group: messages.nav.crmGroup,
   },
   /** CD-84 — ทีมที่รับงานไม่จำเป็นต้องมีสิทธิ์ CRM; หน้าเองแสดงเฉพาะงานของทีม. */
@@ -266,13 +323,14 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.handovers,
     href: ROUTES.handovers,
     icon: "handover",
+    permissions: MENU_GATES.handover,
     group: messages.nav.crmGroup,
   },
   {
     label: messages.nav.opportunities,
     href: ROUTES.opportunities,
     icon: "opportunity",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.deal.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-76 — ใบเสนอราคาทุกเวอร์ชัน; สร้างจากหน้ารายละเอียดโอกาสการขาย. */
@@ -280,7 +338,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.quotations,
     href: ROUTES.quotations,
     icon: "quotation",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.quotation.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-88 — ใบสั่งขายทุกใบในขอบเขตที่เห็น พร้อมสถานะส่ง SAP; เปิดใบจากหน้าโอกาสการขาย. */
@@ -288,7 +346,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.saleOrders,
     href: ROUTES.saleOrders,
     icon: "saleOrder",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.order.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-82 — เป้ารายเดือนเทียบยอดจริงและพยากรณ์. */
@@ -296,7 +354,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.salesTargets,
     href: ROUTES.salesTargets,
     icon: "salesTarget",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
   /** CD-83 — ยอดขาย อัตราการปิด เหตุผลที่แพ้ ผลงานรายบุคคล (ตามขอบเขตที่เห็น). */
@@ -304,7 +362,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.salesReport,
     href: ROUTES.salesReport,
     icon: "salesReport",
-    permissions: ["crm.sales.read"],
+    permissions: ["crm.target.read"],
     group: messages.nav.crmGroup,
   },
 
@@ -322,7 +380,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projects,
     href: ROUTES.projects,
     icon: "project",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 
@@ -397,6 +455,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrMe,
     href: ROUTES.hrMe,
     icon: "hrMe",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-230 — the people below me (supervisors). */
@@ -404,6 +463,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTeam,
     href: ROUTES.hrTeam,
     icon: "hrTeam",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-231 — everyone logs their week. */
@@ -411,6 +471,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTimesheet,
     href: ROUTES.hrTimesheet,
     icon: "hrTimesheet",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-231 — supervisors (and HR) approve or return submitted weeks. */
@@ -418,6 +479,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrTimesheetApprovals,
     href: ROUTES.hrTimesheetApprovals,
     icon: "hrTimesheetApproval",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — everyone asks for leave and sees what is left. */
@@ -425,6 +487,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrLeave,
     href: ROUTES.hrLeave,
     icon: "hrLeave",
+    permissions: MENU_GATES.hrSelf,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — supervisors (and HR) decide on leave. */
@@ -432,6 +495,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrLeaveApprovals,
     href: ROUTES.hrLeaveApprovals,
     icon: "hrLeaveApproval",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-232 — who is free when (the backend decides whom one sees). */
@@ -439,6 +503,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.hrAvailability,
     href: ROUTES.hrAvailability,
     icon: "hrAvailability",
+    permissions: MENU_GATES.hrTeam,
     group: messages.nav.hrGroup,
   },
   /** CD-233 — manday plan against actual (PM, Pricing, HR). */
@@ -649,7 +714,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.disbursementList,
     href: ROUTES.disbursements,
     icon: "disbursementList",
-    permissions: ["request.read"],
+    permissions: MENU_GATES.disbursement,
     group: messages.nav.financeGroup,
   },
   {
@@ -674,6 +739,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kb,
     href: ROUTES.kb,
     icon: "kb",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-260 — drafts waiting for review, and articles due for review. */
@@ -681,6 +747,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kbReview,
     href: ROUTES.kbReview,
     icon: "kbReview",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-262 — closed service jobs waiting to become knowledge. */
@@ -708,6 +775,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.kbGaps,
     href: ROUTES.kbGaps,
     icon: "kbGaps",
+    permissions: MENU_GATES.kb,
     group: messages.nav.kbGroup,
   },
   /** CD-259 — process categories, kept by the knowledge owners. */
@@ -739,6 +807,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.brandLibrary,
     href: ROUTES.brandLibrary,
     icon: "brandLibrary",
+    permissions: MENU_GATES.brand,
     group: messages.nav.macomGroup,
   },
   /** CD-274 — ผลแคมเปญถึงรายได้จริง (Data Mart). */
@@ -764,7 +833,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projectWorkload,
     href: ROUTES.projectWorkload,
     icon: "projectWorkload",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 
@@ -773,7 +842,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     label: messages.nav.projectConfigs,
     href: ROUTES.projectConfigs,
     icon: "projectConfig",
-    permissions: ["notification.read"],
+    permissions: MENU_GATES.projects,
     group: messages.nav.pmGroup,
   },
 
@@ -916,6 +985,14 @@ const MENU_ITEMS: readonly MenuEntry[] = [
   {
     label: messages.nav.adminCrm,
     href: ROUTES.adminCrm,
+    icon: "crmSettings",
+    permissions: ["admin.crm.manage"],
+    group: messages.nav.adminGroup,
+    section: messages.nav.adminSectionModules,
+  },
+  {
+    label: messages.nav.adminProductGroups,
+    href: ROUTES.adminProductGroups,
     icon: "crmSettings",
     permissions: ["admin.crm.manage"],
     group: messages.nav.adminGroup,
@@ -1078,6 +1155,23 @@ export interface BiMenuDashboard {
   key: string;
   title: string;
 }
+
+/** Every gated CRM entry — P3 "เห็นเมนู CRM" marks each seen or not. */
+export const crmMenuEntries = (): MenuEntry[] =>
+  MENU_ITEMS.filter(
+    (item) =>
+      item.group === messages.nav.crmGroup && Boolean(item.permissions?.length),
+  );
+
+/** Gated entries a permission set opens — the role screen's "what they will see" panel. */
+export const menuEntriesFor = (permissions: readonly string[]): MenuEntry[] =>
+  MENU_ITEMS.filter(
+    (item) =>
+      !item.systemPermissions?.length &&
+      (item.permissions ?? []).some((permission) =>
+        permissions.includes(permission),
+      ),
+  );
 
 /**
  * The menu this session may see (ROLE-06).

@@ -22,12 +22,14 @@ import {
   type ChatWidgetConfig,
 } from "@/components/layout/chat/librechat-widget";
 import { useChatDock } from "@/components/layout/chat/use-chat-dock";
+import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { menuEntryFor, ModuleNav } from "@/components/layout/module-nav";
 
 const APP_NAME = "Connect the Dot";
 import { NavRail } from "@/components/layout/nav-rail";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { useMyAvatarUrl } from "@/components/profile/use-my-avatar";
 import { messages } from "@/lib/messages";
 import { HOME_PATH, ROUTES } from "@/lib/routes";
 
@@ -92,6 +94,8 @@ export function AppShell({
   const screens = Grid.useBreakpoint();
   const [navOpen, setNavOpen] = useState(false);
   const chat = useChatDock();
+  // The shell outlives every page, so it asks once and then listens for changes.
+  const avatarUrl = useMyAvatarUrl();
   const phoneNav = canUsePhoneWorkspace
     ? { open: false, onToggle: openPhoneWindow }
     : undefined;
@@ -131,8 +135,8 @@ export function AppShell({
 
   const avatarDropdownItems = [
     {
-      key: "my-line",
-      label: <Link href={ROUTES.myLine}>{messages.nav.myLine}</Link>,
+      key: "my-profile",
+      label: <Link href={ROUTES.myProfile}>{messages.nav.myProfile}</Link>,
     },
     {
       key: "logout",
@@ -189,10 +193,15 @@ export function AppShell({
           className="max-lg:hidden!"
           classNames={{ body: "flex h-full flex-col" }}
         >
-          <div className="flex h-14 w-full shrink-0 items-center justify-center border-b border-[var(--app-border)]">
-            <h1 className="m-0 text-xl font-bold">
-              <Link href={HOME_PATH} className="text-[var(--app-text)]!">
-                {messages.app.name}
+          <div className="flex h-14 w-full shrink-0 items-center border-b border-[var(--app-border)] px-4">
+            <h1 className="m-0 leading-none">
+              {/* The wordmark is a picture of the name, so the link carries it. */}
+              <Link
+                href={HOME_PATH}
+                aria-label={messages.app.name}
+                className="block"
+              >
+                <BrandWordmark className="block h-9 w-auto" />
               </Link>
             </h1>
           </div>
@@ -211,7 +220,12 @@ export function AppShell({
         open={navOpen}
         placement="left"
         size={280}
-        title={messages.app.name}
+        title={
+          <>
+            <span className="sr-only">{messages.app.name}</span>
+            <BrandWordmark className="block h-8 w-auto" />
+          </>
+        }
         styles={{ body: { padding: 0, display: "flex", flexDirection: "column" } }}
         onClose={() => setNavOpen(false)}
       >
@@ -267,7 +281,11 @@ export function AppShell({
                 menu={{ items: avatarDropdownItems }}
                 trigger={["click"]}
               >
-                <Avatar className="cursor-pointer">
+                <Avatar
+                  src={avatarUrl}
+                  alt={messages.profile.photo.alt(user.displayName)}
+                  className="cursor-pointer bg-[var(--app-primary-soft)]! font-semibold text-[var(--app-primary)]!"
+                >
                   {user.displayName.charAt(0)}
                 </Avatar>
               </Dropdown>

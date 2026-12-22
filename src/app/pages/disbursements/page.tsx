@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { DisbursementList } from "@/components/disbursement/disbursement-list";
 import { HOME_PATH } from "@/lib/routes";
-import { can, canAny, getSession } from "@/lib/session";
+import { canAny, getSession } from "@/lib/session";
+import { MENU_GATES } from "@/app/configs/menu";
 
-/** การเบิก — one list (`request.read`); the queues are filters kept in the URL. */
+/** การเบิก — one list (`disbursement.list.read` or accounting's rights); the queues are filters kept in the URL. */
 export default async function DisbursementsPage() {
   const session = await getSession();
-  if (!can(session, "request.read")) redirect(HOME_PATH);
+  if (!canAny(session, MENU_GATES.disbursement)) redirect(HOME_PATH);
   return (
     <DisbursementList
       canSeeAll={canAny(session, ["disbursement.read.any", "disbursement.pay"])}

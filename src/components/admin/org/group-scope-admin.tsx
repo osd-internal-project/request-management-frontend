@@ -46,7 +46,7 @@ const LEVELS = ORG_UNIT_LEVELS;
  * API validates every entry anyway. Going stale would make the screen offer
  * less than the API accepts — never more.
  */
-const SCOPE_PERMISSIONS = [
+export const SCOPE_PERMISSIONS = [
   "request.complete",
   "request.hold",
   "request.return",
@@ -157,7 +157,9 @@ export function GroupScopeAdmin({
   const personOptions = useMemo(
     () =>
       people
-        .filter((person) => !(viewer?.kind === "user" && person.id === viewer.id))
+        .filter(
+          (person) => !(viewer?.kind === "user" && person.id === viewer.id),
+        )
         .map((person) => ({
           value: person.id,
           label: `${person.displayName} · ${person.username}`,
@@ -484,9 +486,7 @@ export function GroupScopeAdmin({
                           update(row.key, { permissions: value })
                         }
                         style={{ width: "100%" }}
-                        placeholder={
-                          messages.groupScope.permissionsPlaceholder
-                        }
+                        placeholder={messages.groupScope.permissionsPlaceholder}
                         options={SCOPE_PERMISSIONS.map((code) => ({
                           value: code,
                           label: messages.groupScope.permissions[code] ?? code,

@@ -49,6 +49,12 @@ export function WorkingHoursAdmin({
   const [end, setEnd] = useState<Dayjs | null>(
     toTime(initial?.workdayEndMinute ?? 1050),
   );
+  const [breakStart, setBreakStart] = useState<Dayjs | null>(
+    initial?.breakStartMinute == null ? null : toTime(initial.breakStartMinute),
+  );
+  const [breakEnd, setBreakEnd] = useState<Dayjs | null>(
+    initial?.breakEndMinute == null ? null : toTime(initial.breakEndMinute),
+  );
   const [weekdays, setWeekdays] = useState<number[]>(
     initial?.workingWeekdays ?? [1, 2, 3, 4, 5],
   );
@@ -72,12 +78,29 @@ export function WorkingHoursAdmin({
       return;
     }
 
+    const breakStartMinute = toMinute(breakStart);
+    const breakEndMinute = toMinute(breakEnd);
+    const noBreak = breakStartMinute === null && breakEndMinute === null;
+    if (
+      !noBreak &&
+      (breakStartMinute === null ||
+        breakEndMinute === null ||
+        breakEndMinute <= breakStartMinute ||
+        breakStartMinute < startMinute ||
+        breakEndMinute > endMinute)
+    ) {
+      setError(messages.slaAdmin.breakInvalid);
+      return;
+    }
+
     setBusy(true);
     setError(null);
 
     const result = await replaceHolidayCalendar(companyId, {
       workday_start_minute: startMinute,
       workday_end_minute: endMinute,
+      break_start_minute: breakStartMinute,
+      break_end_minute: breakEndMinute,
       working_weekdays: [...weekdays].sort((a, b) => a - b),
       holidays: holidays
         .split("\n")
@@ -127,6 +150,31 @@ export function WorkingHoursAdmin({
               allowClear={false}
             />
           </label>
+
+          <label className="block">
+            <Text strong>{messages.slaAdmin.breakStart}</Text>
+            <TimePicker
+              className="mt-1 w-full"
+              format="HH:mm"
+              minuteStep={15}
+              value={breakStart}
+              onChange={setBreakStart}
+            />
+          </label>
+
+          <label className="block">
+            <Text strong>{messages.slaAdmin.breakEnd}</Text>
+            <TimePicker
+              className="mt-1 w-full"
+              format="HH:mm"
+              minuteStep={15}
+              value={breakEnd}
+              onChange={setBreakEnd}
+            />
+          </label>
+          <Text type="secondary" className="text-xs sm:col-span-2">
+            {messages.slaAdmin.breakHint}
+          </Text>
         </div>
 
         <div>

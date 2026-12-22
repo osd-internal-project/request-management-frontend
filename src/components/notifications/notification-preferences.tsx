@@ -91,6 +91,21 @@ export function NotificationPreferencesCard({
           </>
         )}
 
+        {/* 18 ธ.ค. 2569 — อนุมัติผ่าน LINE: counts only with a LINE linked to this company. */}
+        <div className="flex items-center justify-between">
+          <span>{mp.lineApproval}</span>
+          <Switch
+            size="small"
+            checked={prefs.line_linked && prefs.line_approval}
+            disabled={!prefs.line_linked}
+            loading={saving}
+            onChange={(next) => void save({ line_approval: next })}
+          />
+        </div>
+        <Text type="secondary" className="block text-xs">
+          {prefs.line_linked ? mp.lineApprovalHint : mp.lineApprovalNotLinked}
+        </Text>
+
         <div className="border-t pt-3">
           <Text strong className="block">
             {mp.perCategory}

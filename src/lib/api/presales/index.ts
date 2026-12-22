@@ -426,6 +426,61 @@ export async function getDealSolutions(
   return apiGet(`opportunities/${opportunityId}/solutions`);
 }
 
+/** CD-297 — what a submitted Pre-Sales request is about, by request id. */
+export interface DealPresalesRequest {
+  requestId: string;
+  title: string;
+  projectTypeCode: string | null;
+  projectTypeName: string | null;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT" | null;
+  customerBudget: string | null;
+  expectedCloseDate: string | null;
+  requiredDate: string | null;
+  /** CD-298 — one of the spec's fourteen status names. */
+  status: string;
+}
+
+/** CD-298 — where a Pre-Sales request stands, with its history. */
+export interface PresalesStatusEvent {
+  id: string;
+  kind: "gate" | "phase" | "action";
+  fromValue: string | null;
+  toValue: string;
+  note: string | null;
+  source: "workflow" | "user";
+  actorUserId: string | null;
+  actorLabel: string | null;
+  createdAt: string;
+}
+
+export interface PresalesRequestStatus {
+  is_presales_request: true;
+  request_id: string;
+  status: string;
+  gate: string | null;
+  work_phase: string | null;
+  can_set_phase: boolean;
+  /** The gate buttons this person may press; OSD Workflow decides the outcome. */
+  actions: { action: string; note_required: boolean }[];
+  /** A button pressed that the workflow has not answered yet. */
+  pending_action: string | null;
+  history: PresalesStatusEvent[];
+}
+
+export async function getPresalesRequestStatus(
+  requestId: string,
+): Promise<
+  ApiResult<PresalesRequestStatus | { is_presales_request: false }>
+> {
+  return apiGet(`presales/requests/${requestId}/status`);
+}
+
+export async function getDealPresalesRequests(
+  opportunityId: string,
+): Promise<ApiResult<DealPresalesRequest[]>> {
+  return apiGet(`opportunities/${opportunityId}/presales-requests`);
+}
+
 /** CD-133 — the contract request's assumptions, from the deal's approved Solution. */
 export interface ContractAssumptions {
   solution: { id: string; title: string; versionNo: number } | null;

@@ -3,6 +3,7 @@ import {
   AUTH_COOKIE,
   authCookieOptions,
   COMPANY_COOKIE,
+  ID_TOKEN_COOKIE,
   REFRESH_COOKIE,
   SESSION_IDLE_TIMEOUT_SECONDS,
 } from "@/lib/backend";
@@ -13,6 +14,7 @@ export interface TokenResponse {
   refresh_token: string;
   expires_in: number;
   refresh_expires_in: number;
+  id_token?: string;
 }
 
 /**
@@ -49,6 +51,17 @@ export function setSessionCookies(
       secure,
     ),
   );
+  // As long as the refresh token: the two are spent together at logout.
+  if (tokens.id_token) {
+    response.cookies.set(
+      ID_TOKEN_COOKIE,
+      tokens.id_token,
+      authCookieOptions(
+        Math.min(tokens.refresh_expires_in, SESSION_IDLE_TIMEOUT_SECONDS),
+        secure,
+      ),
+    );
+  }
 }
 
 /**
@@ -61,6 +74,7 @@ export function setSessionCookies(
 export function clearSessionCookies(response: NextResponse): NextResponse {
   response.cookies.delete(AUTH_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);
+  response.cookies.delete(ID_TOKEN_COOKIE);
   response.cookies.delete(COMPANY_COOKIE);
 
   return response;

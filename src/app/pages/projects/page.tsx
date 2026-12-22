@@ -6,7 +6,8 @@ import { ProjectList } from "@/components/pm/project-list";
 import { getProjects, type ProjectFilters } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
 import { HOME_PATH } from "@/lib/routes";
-import { can, getSession } from "@/lib/session";
+import { can, canAny, getSession } from "@/lib/session";
+import { MENU_GATES } from "@/app/configs/menu";
 
 const m = messages.projects;
 
@@ -20,7 +21,7 @@ export default async function ProjectsPage({
   searchParams: Promise<ProjectFilters>;
 }) {
   const session = await getSession();
-  if (!can(session, "notification.read")) redirect(HOME_PATH);
+  if (!canAny(session, MENU_GATES.projects)) redirect(HOME_PATH);
 
   const query = await searchParams;
   const filters: ProjectFilters = {

@@ -55,7 +55,8 @@ export function NotificationRulesAdmin({
 
       <Card size="small" title={m.slaTitle}>
         <Text type="secondary" className="text-sm">
-          {m.slaBody} <Link href={ROUTES.adminSla}>{m.slaLink}</Link>
+          {m.slaBody}{" "}
+          <Link href={ROUTES.adminRequestTypes}>{m.slaLink}</Link>
         </Text>
       </Card>
     </div>

@@ -331,6 +331,11 @@ export function WorkflowTriggerAdmin() {
                 {m.formVariables(chosenEvent.variables.join(", "))}
               </Text>
             )}
+            {chosenEvent?.started_by === "approval_level" && (
+              <Text type="secondary" className="block text-xs">
+                {m.formStartedByLevel}
+              </Text>
+            )}
           </div>
           {chosenEvent?.filters_by_type && (
             <div>

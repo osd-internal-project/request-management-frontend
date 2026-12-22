@@ -3,7 +3,9 @@ import {
   fieldOrder,
   isMultilineField,
   isSensitiveField,
+  FIELD_WIDTHS,
   type FieldKind,
+  type FieldWidth,
   type FormSchema,
   type FormSchemaProperty,
 } from "@/lib/api/types";
@@ -17,6 +19,8 @@ export interface FieldRow {
   required: boolean;
   sensitive: boolean;
   multiline: boolean;
+  /** Share of a form row, as `x-width`; undefined = automatic (see `rowWidth`). Never set on a column. */
+  width?: FieldWidth;
   /**
    * Everything this screen does not edit — `description`, `enum`, `minimum`,
    * `maximum`, `maxLength` — carried through a round trip so saving a type does
@@ -65,6 +69,7 @@ const OWNED_PROPERTY_KEYS = [
   "x-sensitive",
   "x-multiline",
   "x-order",
+  "x-width",
   // Written from `type` by `kindSchema`; left in `extra` they would survive a kind change.
   "enum",
   "format",
@@ -117,6 +122,7 @@ export function rowsFromSchema(
         required: required.has(key),
         sensitive: isSensitiveField(property),
         multiline: !asColumns && isMultilineField(property),
+        ...(!asColumns && widthOf(property) ? { width: widthOf(property) } : {}),
         extra,
         ...(!asColumns && property.type === "array"
           ? {
@@ -126,6 +132,16 @@ export function rowsFromSchema(
           : {}),
       };
     });
+}
+
+function widthOf(property: FormSchemaProperty): FieldWidth | undefined {
+  const set = property["x-width"];
+  return set && FIELD_WIDTHS.includes(set) ? set : undefined;
+}
+
+/** The width the submit screen draws: the one set, else whole row for a long answer or a table, else half. */
+export function rowWidth(row: FieldRow): FieldWidth {
+  return row.width ?? (row.multiline || row.type === "table" ? "full" : "half");
 }
 
 /** The kind-specific part of a row, read from a stored property. */
@@ -181,6 +197,7 @@ export function toSchema(rows: readonly FieldRow[]) {
       // Position is data, not key order — see `rowsFromSchema`.
       "x-order": index + 1,
       ...(row.sensitive ? { "x-sensitive": true } : {}),
+      ...(row.width ? { "x-width": row.width } : {}),
       ...(row.type === "table"
         ? {
             // `toSchema` calls itself for the columns: a table's `items` is a

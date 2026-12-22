@@ -57,6 +57,21 @@ export const SESSION_EXPIRED_PATH = `${LOGOUT_PATH}?reason=session_expired`;
 export const USER_SUSPENDED_REASON = "user_suspended";
 export const SUSPENDED_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${USER_SUSPENDED_REASON}`;
 
+/** Keycloak signed the person in, but this app matched them to more than one user. */
+export const IDENTITY_CONFLICT_REASON = "identity_conflict";
+export const IDENTITY_CONFLICT_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${IDENTITY_CONFLICT_REASON}`;
+
+/** Keycloak signed the person in, but the backend failed while opening their account. */
+export const ACCOUNT_ERROR_REASON = "account_error";
+export const ACCOUNT_ERROR_LOGOUT_PATH = `${LOGOUT_PATH}?reason=${ACCOUNT_ERROR_REASON}`;
+
+/** Reasons the logout route hands to the reconnect page instead of back to Keycloak. */
+export const ACCOUNT_REASONS: readonly string[] = [
+  USER_SUSPENDED_REASON,
+  IDENTITY_CONFLICT_REASON,
+  ACCOUNT_ERROR_REASON,
+];
+
 /**
  * The full CTD screen map (spec §16 mockups).
  *
@@ -118,6 +133,11 @@ export const ROUTES = {
   customerImport: `${HOME_PATH}/customers/import`,
   leads: `${HOME_PATH}/leads`,
   leadImport: `${HOME_PATH}/leads/import`,
+  /** แดชบอร์ดงานขายบน Lead — สี่หน้า สี่สิทธิ์ (`GET /lead-dashboards/*`). */
+  leadExecutive: `${HOME_PATH}/leads/dashboard/executive`,
+  leadSalesOverview: `${HOME_PATH}/leads/dashboard/sales-overview`,
+  leadFollowUp: `${HOME_PATH}/leads/dashboard/follow-up`,
+  leadWeeklySummary: `${HOME_PATH}/leads/dashboard/weekly-summary`,
   /** หน้ารายละเอียด Lead — pipeline, ข้อมูลบริษัท/ที่อยู่, กิจกรรม. */
   leadDetail: (id: string) => `${HOME_PATH}/leads/${id}`,
   /** งานที่ส่งให้ AI agent (Find Lead) — สถานะอัปเดตเองผ่าน SSE. */
@@ -127,7 +147,8 @@ export const ROUTES = {
   opportunityDetail: (id: string) => `${HOME_PATH}/opportunities/${id}`,
   /** SUP-03 กล่องแจ้งเตือน */
   notifications: `${HOME_PATH}/notifications`,
-  myLine: `${HOME_PATH}/me/line`,
+  /** โปรไฟล์ของฉัน — ข้อมูลตัวเอง รูปโปรไฟล์ และ LINE; `/me/line` เดิม redirect มาที่นี่. */
+  myProfile: `${HOME_PATH}/me`,
   /** D-Callcenter Workspace in its own window — outside the app shell. */
   phone: "/phone",
   /** CD-76 ใบเสนอราคา — ทะเบียน และหน้ารายละเอียดต่อเวอร์ชัน (แก้ร่างในหน้าเดียวกัน). */
@@ -180,6 +201,8 @@ export const ROUTES = {
   customerEdit: (id: string) => `${HOME_PATH}/customers/${id}/edit`,
   /** CM-07/CM-02/CM-03 configuration — มิติกลุ่มลูกค้า, รูปแบบรหัส, threshold. */
   adminCrm: `${HOME_PATH}/admin/crm`,
+  /** Product Group / Sub Product ของ Lead. */
+  adminProductGroups: `${HOME_PATH}/admin/product-groups`,
 
   /** CD-92 — แดชบอร์ด Metabase ฝังผ่าน signed embed URL. */
   biDashboard: (key: string) => `${HOME_PATH}/bi/${key}`,
