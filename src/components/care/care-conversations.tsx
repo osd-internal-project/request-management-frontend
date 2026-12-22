@@ -23,6 +23,7 @@ import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { RunNo } from "@/components/ui/run-no";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.care;
 
@@ -64,6 +65,7 @@ interface Message {
   /** CD-285 — files are served by core once copied in */
   attachments: {
     name: string;
+    fileNo: string | null;
     type: string | null;
     url: string | null;
     size: number | null;
@@ -699,6 +701,7 @@ function ConversationDrawer({
                             {label}
                           </Text>
                         )}
+                        <FileNo value={f.fileNo} />
                         {f.pending ? (
                           <Tag className="ml-2">{m.filePending}</Tag>
                         ) : null}

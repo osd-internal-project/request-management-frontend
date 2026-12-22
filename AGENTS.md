@@ -112,7 +112,7 @@ a tab that can only ever read `· 0` looks like a page that failed to load.
 ## เลขรัน (run number)
 - หน้าที่แสดงไฟล์ ต้องแสดงเลขด้วย `components/ui/file-no.tsx`
 - ชื่อกลุ่มเลขรันมาจาก API (`admin/run-numbers/catalog`) ห้ามเขียนรายชื่อซ้ำในหน้าจอ
-- `components/ui/file-no.tsx` มาในเฟส 3 ของแผนเลขไฟล์ (`docs/plans/file-run-number/plan.md` ในโฟลเดอร์แม่ของ repo)
+- ปุ่มลบไฟล์ ใส่ `FileLabel` (ไฟล์เดียวกัน) ใน `description` ของหน้าต่างยืนยัน
 
 ## Shell layout (antd `Layout`)
 

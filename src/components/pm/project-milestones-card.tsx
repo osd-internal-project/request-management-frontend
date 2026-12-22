@@ -27,6 +27,7 @@ import type {
   ProjectMilestonesView,
 } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.milestones;
 
@@ -373,6 +374,7 @@ export function ProjectMilestonesCard({
                         <PaperClipOutlined /> {row.evidenceFile.name}
                       </a>
                     )}
+                    <FileNo value={row.evidenceFile?.fileNo} />
                   </div>
                 )}
               </div>

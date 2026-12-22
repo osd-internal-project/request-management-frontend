@@ -39,6 +39,7 @@ import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { FilePreviewLink } from "@/components/ui/file-preview";
 import { RunNo } from "@/components/ui/run-no";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const mp = messages.presales.partners;
 const CATEGORIES = ["certificate", "datasheet", "catalog", "other"] as const;
@@ -545,12 +546,16 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
               title: mp.files,
               dataIndex: "fileName",
               render: (name: string, row) => (
-                <FilePreviewLink
-                  href={`/api/app/${base}/files/${row.id}`}
-                  fileName={name}
-                  mimeType={row.mimeType}
-                  sizeBytes={row.sizeBytes}
-                />
+                <>
+                  <FilePreviewLink
+                    href={`/api/app/${base}/files/${row.id}`}
+                    fileName={name}
+                    fileNo={row.fileNo}
+                    mimeType={row.mimeType}
+                    sizeBytes={row.sizeBytes}
+                  />
+                  <FileNo value={row.fileNo} />
+                </>
               ),
             },
             {
@@ -570,6 +575,7 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
                     ) => (
                       <Popconfirm
                         title={mp.removeFile}
+                        description={<FileLabel name={row.fileName} value={row.fileNo} />}
                         onConfirm={() =>
                           void run(
                             `${base}/files/${row.id}`,

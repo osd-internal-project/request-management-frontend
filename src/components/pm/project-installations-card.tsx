@@ -24,6 +24,7 @@ import type {
   ProjectInstallationsView,
 } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.installations;
 
@@ -203,23 +204,28 @@ export function ProjectInstallationsCard({
               </Text>
               <div className="text-xs">
                 {point.beforeName && (
-                  <a
-                    className="mr-2"
-                    href={photoHref(point.id, "before")}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {m.before}
-                  </a>
+                  <div className="mr-4 inline-block">
+                    <a
+                      href={photoHref(point.id, "before")}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {m.before}
+                    </a>
+                    <FileNo value={point.beforeFileNo} />
+                  </div>
                 )}
                 {point.afterName && (
-                  <a
-                    href={photoHref(point.id, "after")}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {m.after}
-                  </a>
+                  <div className="inline-block">
+                    <a
+                      href={photoHref(point.id, "after")}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {m.after}
+                    </a>
+                    <FileNo value={point.afterFileNo} />
+                  </div>
                 )}
               </div>
               {point.note && (

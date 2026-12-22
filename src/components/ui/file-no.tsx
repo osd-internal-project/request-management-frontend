@@ -15,3 +15,19 @@ export function FileNo({ value }: { readonly value: string | null | undefined })
     </Text>
   );
 }
+
+/** ชื่อไฟล์คู่กับเลข — ในหน้าต่างยืนยันก่อนลบ. */
+export function FileLabel({
+  name,
+  value,
+}: {
+  readonly name: string;
+  readonly value: string | null | undefined;
+}) {
+  return (
+    <>
+      <span className="break-all">{name}</span>
+      <FileNo value={value} />
+    </>
+  );
+}

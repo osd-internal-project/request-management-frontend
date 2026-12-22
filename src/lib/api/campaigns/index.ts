@@ -84,6 +84,7 @@ export interface CampaignPlan {
     vendor: string | null;
     note: string | null;
     receipt_name: string | null;
+    receipt_file_no: string | null;
     created_by: string | null;
     created_at: string;
     voided: boolean;
