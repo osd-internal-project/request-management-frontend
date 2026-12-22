@@ -205,6 +205,12 @@ export const AUTH_COOKIE = "access_token";
 export const REFRESH_COOKIE = "refresh_token";
 
 /**
+ * Kept only to hand back at logout: Platform IAM ends the session it names
+ * without asking, and stops on a confirmation page when it is missing.
+ */
+export const ID_TOKEN_COOKIE = "id_token";
+
+/**
  * The company the user is currently working in (AUTH-05, D-11).
  *
  * Held in a cookie rather than in component state because the backend resolves

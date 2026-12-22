@@ -3,6 +3,7 @@ import { appOrigin } from "@/lib/auth/app-origin";
 import { clearSessionCookies } from "@/lib/auth/auth-cookies";
 import {
   BACKEND_PREFIX,
+  ID_TOKEN_COOKIE,
   REFRESH_COOKIE,
   USER_SERVICE_URL,
 } from "@/lib/backend";
@@ -32,7 +33,10 @@ async function endSession(request: NextRequest): Promise<string | null> {
     const response = await fetch(`${USER_SERVICE_URL}${BACKEND_PREFIX}/auth/logout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
+      body: JSON.stringify({
+        refreshToken,
+        idToken: request.cookies.get(ID_TOKEN_COOKIE)?.value,
+      }),
     });
 
     if (!response.ok) return null;
