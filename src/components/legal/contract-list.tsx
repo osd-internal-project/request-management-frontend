@@ -13,6 +13,7 @@ import type { ContractFilters, ContractRow } from "@/lib/api/contracts";
 import type { Paginated } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.contracts;
 
@@ -152,6 +153,7 @@ export function ContractList({
                   </Tag>
                 )}
                 <Text className="block text-xs">{row.title}</Text>
+                <RunNo value={row.runNo} />
                 {row.master && (
                   <Text type="secondary" className="block text-xs">
                     {m.underMaster(row.master.contractNo)}

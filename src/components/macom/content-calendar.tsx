@@ -37,6 +37,7 @@ import {
   type ContentStatus,
 } from "@/lib/api/content";
 import { messages } from "@/lib/messages";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.content;
 
@@ -356,6 +357,7 @@ export function ContentCalendar({
                 render: (value: string, row) => (
                   <div>
                     <div>{value}</div>
+                    <RunNo value={row.run_no} />
                     {row.campaign && (
                       <Text type="secondary" className="text-xs">
                         {row.campaign.name}
@@ -422,6 +424,7 @@ export function ContentCalendar({
       >
         {draft && (
           <div className="space-y-3">
+            <RunNo value={item?.run_no} />
             <label className="block">
               <Text className="text-xs">{m.fields.title}</Text>
               <Input

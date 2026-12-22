@@ -20,6 +20,7 @@ import {
   HandoverStatusTag,
 } from "./handover-parts";
 import { TechnicalPackage } from "./technical-package";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.handover;
 
@@ -127,6 +128,7 @@ export function HandoverCard({
         <Text type="secondary">{m.notWon}</Text>
       ) : (
         <div className="space-y-3">
+          <RunNo value={handover?.runNo} />
           {handover?.status === "returned" && handover.returnReason && (
             <Alert
               type="warning"

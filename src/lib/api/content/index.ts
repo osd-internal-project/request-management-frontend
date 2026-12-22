@@ -18,6 +18,7 @@ export type ContentStatus =
   "draft" | "pending_approval" | "ready" | "published" | "cancelled";
 
 export interface ContentItem {
+  run_no: string | null;
   id: string;
   title: string;
   channel: ContentChannel;

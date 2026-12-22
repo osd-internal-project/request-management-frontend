@@ -31,6 +31,7 @@ import dayjs from "dayjs";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.brand;
 
@@ -53,6 +54,7 @@ interface VersionView {
 }
 
 interface AssetView {
+  run_no: string | null;
   id: string;
   category: string;
   name: string;
@@ -272,6 +274,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
                     <Text strong className="block truncate">
                       {row.name}
                     </Text>
+                    <RunNo value={row.run_no} />
                     <div className="text-xs">
                       <Tag>{m.categories[row.category] ?? row.category}</Tag>
                       {row.retired && <Tag color="default">{m.retiredTag}</Tag>}
@@ -397,6 +400,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
       >
         {detail && (
           <div className="space-y-4">
+            <RunNo value={detail.run_no} />
             {detail.retired && (
               <Alert
                 type="warning"

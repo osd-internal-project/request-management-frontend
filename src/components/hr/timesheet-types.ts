@@ -19,6 +19,7 @@ export type TimesheetLine = {
 };
 
 export type TimesheetWeek = {
+  runNo: string | null;
   id: string | null;
   userId: string;
   weekStart: string;
@@ -53,6 +54,7 @@ export type TimesheetOptions = {
 };
 
 export type PendingTimesheet = {
+  runNo: string | null;
   id: string;
   userId: string;
   name: string;

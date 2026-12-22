@@ -22,10 +22,12 @@ import Link from "next/link";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.care;
 
 interface Conversation {
+  runNo: string | null;
   id: string;
   channel: string;
   senderRef: string;
@@ -236,6 +238,7 @@ export function CareConversations({ focusId }: { focusId?: string }) {
                     <Tag>{m.channels[r.channel] ?? r.channel}</Tag>
                     <Text strong>{r.senderName ?? r.senderRef}</Text>
                   </Space>
+                  <RunNo value={r.runNo} />
                   <Tag color={IDENT_COLOR[r.identification]}>
                     {m.identification[r.identification]}
                   </Tag>
@@ -484,9 +487,14 @@ function ConversationDrawer({
       onClose={onClose}
       size="large"
       title={
-        c
-          ? `${m.channels[c.channel] ?? c.channel} · ${c.senderName ?? c.senderRef}`
-          : ""
+        c ? (
+          <>
+            {m.channels[c.channel] ?? c.channel} · {c.senderName ?? c.senderRef}
+            <RunNo value={c.runNo} />
+          </>
+        ) : (
+          ""
+        )
       }
       extra={
         c && c.status !== "closed" ? (

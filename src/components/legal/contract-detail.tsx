@@ -46,6 +46,7 @@ import type {
 } from "@/lib/api/contracts";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.contracts;
 const md = m.detail;
@@ -179,6 +180,7 @@ export function ContractDetailView({
           <Title level={4} className="mb-1!">
             {contract.contractNo} · {contract.title}
           </Title>
+          <RunNo value={contract.runNo} />
           <Space size={6} wrap>
             <Tag color={m.kindColor[contract.kind]}>
               {m.kind[contract.kind]}

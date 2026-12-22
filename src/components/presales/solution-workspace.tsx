@@ -49,6 +49,7 @@ import { DemosCard } from "./demos-card";
 import { TorCard } from "./tor-card";
 import { SolutionQuotations } from "./solution-quotations";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { RunNo } from "@/components/ui/run-no";
 
 const mp = messages.presales;
 
@@ -273,6 +274,7 @@ export function SolutionWorkspace({
               </Tag>
             )}
           </Title>
+          <RunNo value={solution.runNo} />
           <Space size="small" wrap className="text-xs">
             {solution.deal && (
               <Text type="secondary">
