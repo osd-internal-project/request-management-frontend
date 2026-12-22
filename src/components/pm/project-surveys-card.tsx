@@ -28,6 +28,7 @@ import {
   type DraftPhoto,
   type SurveyDraft,
 } from "@/lib/survey-drafts";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.surveys;
 
@@ -497,15 +498,16 @@ export function ProjectSurveysCard({
                   <div className="text-xs">
                     {m.photos(survey.photos.length)}:{" "}
                     {survey.photos.map((photo) => (
-                      <a
-                        key={photo.id}
-                        className="mr-2"
-                        href={photoHref(survey.id, photo.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {photo.caption || photo.fileName}
-                      </a>
+                      <div key={photo.id} className="mr-4 inline-block align-top">
+                        <a
+                          href={photoHref(survey.id, photo.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {photo.caption || photo.fileName}
+                        </a>
+                        <FileNo value={photo.fileNo} />
+                      </div>
                     ))}
                   </div>
                 )}

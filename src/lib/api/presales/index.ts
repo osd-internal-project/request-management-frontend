@@ -32,6 +32,7 @@ export type SolutionVersionStatus = "draft" | "locked" | "superseded";
 export interface SolutionFile {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -294,6 +295,7 @@ export interface PartnerQuote {
   requestId: string | null;
   lines: { lineIndex: number; productCode: string; unitPrice: number }[];
   fileName: string | null;
+  fileNo: string | null;
   sizeBytes: number | null;
 }
 
@@ -626,6 +628,7 @@ export interface PartnerDetail {
     id: string;
     category: PartnerFileCategory;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
     uploadedBy: string;

@@ -48,6 +48,7 @@ export interface ContentDetail extends ContentItem {
   files: {
     id: string;
     file_name: string;
+    file_no: string | null;
     mime_type: string;
     size_bytes: number;
   }[];

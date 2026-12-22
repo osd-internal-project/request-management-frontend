@@ -21,6 +21,7 @@ import { appApi } from "@/lib/api/client";
 import type { DesignVersionView, ProjectDesignsView } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.designs;
 
@@ -63,6 +64,7 @@ function VersionBody({
           >
             {file.fileName}
           </a>
+          <FileNo value={file.fileNo} />
         </div>
       ))}
       {version.request && (
@@ -274,6 +276,7 @@ export function ProjectDesignsCard({
                     >
                       {m.remove}
                     </Button>
+                    <FileNo value={file.fileNo} />
                   </div>
                 ))}
                 <input

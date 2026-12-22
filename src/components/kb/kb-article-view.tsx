@@ -42,6 +42,7 @@ import {
   type KbArticle,
   type KbCard,
 } from "./kb-types";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.kb;
 const r = m.review;
@@ -574,14 +575,12 @@ export function KbArticleView({ id }: { id: string }) {
         <Card size="small" title={m.files}>
           <Space orientation="vertical" size={2}>
             {a.files.map((f) => (
-              <a
-                key={f.id}
-                href={`/api/app/${f.url}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <PaperClipOutlined /> {f.fileName}
-              </a>
+              <div key={f.id}>
+                <a href={`/api/app/${f.url}`} target="_blank" rel="noreferrer">
+                  <PaperClipOutlined /> {f.fileName}
+                </a>
+                <FileNo value={f.fileNo} />
+              </div>
             ))}
           </Space>
         </Card>

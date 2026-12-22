@@ -1433,6 +1433,7 @@ export interface LeadActivity extends SalesActivity {
 export interface ActivityPhoto {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -2322,6 +2323,7 @@ export interface HandoverTechnicalPackage {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
   }[];

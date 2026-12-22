@@ -24,6 +24,7 @@ import type {
   ProjectAsBuiltView,
 } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.asBuilt;
 
@@ -134,6 +135,7 @@ export function ProjectAsBuiltCard({
       {view.canWrite && doc.mayRemove && (
         <Popconfirm
           title={m.removeConfirm}
+          description={<FileLabel name={doc.fileName} value={doc.fileNo} />}
           onConfirm={() =>
             void call(`${base}/documents/${doc.id}`, { method: "DELETE" })
           }
@@ -143,6 +145,7 @@ export function ProjectAsBuiltCard({
           </Button>
         </Popconfirm>
       )}
+      <FileNo value={doc.fileNo} />
     </div>
   );
   const editDeviation = (row: AsBuiltDeviationView) => {
