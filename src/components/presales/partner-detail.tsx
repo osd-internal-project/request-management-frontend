@@ -38,6 +38,7 @@ import type {
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { RunNo } from "@/components/ui/run-no";
 
 const mp = messages.presales.partners;
 const CATEGORIES = ["certificate", "datasheet", "catalog", "other"] as const;
@@ -207,6 +208,7 @@ export function PartnerDetailView({ partner }: { partner: PartnerDetail }) {
           </Title>
           <Space size="small" wrap>
             <Text type="secondary">{partner.code}</Text>
+            <RunNo value={stored.run_no} />
             {vendor && !vendor.active && <Tag color="red">{mp.blocked}</Tag>}
             {stored.updatedAt && (
               <Text type="secondary" className="text-xs">

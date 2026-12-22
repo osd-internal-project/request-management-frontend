@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileNo } from "@/components/ui/file-no";
 
 const t = messages.requestDetail.flow;
 
@@ -125,13 +126,17 @@ export function CurrentStepCard({
                   {isRequiredDoc(doc) && !attached && <Tag color="orange">{t.docMissing}</Tag>}
                   {attached ? (
                     <>
-                      <FilePreviewLink
-                        href={attachmentFileUrl(attached.requestId, attached.id)}
-                        fileName={attached.fileName}
-                        mimeType={attached.mimeType}
-                        sizeBytes={attached.sizeBytes}
-                        className="text-xs"
-                      />
+                      <div className="min-w-0">
+                        <FilePreviewLink
+                          href={attachmentFileUrl(attached.requestId, attached.id)}
+                          fileName={attached.fileName}
+                          fileNo={attached.fileNo}
+                          mimeType={attached.mimeType}
+                          sizeBytes={attached.sizeBytes}
+                          className="text-xs"
+                        />
+                        <FileNo value={attached.fileNo} />
+                      </div>
                       {canEdit && (
                         <Button
                           size="small"

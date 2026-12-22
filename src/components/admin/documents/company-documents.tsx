@@ -27,6 +27,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { appApi } from "@/lib/api/client";
 import type { Paginated } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.companyDocuments;
 const PAGE_SIZE = 20;
@@ -34,6 +35,7 @@ const PAGE_SIZE = 20;
 type Kind = "dated" | "general";
 
 interface DocumentView {
+  run_no: string | null;
   id: string;
   kind: Kind;
   title: string;
@@ -188,6 +190,7 @@ export function CompanyDocuments() {
             <Text strong>{row.title}</Text>
             {row.archived_at && <Tag>{m.archivedTag}</Tag>}
           </Space>
+          <RunNo value={row.run_no} />
           {row.description && (
             <Text type="secondary" className="block text-xs">
               {row.description}

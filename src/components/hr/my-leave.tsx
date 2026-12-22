@@ -29,6 +29,7 @@ import {
   type LeaveType,
   type MyLeaves,
 } from "./leave-types";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.hr.leave;
 
@@ -268,7 +269,16 @@ export function MyLeave({ thisYear }: { thisYear: number }) {
           locale={{ emptyText: m.empty }}
           scroll={{ x: 720 }}
           columns={[
-            { title: m.type, dataIndex: "leaveType" },
+            {
+            title: m.type,
+            dataIndex: "leaveType",
+            render: (type: string, row) => (
+              <>
+                {type}
+                <RunNo value={row.runNo} />
+              </>
+            ),
+          },
             {
               title: m.dates,
               key: "dates",

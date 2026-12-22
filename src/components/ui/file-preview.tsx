@@ -5,6 +5,7 @@ import { Alert, Button, Image, Modal, Spin, Tabs } from "antd";
 import Text from "antd/es/typography/Text";
 import { DownloadOutlined } from "@ant-design/icons";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 /**
  * Opens a stored file in the browser instead of only downloading it.
@@ -113,6 +114,7 @@ function sizeLabel(bytes: number): string {
 export function FilePreviewLink({
   href,
   fileName,
+  fileNo,
   mimeType,
   sizeBytes,
   className,
@@ -121,6 +123,7 @@ export function FilePreviewLink({
 }: {
   readonly href: string;
   readonly fileName: string;
+  readonly fileNo?: string | null;
   readonly mimeType?: string | null;
   readonly sizeBytes?: number | null;
   readonly className?: string;
@@ -147,6 +150,7 @@ export function FilePreviewLink({
         onClose={() => setOpen(false)}
         href={href}
         fileName={fileName}
+        fileNo={fileNo}
         mimeType={mimeType}
         sizeBytes={sizeBytes}
       />
@@ -159,6 +163,7 @@ export function FilePreviewModal({
   onClose,
   href,
   fileName,
+  fileNo,
   mimeType,
   sizeBytes,
 }: {
@@ -166,6 +171,7 @@ export function FilePreviewModal({
   readonly onClose: () => void;
   readonly href: string;
   readonly fileName: string;
+  readonly fileNo?: string | null;
   readonly mimeType?: string | null;
   readonly sizeBytes?: number | null;
 }) {
@@ -177,7 +183,12 @@ export function FilePreviewModal({
       destroyOnHidden
       centered
       width="min(1100px, 94vw)"
-      title={<span className="block truncate pr-6">{fileName}</span>}
+      title={
+        <>
+          <span className="block truncate pr-6">{fileName}</span>
+          <FileNo value={fileNo} />
+        </>
+      }
       footer={[
         <Button key="close" onClick={onClose}>
           {m.close}

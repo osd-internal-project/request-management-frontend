@@ -8,6 +8,7 @@ export type ContractKind = "standard" | "nda" | "msa" | "other";
 export type ContractStatus = "active" | "renewed" | "ended" | "cancelled";
 
 export interface ContractRow {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;

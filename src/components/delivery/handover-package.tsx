@@ -41,6 +41,7 @@ export interface HandoverPackage {
 }
 
 export interface HandoverState {
+  runNo: string | null;
   id: string;
   status: "sent" | "questioned" | "acknowledged";
   note: string;

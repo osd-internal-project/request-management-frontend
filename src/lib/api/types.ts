@@ -802,6 +802,8 @@ export interface RequestAttachment {
   /** `pending://…` marks a row saved before file storage; it has no file. */
   storageKey: string;
   fileName: string;
+  /** `null` = แนบก่อนตั้งรูปแบบเลขไฟล์ */
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   deletedAt: string | null;
@@ -1207,6 +1209,7 @@ export interface CustomerContact {
 /** `GET /customers/:id` — the detail page, and later the 360° header card. */
 /** CD-70 — one contract in the customer's register. */
 export interface CustomerContract {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;
@@ -2325,6 +2328,7 @@ export interface HandoverTechnicalPackage {
 }
 
 export interface SalesHandover {
+  runNo: string | null;
   id: string;
   opportunityId: string;
   status: SalesHandoverStatus;

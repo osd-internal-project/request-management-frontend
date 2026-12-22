@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api/disbursement";
 import { messages } from "@/lib/messages";
 import { disbursementFileUrl } from "./format";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.disbursement.files;
 
@@ -85,13 +86,16 @@ export function EvidenceFiles({
                   : []
               }
             >
-              <a
-                href={disbursementFileUrl(docNo, file.id)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {file.fileName}
-              </a>
+              <div className="min-w-0">
+                <a
+                  href={disbursementFileUrl(docNo, file.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {file.fileName}
+                </a>
+                <FileNo value={file.fileNo} />
+              </div>
               <span className="text-xs text-gray-500">
                 {(file.sizeBytes / 1024).toFixed(0)} KB
               </span>

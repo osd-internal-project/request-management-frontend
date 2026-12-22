@@ -26,6 +26,7 @@ import {
   type HandoverState,
 } from "./handover-package";
 import { TechPackageSection, type TechPackage } from "./tech-package";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.delivery.handover;
 
@@ -137,6 +138,7 @@ export function ServiceHandoverCard({ projectId }: { projectId: string }) {
                     <Tag color={HANDOVER_COLOR[status]}>
                       {m.statuses[status]}
                     </Tag>
+                    <RunNo value={row.handover?.runNo} />
                     {row.handover ? (
                       <HandoverTrail state={row.handover} />
                     ) : null}

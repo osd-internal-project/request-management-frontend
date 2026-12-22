@@ -23,6 +23,7 @@ import { appApi } from "@/lib/api/client";
 import type { ErpVendorRow, ServiceClaim } from "@/lib/api/service";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.service.assets.claims;
 
@@ -177,8 +178,12 @@ export function Claims({
         columns={[
           {
             title: m.columns.item,
-            render: (_: unknown, row) =>
-              [row.productCode, row.description].filter(Boolean).join(" · "),
+            render: (_: unknown, row) => (
+              <>
+                {[row.productCode, row.description].filter(Boolean).join(" · ")}
+                <RunNo value={row.runNo} />
+              </>
+            ),
           },
           {
             title: m.columns.serial,
