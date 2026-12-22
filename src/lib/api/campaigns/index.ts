@@ -7,6 +7,7 @@ import { apiGet, type ApiResult } from "../core";
 import type { SalesAxis } from "./axes";
 
 export interface CampaignRow {
+  run_no: string | null;
   id: string;
   code: string;
   name: string;

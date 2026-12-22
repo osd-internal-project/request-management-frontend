@@ -298,6 +298,7 @@ export interface PartnerQuote {
 }
 
 export interface SolutionDetail {
+  runNo: string | null;
   id: string;
   companyId: string;
   opportunityId: string;
@@ -576,6 +577,7 @@ export interface PartnerContact {
 }
 
 export interface PartnerListItem {
+  run_no: string | null;
   code: string;
   name: string;
   taxId: string | null;
@@ -612,6 +614,7 @@ export interface PartnerDetail {
   can_manage: boolean;
   profile: {
     exists: boolean;
+    run_no: string | null;
     summary: string;
     brands: (PartnerBrand & { expiry: ExpiryState })[];
     certifications: (PartnerCertification & { expiry: ExpiryState })[];

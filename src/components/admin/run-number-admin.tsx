@@ -1,374 +1,230 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  App,
-  Button,
-  Card,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Space,
-  Switch,
-  Table,
-  Tag,
-} from "antd";
+import { Alert, App, Button, Card, Popconfirm, Table, Tabs } from "antd";
 import Text from "antd/es/typography/Text";
-import { SearchSelect } from "@/components/ui/search-select";
+import { EditOutlined } from "@ant-design/icons";
 import {
-  createRunNumber,
+  RunNumberForm,
+  type RunNumberTarget,
+} from "@/components/admin/run-number-form";
+import {
   deleteRunNumber,
-  listRunNumberTokens,
-  previewRunNumber,
-  updateRunNumber,
-  type RunNumberDocType,
-  type RunNumberReset,
-  type RunNumberSetting,
-  type RunNumberToken,
+  type RunNumberCatalog,
+  type RunNumberCatalogGroup,
+  type RunNumberCatalogRow,
 } from "@/lib/api/run-numbers";
 import { messages } from "@/lib/messages";
 
 const m = messages.runNumbers;
 
-const DOC_TYPES: RunNumberDocType[] = [
-  "REQUEST",
-  "CUSTOMER",
-  "LEAD",
-  "OPPORTUNITY",
-  "SALE_ORDER",
-  "QUOTATION",
-  "PROJECT",
-];
-
-const RESETS: RunNumberReset[] = ["none", "yearly", "monthly", "daily"];
-
-/** หน่วงก่อนถาม server เพื่อไม่ยิงทุกตัวอักษรที่พิมพ์. */
-const PREVIEW_DEBOUNCE_MS = 400;
-
-interface FormValues {
-  doc_type: RunNumberDocType;
-  scope_key?: string;
-  pattern: string;
-  seq_padding: number;
-  start_number: number;
-  reset_period: RunNumberReset;
-  active: boolean;
+interface Line {
+  readonly key: string;
+  readonly group: string;
+  /** ชื่อกลุ่มคลุมกี่แถว — 0 คือแถวถัดมาของกลุ่มเดิม. */
+  readonly groupSpan: number;
+  readonly name: string;
+  readonly row: RunNumberCatalogRow;
+  /** รูปแบบเฉพาะประเภทที่เคยตั้งไว้ ลบแล้วกลับไปใช้ของทุกประเภท. */
+  readonly revertable?: boolean;
 }
 
+/** กลุ่ม (main) อยู่คอลัมน์ซ้าย คลุมเลขเอกสารและไฟล์ (sub) ของตัวเอง. */
+function linesOf(groups: readonly RunNumberCatalogGroup[]): Line[] {
+  return groups.flatMap((group) => {
+    const rows = group.entries.flatMap((entry) => [
+      { name: entry.label, row: entry as RunNumberCatalogRow },
+      ...entry.overrides.map((row) => ({
+        name: row.scopeKey,
+        row,
+        revertable: true,
+      })),
+    ]);
+
+    return rows.map((line, index) => ({
+      ...line,
+      key: `${line.row.docType}/${line.row.scopeKey}`,
+      group: group.label,
+      groupSpan: index === 0 ? rows.length : 0,
+    }));
+  });
+}
+
+/**
+ * แท็บ → กลุ่ม (main) → เลขเอกสารและไฟล์ของกลุ่ม (sub).
+ * ตั้งเฉพาะประเภทคำขอเพิ่มไม่ได้แล้ว แต่ที่เคยตั้งไว้ยังมีผล จึงต้องแสดงให้ลบได้.
+ * รายการทั้งหมดมาจาก backend (`RUN_NUMBER_GROUPS`) จึงไม่มีช่องให้พิมพ์ชนิดหรือรหัส.
+ */
 export function RunNumberAdmin({
-  settings,
+  catalog,
 }: {
-  settings: RunNumberSetting[];
+  readonly catalog: RunNumberCatalog;
 }) {
   const router = useRouter();
   const { message } = App.useApp();
-  const [form] = Form.useForm<FormValues>();
-  const [editing, setEditing] = useState<RunNumberSetting | "new" | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [tokens, setTokens] = useState<RunNumberToken[]>([]);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [target, setTarget] = useState<RunNumberTarget | null>(null);
 
-  /** ทิ้งคำตอบเก่าที่กลับมาหลังคำตอบใหม่. */
-  const previewAttempt = useRef(0);
-
-  const open = editing !== null;
-  const values = Form.useWatch([], form);
-
-  const loadTokens = useCallback((docType: RunNumberDocType) => {
-    void listRunNumberTokens(docType).then((result) => {
-      setTokens(result.ok ? result.data : []);
-    });
-  }, []);
-
-  useEffect(() => {
-    const docType = values?.doc_type;
-    if (!open || !docType) return;
-
-    loadTokens(docType);
-  }, [open, values?.doc_type, loadTokens]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const attempt = ++previewAttempt.current;
-    const timer = setTimeout(() => {
-      if (!values?.doc_type || !values?.pattern) {
-        setPreview(null);
-        return;
-      }
-
-      void previewRunNumber({
-        doc_type: values.doc_type,
-        scope_key: values.scope_key,
-        pattern: values.pattern,
-        seq_padding: values.seq_padding,
-        start_number: values.start_number,
-        reset_period: values.reset_period,
-      }).then((result) => {
-        if (attempt !== previewAttempt.current) return;
-        setPreview(result.ok ? result.data.number : null);
-      });
-    }, PREVIEW_DEBOUNCE_MS);
-
-    return () => clearTimeout(timer);
-  }, [
-    open,
-    values?.doc_type,
-    values?.scope_key,
-    values?.pattern,
-    values?.seq_padding,
-    values?.start_number,
-    values?.reset_period,
-  ]);
-
-  function close() {
-    setEditing(null);
-    setTokens([]);
-    setPreview(null);
-  }
-
-  function edit(row: RunNumberSetting | "new") {
-    setEditing(row);
-    form.setFieldsValue(
-      row === "new"
-        ? {
-            doc_type: "REQUEST",
-            scope_key: "",
-            pattern: "",
-            seq_padding: 4,
-            start_number: 1,
-            reset_period: "none",
-            active: true,
-          }
-        : {
-            doc_type: row.docType,
-            scope_key: row.scopeKey === "*" ? "" : row.scopeKey,
-            pattern: row.pattern,
-            seq_padding: row.seqPadding,
-            start_number: row.startNumber,
-            reset_period: row.resetPeriod,
-            active: row.active,
-          },
-    );
-  }
-
-  /** แทรกตัวแปรต่อท้ายรูปแบบที่กำลังพิมพ์. */
-  function insert(token: string) {
-    const current = form.getFieldValue("pattern") ?? "";
-    form.setFieldValue("pattern", `${current}{${token}}`);
-  }
-
-  async function submit() {
-    const input = await form.validateFields();
-    setSaving(true);
-
-    const payload = {
-      doc_type: input.doc_type,
-      scope_key: input.scope_key?.trim() || undefined,
-      pattern: input.pattern.trim(),
-      seq_padding: input.seq_padding,
-      start_number: input.start_number,
-      reset_period: input.reset_period,
-      active: input.active,
-    };
-
-    const result =
-      editing === "new"
-        ? await createRunNumber(payload)
-        : await updateRunNumber(editing!.id, payload);
-
-    setSaving(false);
-    if (!result.ok) {
-      message.error(result.message);
-      return;
-    }
-
-    message.success(m.saved);
-    close();
+  function saved(text: string) {
+    setTarget(null);
+    message.success(text);
     router.refresh();
   }
 
   async function remove(id: string) {
     const result = await deleteRunNumber(id);
-    if (!result.ok) {
-      message.error(result.message);
-      return;
-    }
-
-    message.success(m.removed);
-    router.refresh();
+    if (result.ok) saved(m.removed);
+    else message.error(result.message);
   }
 
   return (
-    <Card
-      size="small"
-      extra={
-        <Button type="primary" onClick={() => edit("new")}>
-          {m.add}
-        </Button>
-      }
-    >
-      <Table<RunNumberSetting>
-        rowKey="id"
-        size="small"
-        dataSource={settings}
-        pagination={false}
-        columns={[
-          {
-            title: m.columnDocType,
-            dataIndex: "docType",
-            render: (value: RunNumberDocType) => m.docTypes[value],
-          },
-          {
-            title: m.columnScope,
-            dataIndex: "scopeKey",
-            render: (value: string) =>
-              value === "*" ? (
-                <Text type="secondary">{m.scopeAll}</Text>
-              ) : (
-                value
-              ),
-          },
-          {
-            title: m.columnPattern,
-            dataIndex: "pattern",
-            render: (value: string) => <code>{value}</code>,
-          },
-          { title: m.columnPadding, dataIndex: "seqPadding" },
-          {
-            title: m.columnReset,
-            dataIndex: "resetPeriod",
-            render: (value: RunNumberReset) => m.resets[value],
-          },
-          { title: m.columnStart, dataIndex: "startNumber" },
-          {
-            title: m.columnActive,
-            dataIndex: "active",
-            render: (value: boolean) => (
-              <Tag color={value ? "green" : "default"}>
-                {value ? m.active : m.inactive}
-              </Tag>
+    <div className="flex flex-col gap-4">
+      {catalog.outage.count > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          title={m.outage(catalog.outage.count)}
+          description={
+            <details>
+              <summary className="cursor-pointer">
+                {m.outageMore}
+              </summary>
+              <ul className="mb-0 mt-1 ps-5">
+                {catalog.outage.latest.map((row) => (
+                  <li key={row.number} className="wrap-anywhere">
+                    {row.number}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          }
+        />
+      )}
+
+      <Tabs
+        items={catalog.areas.map((area) => {
+          const lines = linesOf(area.groups);
+
+          return {
+            key: area.code,
+            label: area.label,
+            children: (
+              <Table<Line>
+                rowKey="key"
+                size="small"
+                bordered
+                dataSource={lines}
+                pagination={false}
+                scroll={{ x: 640 }}
+                rowHoverable={false}
+                columns={[
+                  {
+                    title: m.columnGroup,
+                    dataIndex: "group",
+                    width: "20%",
+                    onCell: (line) => ({
+                      rowSpan: line.groupSpan,
+                      className: "align-top",
+                    }),
+                    render: (group: string) => <Text strong>{group}</Text>,
+                  },
+                  {
+                    title: m.columnItem,
+                    dataIndex: "name",
+                    width: "30%",
+                    render: (name: string, line) => (
+                      <span className={line.revertable ? "ps-5" : undefined}>
+                        {name}
+                      </span>
+                    ),
+                  },
+                  {
+                    title: m.columnPattern,
+                    key: "pattern",
+                    onCell: () => ({ className: "p-0!" }),
+                    render: (_, { row, name, revertable }) => (
+                      <PatternCell
+                        label={name}
+                        row={row}
+                        onEdit={() =>
+                          setTarget({ title: name, row, revertable })
+                        }
+                      />
+                    ),
+                  },
+                ]}
+              />
             ),
-          },
-          {
-            key: "actions",
-            render: (_, row) => (
-              <Space>
-                <Button size="small" onClick={() => edit(row)}>
-                  {m.edit}
-                </Button>
-                <Popconfirm
-                  title={m.confirmRemove}
-                  onConfirm={() => void remove(row.id)}
-                >
-                  <Button size="small" danger>
-                    {m.remove}
-                  </Button>
-                </Popconfirm>
-              </Space>
-            ),
-          },
-        ]}
+          };
+        })}
       />
 
-      <Modal
-        open={open}
-        title={editing === "new" ? m.add : m.edit}
-        onCancel={close}
-        onOk={() => void submit()}
-        confirmLoading={saving}
-        destroyOnHidden
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="doc_type"
-            label={m.formDocType}
-            rules={[{ required: true }]}
-          >
-            <SearchSelect
-              disabled={editing !== "new"}
-              options={DOC_TYPES.map((value) => ({
-                value,
-                label: m.docTypes[value],
-              }))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="scope_key"
-            label={m.formScope}
-            extra={m.formScopeHelp}
-          >
-            <Input maxLength={60} disabled={editing !== "new"} />
-          </Form.Item>
-
-          <Form.Item
-            name="pattern"
-            label={m.formPattern}
-            extra={m.formPatternHelp}
-            rules={[{ required: true }]}
-          >
-            <Input maxLength={120} />
-          </Form.Item>
-
-          <div className="mb-3">
-            <Text type="secondary" className="mb-1 block text-xs">
-              {m.tokens}
-            </Text>
-            <Space size={[4, 4]} wrap>
-              {tokens.map((token) => (
-                <Tag
-                  key={token.token}
-                  className="cursor-pointer"
-                  onClick={() => insert(token.token)}
+      {catalog.unused.length > 0 && (
+        <Card size="small" title={m.unusedTitle}>
+          <ul className="m-0 list-none p-0">
+            {catalog.unused.map((row) => (
+              <li key={row.id} className="flex items-center gap-3 py-1">
+                <Text className="min-w-0 flex-1 wrap-anywhere">
+                  {row.docType} {row.scopeKey}: {row.pattern}
+                </Text>
+                <Popconfirm
+                  title={m.confirmRemove}
+                  okText={m.remove}
+                  cancelText={m.cancel}
+                  onConfirm={() => remove(row.id)}
                 >
-                  {`{${token.token}}`} · {token.label}
-                </Tag>
-              ))}
-            </Space>
-          </div>
+                  <Button size="small">{m.remove}</Button>
+                </Popconfirm>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
-          <Form.Item
-            name="seq_padding"
-            label={m.formPadding}
-            rules={[{ required: true, type: "number", min: 1, max: 12 }]}
-          >
-            <InputNumber min={1} max={12} className="w-full" />
-          </Form.Item>
+      {target && (
+        <RunNumberForm
+          key={`${target.row.docType}/${target.row.scopeKey}`}
+          target={target}
+          onClose={() => setTarget(null)}
+          onDone={saved}
+        />
+      )}
+    </div>
+  );
+}
 
-          <Form.Item
-            name="start_number"
-            label={m.formStart}
-            rules={[{ required: true, type: "number", min: 1 }]}
-          >
-            <InputNumber min={1} className="w-full" />
-          </Form.Item>
+/** ทั้งช่องกดได้ — ไม่ต้องมีปุ่มแก้ไขทุกแถว. */
+function PatternCell({
+  label,
+  row,
+  onEdit,
+}: {
+  readonly label: string;
+  readonly row: RunNumberCatalogRow;
+  readonly onEdit: () => void;
+}) {
+  const { format } = row;
 
-          <Form.Item
-            name="reset_period"
-            label={m.formReset}
-            rules={[{ required: true }]}
-          >
-            <SearchSelect
-              options={RESETS.map((value) => ({
-                value,
-                label: m.resets[value],
-              }))}
-            />
-          </Form.Item>
-
-          <Form.Item name="active" label={m.formActive} valuePropName="checked">
-            <Switch />
-          </Form.Item>
-
-          <Text type="secondary" className="block text-xs">
-            {preview ? m.preview(preview) : m.previewFailed}
-          </Text>
-        </Form>
-      </Modal>
-    </Card>
+  return (
+    <button
+      type="button"
+      aria-label={
+        format ? `${m.editLabel(label)} ${format.pattern}` : m.setUpLabel(label)
+      }
+      onClick={onEdit}
+      className="group flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-2.5 py-2 text-start text-inherit hover:bg-(--app-primary-pale) focus-visible:bg-(--app-primary-pale)"
+    >
+      {format ? (
+        <span className="wrap-anywhere">{format.pattern}</span>
+      ) : (
+        <span className="text-(--app-primary)">{m.setUp}</span>
+      )}
+      {format && (
+        <EditOutlined
+          aria-hidden
+          className="text-gray-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100"
+        />
+      )}
+    </button>
   );
 }

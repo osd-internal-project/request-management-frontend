@@ -25,6 +25,7 @@ import {
 import { appApi } from "@/lib/api/client";
 import type { ServiceBilling } from "@/lib/api/service";
 import { messages } from "@/lib/messages";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.service.assets.billing;
 const baht = (value: number) =>
@@ -182,6 +183,7 @@ export function ServiceBillingCard({
           <Text type="secondary" className="text-xs">
             {m.reference} {billing.reference}
           </Text>
+          <RunNo value={billing.runNo} />
         </Space>
       }
     >

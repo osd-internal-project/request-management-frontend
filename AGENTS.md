@@ -109,6 +109,11 @@ a tab that can only ever read `· 0` looks like a page that failed to load.
 
 **A self-service screen (the user's own settings, e.g. linking LINE) sits behind login only, never a role permission** — the LINE card on `/pages/notifications` (`notification.read`) was unreachable for users without a role; it lives at avatar menu → `/pages/me/line` (20 Nov 2026).
 
+## เลขรัน (run number)
+- หน้าที่แสดงไฟล์ ต้องแสดงเลขด้วย `components/ui/file-no.tsx`
+- ชื่อกลุ่มเลขรันมาจาก API (`admin/run-numbers/catalog`) ห้ามเขียนรายชื่อซ้ำในหน้าจอ
+- `components/ui/file-no.tsx` มาในเฟส 3 ของแผนเลขไฟล์ (`docs/plans/file-run-number/plan.md` ในโฟลเดอร์แม่ของ repo)
+
 ## Shell layout (antd `Layout`)
 
 Swapping `<Sider>` for a custom element (e.g. `NavRail`) silently flips antd `Layout` to a
