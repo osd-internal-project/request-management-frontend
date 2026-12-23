@@ -22,6 +22,10 @@ import {
 import Text from "antd/es/typography/Text";
 import dayjs from "dayjs";
 import { LoseOpportunityModal } from "@/components/crm/opportunities/opportunity-actions";
+import {
+  OpportunityStageTag,
+  useOpportunityStages,
+} from "@/components/crm/opportunities/opportunity-stages";
 import { OpportunityBoard } from "@/components/crm/opportunities/opportunity-board";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ProductMultiPicker } from "@/components/crm/quotations/product-picker";
@@ -114,6 +118,7 @@ export function OpportunityList({
 }) {
   const router = useRouter();
   const { message } = App.useApp();
+  const stages = useOpportunityStages();
   const [error, setError] = useState<string | null>(null);
   const [losing, setLosing] = useState<OpportunityRow | null>(null);
   const [creating, setCreating] = useState(false);
@@ -236,9 +241,9 @@ export function OpportunityList({
           onChange={(value) =>
             applyFilters({ stage: (value as string) || undefined })
           }
-          options={Object.entries(m.stage).map(([value, label]) => ({
-            value,
-            label,
+          options={stages.map((stage) => ({
+            value: stage.code,
+            label: stage.label,
           }))}
         />
         <SearchSelect
@@ -339,7 +344,7 @@ export function OpportunityList({
               dataIndex: "stage",
               width: 110,
               render: (stage: string) => (
-                <Tag color={m.stageColor[stage]}>{m.stage[stage] ?? stage}</Tag>
+                <OpportunityStageTag stage={stage} />
               ),
             },
             {

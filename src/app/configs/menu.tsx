@@ -999,6 +999,14 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     group: messages.nav.adminGroup,
     section: messages.nav.adminSectionModules,
   },
+  {
+    label: messages.nav.adminOpportunityStatuses,
+    href: ROUTES.adminOpportunityStatuses,
+    icon: "crmSettings",
+    permissions: ["admin.crm.manage"],
+    group: messages.nav.adminGroup,
+    section: messages.nav.adminSectionModules,
+  },
   /** กุญแจ API + webhook + MCP ของแต่ละระบบภายนอก (หน้าเดิมสองหน้า redirect มาที่นี่). */
   {
     label: messages.nav.adminIntegrations,

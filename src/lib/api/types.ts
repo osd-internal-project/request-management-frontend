@@ -1347,8 +1347,17 @@ export type ActivityOutcome =
   "reached" | "no_answer" | "interested" | "not_interested";
 /** CD-85 — สี่อย่างที่ต้องรู้ก่อนเปิดดีล. */
 export type DiscoveryItem = "need" | "budget" | "decision_maker" | "timeframe";
-export type OpportunityStage =
-  "qualifying" | "proposing" | "negotiating" | "won" | "lost";
+/** รหัสขั้นจากรายการของบริษัท (`GET /opportunities/stages`); `won` / `lost` = ปิดแล้ว. */
+export type OpportunityStage = string;
+
+/** One stage of the opportunity pipeline — `code` is what `stage` keeps (ตั้งค่าสถานะโอกาสการขาย). */
+export interface OpportunityStageOption {
+  code: string;
+  label: string;
+  /** antd Tag colour name. */
+  color: string;
+  active: boolean;
+}
 
 export interface LeadRow {
   id: string;
@@ -2058,6 +2067,8 @@ export interface CrmConfig {
   leadSources?: LeadSourceOption[];
   /** Product Group / Sub Product ของ Lead ตามลำดับที่แสดง. */
   leadProductGroups?: LeadProductGroupOption[];
+  /** ขั้นของโอกาสการขายตามลำดับที่แสดง. */
+  opportunityStages?: OpportunityStageOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */
