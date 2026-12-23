@@ -76,6 +76,7 @@ import {
   pendingEdits,
   summarize,
   valueText,
+  holderUserIdOf,
   viewerSideOf,
 } from "@/components/requests/request-edits";
 
@@ -372,9 +373,7 @@ export default async function RequestDetailPage({
 
   /** Only the person carrying the request fills it in, and only while open. */
   const showReceiverForm =
-    request.status === "in_progress" &&
-    (request.assigneeUserId === viewerId ||
-      request.receiverUserId === viewerId);
+    request.status === "in_progress" && holderUserIdOf(request) === viewerId;
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];

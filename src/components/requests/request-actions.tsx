@@ -589,7 +589,7 @@ export function HandOnDialog({
         : messages.requestDetail.transferHintWorking
       : queued
         ? messages.requestDetail.assignHintQueued
-        : null;
+        : messages.requestDetail.assignHintWorking;
 
   return (
     <Modal
@@ -605,7 +605,7 @@ export function HandOnDialog({
       okButtonProps={{ disabled: !person }}
     >
       {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
-      {hint && <p className="mb-2 text-gray-500">{hint}</p>}
+      <p className="mb-2 text-gray-500">{hint}</p>
 
       {choices.length ? (
         <SearchSelect

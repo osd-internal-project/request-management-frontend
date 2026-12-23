@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Alert } from "antd";
 import { DisbursementDetailView } from "@/components/disbursement/disbursement-detail";
+import { holderUserIdOf } from "@/components/requests/request-edits";
 import { getDisbursement } from "@/lib/api/disbursement";
 import { getRequest } from "@/lib/api/requests";
 import { messages } from "@/lib/messages";
@@ -45,8 +46,10 @@ export default async function DisbursementPage({
         viewerId,
         isRequester: view.requesterId === viewerId,
         holdsTicket:
-          view.ticket?.assigneeUserId === viewerId ||
-          request?.receiverUserId === viewerId,
+          holderUserIdOf({
+            assigneeUserId: view.ticket?.assigneeUserId,
+            receiverUserId: request?.receiverUserId,
+          }) === viewerId,
         canVerify: can(session, "disbursement.verify"),
         canPay: can(session, "disbursement.pay"),
         canDecide: can(session, "approval.decide"),

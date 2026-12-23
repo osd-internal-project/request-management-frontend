@@ -2414,10 +2414,13 @@ export const messages = {
     transfer: "โอนงาน",
     transferTitle: "โอนงานให้คนในทีม",
     transferHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่อง และต้องกด “รับเรื่อง” เอง",
-    transferHintWorking: "คนที่เลือกจะเป็นผู้รับผิดชอบงานต่อจากนี้",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบ และต้องกด “รับเรื่อง” เอง",
+    transferHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคนเดิม ซึ่งจะทำงานนี้ต่อไม่ได้",
     assignHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่องแทนคุณ และต้องกด “รับเรื่อง” เอง",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” เอง",
+    assignHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
     handOnNote: "หมายเหตุ (ไม่บังคับ)",
     handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
     /* A request waiting in a team's queue with nobody named. */
@@ -2538,6 +2541,10 @@ export const messages = {
       RECEIVED: "รับเรื่อง",
       ASSIGNED: "มอบหมายผู้ดำเนินการ",
       HANDOVER: "ส่งต่อผู้ดำเนินการ",
+      TRANSFERRED: "โอนงาน",
+      "request.claimed": "กดรับจากคิวทีม",
+      "request.assigned": "มอบหมายงาน",
+      "request.transferred": "โอนงาน",
       "request.completed": "แจ้งงานเสร็จ",
       "request.routed": "เข้าคิวผู้อนุมัติ",
       "request.review.step": "อนุมัติผ่านหนึ่งชั้น",
@@ -2569,6 +2576,9 @@ export const messages = {
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    /** `โอนงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */
+    eventMoved: (label: string, from: string | null, to: string) =>
+      from ? `${label}: ${from} → ${to}` : `${label}: ให้ ${to}`,
     /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
     edit: {
       /* §16 หน้าที่ 4 names this box "ข้อมูลคำขอ"; the suffix says who edits it. */
