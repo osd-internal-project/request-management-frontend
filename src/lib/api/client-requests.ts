@@ -80,7 +80,10 @@ export function saveDraft(
  */
 export function returnRequest(
   id: string,
-  input: { reason_code?: string; note: string },
+  input: {
+    reason_code?: string;
+    note: string;
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {
     method: "POST",
@@ -255,7 +258,12 @@ export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
 /** Hands the work on — `ASSIGNED` the first time, `HANDOVER` afterwards. */
 export function assignRequest(
   id: string,
-  input: { assignee_user_id: string; note?: string },
+  input: {
+    assignee_user_id: string;
+    /** The team they were picked from; the request's receiving team follows. */
+    receiver_org_unit_id?: string;
+    note?: string;
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
     method: "POST",
@@ -272,6 +280,24 @@ export function transferRequest(
   input: { assignee_user_id: string; note?: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/transfer`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * The requester sends it to somebody else (23 ธ.ค. 2569): while nobody has
+ * accepted it, or after it came back. A team alone queues it there.
+ */
+export function changeReceiver(
+  id: string,
+  input: {
+    receiver_user_id?: string;
+    receiver_org_unit_id?: string;
+    note?: string;
+  },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver`, {
     method: "POST",
     body: JSON.stringify(input),
   });
