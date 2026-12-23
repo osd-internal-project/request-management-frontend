@@ -10,6 +10,7 @@ import {
   decideCase,
   getReturnReasons,
   receiveRequest,
+  reopenRequest,
   resumeRequest,
   returnRequest,
 } from "@/lib/api/client-requests";
@@ -36,6 +37,7 @@ const ROW_ACTIONS = [
   "send_back",
   "return",
   "close",
+  "reopen",
   "cancel",
 ] as const;
 
@@ -50,6 +52,7 @@ const LABEL_FOR: Record<RowAction, string> = {
   send_back: messages.requestDetail.returnToRequester,
   return: messages.requestDetail.returnToRequester,
   close: messages.requestDetail.close,
+  reopen: messages.requestDetail.reopen,
   cancel: messages.requestDetail.cancel,
 };
 
@@ -137,6 +140,8 @@ export function RequestRowActions({
         );
       case "close":
         return run(action, () => closeRequest(row.id, note || undefined));
+      case "reopen":
+        return run(action, () => reopenRequest(row.id, { reason: note }));
       case "cancel":
         return run(action, () => cancelRequest(row.id, { reason: note }));
     }
@@ -219,5 +224,6 @@ const DIALOG_ACTION: Partial<Record<RowAction, ReasonAction>> = {
   send_back: "return",
   return: "return",
   close: "close",
+  reopen: "reopen",
   cancel: "cancel",
 };

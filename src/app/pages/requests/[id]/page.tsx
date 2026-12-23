@@ -31,6 +31,7 @@ import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { PersonName } from "@/components/requests/person-name";
 import { RequestActions } from "@/components/requests/request-actions";
+import { offeredActions } from "@/components/requests/action-permissions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
 import { RequestTimeline } from "@/components/requests/request-timeline";
@@ -444,6 +445,10 @@ export default async function RequestDetailPage({
   */
   const editRules = request.edit_rules;
   const viewerSide = viewerSideOf(request, viewerId);
+  // Both sides may split the work; the server leaves out closed and cancelled.
+  const canAddChild =
+    viewerSide !== null &&
+    offeredActions(request.available_actions, session).has("create_child");
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -556,6 +561,7 @@ export default async function RequestDetailPage({
           hasReceiverForm: Boolean(receiverSchema),
           returnReasons,
           missingSubRequests,
+          canAddChild,
           flowMoves,
           stepNames,
           receiverChoices,
@@ -626,7 +632,7 @@ export default async function RequestDetailPage({
           requestId={request.id}
           items={checklist}
           childRequests={directChildren}
-          canCreate={showReceiverForm}
+          canCreate={canAddChild}
         />
       )}
 
@@ -738,6 +744,7 @@ export default async function RequestDetailPage({
                 requiresApproval={flowMoves.requires_approval}
                 isLast={flowMoves.is_last}
                 canEdit={holdsStep}
+                canAddChild={canAddChild}
                 requiredDocs={currentFlowStep.requiredDocs}
                 attachments={attachments}
               />
