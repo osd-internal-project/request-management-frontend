@@ -50,6 +50,7 @@ function toneOf(type: string): Tone {
   if (
     type.includes("reject") ||
     type.includes("return") ||
+    type.includes("reopened") ||
     type.includes("cancel") ||
     type.includes("held") ||
     type.includes("deny")

@@ -2411,6 +2411,8 @@ export const messages = {
     anyOf: (count: number) => `${count} คน ใครอนุมัติก็ผ่าน`,
     complete: "ทำเสร็จแล้ว",
     close: "ปิดคำขอ",
+    /* 23 ธ.ค. 2569 — finished work that is not finished, back to whoever did it. */
+    reopen: "ส่งกลับให้แก้งาน",
     /* 23 ธ.ค. 2569 — the names on screen: `assign` is "โอนงาน", a head's `transfer` is "มอบหมายงาน". */
     assign: "โอนงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
@@ -2565,6 +2567,7 @@ export const messages = {
       "request.review.return": "ส่งกลับให้แก้ไขงาน",
       "request.accepted": "รับมอบงาน",
       "request.closed": "ปิดคำขอ",
+      "request.reopened": "ผู้ขอส่งกลับให้แก้งาน",
       "request.returned": "ตีกลับให้แก้ไข",
       "request.cancelled": "ยกเลิกคำขอ",
       "request.held": "พักงานไว้",

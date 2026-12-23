@@ -334,6 +334,17 @@ export function closeRequest(
   });
 }
 
+/** The requester sends finished work back to whoever did it (23 ธ.ค. 2569). */
+export function reopenRequest(
+  id: string,
+  body: { reason: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/reopen`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 export function submitRequest(id: string): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/submit`, {
     method: "POST",

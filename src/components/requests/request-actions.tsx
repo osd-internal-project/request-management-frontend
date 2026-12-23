@@ -15,6 +15,7 @@ import {
   decideCase,
   holdRequest,
   receiveRequest,
+  reopenRequest,
   resubmitRequest,
   resumeRequest,
   returnRequest,
@@ -421,6 +422,14 @@ export function RequestActions({
       </Button>,
     );
   }
+  // The requester's other answer to finished work: it is not done.
+  if (offered.has("reopen")) {
+    actions.push(
+      <Button key="reopen" onClick={() => setAsking("reopen")}>
+        {messages.requestDetail.reopen}
+      </Button>,
+    );
+  }
 
   // H2.2 ข้อ 6 — cancel; since A1 it also closes an open approval case.
   if (offered.has("cancel")) {
@@ -548,6 +557,8 @@ export function RequestActions({
                 return holdRequest(request.id, { reason: note });
               case "close":
                 return closeRequest(request.id, note || undefined);
+              case "reopen":
+                return reopenRequest(request.id, { reason: note });
               case "cancel":
               default:
                 return cancelRequest(request.id, { reason: note });
