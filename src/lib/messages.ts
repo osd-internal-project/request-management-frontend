@@ -2405,12 +2405,15 @@ export const messages = {
     /* Written when the panel was first planned; it exists now. */
     treeOpenedFrom: (requestNo: string) => `เปิดจาก ${requestNo}`,
     treeEmpty: "ไม่มีคำขอย่อย",
+    treeCreatedBy: (name: string) => `สร้างโดย ${name}`,
     treeOpenBold: "คำขอที่ยังไม่ปิด — คำขอแม่จะปิดไม่ได้จนกว่าจะปิดครบ",
     /* H2.2 ข้อ 4 — who a waiting step is waiting on. */
     waitingOn: (names: string) => `รออนุมัติจาก ${names}`,
     anyOf: (count: number) => `${count} คน ใครอนุมัติก็ผ่าน`,
     complete: "ทำเสร็จแล้ว",
     close: "ปิดคำขอ",
+    /* 23 ธ.ค. 2569 — finished work that is not finished, back to whoever did it. */
+    reopen: "ส่งกลับให้แก้งาน",
     /* 23 ธ.ค. 2569 — the names on screen: `assign` is "โอนงาน", a head's `transfer` is "มอบหมายงาน". */
     assign: "โอนงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
@@ -2440,7 +2443,7 @@ export const messages = {
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
-    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” ไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
+    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” หรือปิดไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
     /* The type's sub-request checklist, shown above the title. */
     subRequestsMissing: (count: number) =>
       `ต้องสร้างคำขอย่อยที่บังคับอีก ${count} รายการ ก่อนกด “ทำเสร็จแล้ว”`,
@@ -2565,6 +2568,7 @@ export const messages = {
       "request.review.return": "ส่งกลับให้แก้ไขงาน",
       "request.accepted": "รับมอบงาน",
       "request.closed": "ปิดคำขอ",
+      "request.reopened": "ผู้ขอส่งกลับให้แก้งาน",
       "request.returned": "ตีกลับให้แก้ไข",
       "request.cancelled": "ยกเลิกคำขอ",
       "request.held": "พักงานไว้",

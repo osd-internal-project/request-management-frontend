@@ -15,6 +15,7 @@ import {
   decideCase,
   holdRequest,
   receiveRequest,
+  reopenRequest,
   resubmitRequest,
   resumeRequest,
   returnRequest,
@@ -70,6 +71,8 @@ export function RequestActions({
     returnReasons?: readonly CodedLabel[];
     /** Required checklist sub requests not yet raised; blocks "ทำเสร็จแล้ว". */
     missingSubRequests?: number;
+    /** The viewer is the requester or the person responsible (23 ธ.ค. 2569). */
+    canAddChild?: boolean;
     /** Where the step flow may go from here; null when the type has no flow. */
     flowMoves?: FlowMoves | null;
     /** Step code → name, for labelling the step buttons. */
@@ -284,7 +287,7 @@ export function RequestActions({
   const carriesWork =
     offered.has("complete") ||
     (isV2 && request.status === "in_progress" && offered.has("advance"));
-  if (carriesWork && offered.has("create_child")) {
+  if ((request.canAddChild || carriesWork) && offered.has("create_child")) {
     actions.push(
       <Link key="child" href={`${ROUTES.newRequest}?parent=${request.id}`}>
         <Button>{messages.requestDetail.addChild}</Button>
@@ -421,6 +424,14 @@ export function RequestActions({
       </Button>,
     );
   }
+  // The requester's other answer to finished work: it is not done.
+  if (offered.has("reopen")) {
+    actions.push(
+      <Button key="reopen" onClick={() => setAsking("reopen")}>
+        {messages.requestDetail.reopen}
+      </Button>,
+    );
+  }
 
   // H2.2 ข้อ 6 — cancel; since A1 it also closes an open approval case.
   if (offered.has("cancel")) {
@@ -548,6 +559,8 @@ export function RequestActions({
                 return holdRequest(request.id, { reason: note });
               case "close":
                 return closeRequest(request.id, note || undefined);
+              case "reopen":
+                return reopenRequest(request.id, { reason: note });
               case "cancel":
               default:
                 return cancelRequest(request.id, { reason: note });

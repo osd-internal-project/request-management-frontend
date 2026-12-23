@@ -23,7 +23,8 @@ export type ReasonAction =
   | "return"
   | "hold"
   | "cancel"
-  | "close";
+  | "close"
+  | "reopen";
 
 /** Only closing may be done without saying anything — see `CloseRequestDto`. */
 const OPTIONAL_NOTE: ReadonlySet<ReasonAction> = new Set(["close"]);
@@ -35,6 +36,7 @@ const ACTION_TITLE: Record<ReasonAction, string> = {
   hold: messages.requestDetail.hold,
   cancel: messages.requestDetail.cancel,
   close: messages.requestDetail.close,
+  reopen: messages.requestDetail.reopen,
 };
 
 /**

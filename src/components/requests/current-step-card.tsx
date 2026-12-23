@@ -39,6 +39,7 @@ export function CurrentStepCard({
   requiresApproval,
   isLast,
   canEdit,
+  canAddChild,
   requiredDocs = [],
   attachments = [],
 }: {
@@ -53,6 +54,8 @@ export function CurrentStepCard({
   readonly isLast: boolean;
   /** Only whoever holds the step. */
   readonly canEdit: boolean;
+  /** The requester adds sub-requests too, without touching the step's form. */
+  readonly canAddChild: boolean;
   /** v2 requester steps: documents to attach before leaving the step. */
   readonly requiredDocs?: readonly RequiredDoc[];
   readonly attachments?: readonly RequestAttachment[];
@@ -109,7 +112,7 @@ export function CurrentStepCard({
             requestId={requestId}
             items={checklist}
             childRequests={childRequests}
-            canCreate={canEdit}
+            canCreate={canEdit || canAddChild}
           />
         )}
 
