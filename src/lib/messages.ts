@@ -1276,6 +1276,7 @@ export const messages = {
     esignAuthorities: "ทะเบียนผู้มีอำนาจลงนาม",
     adminCrm: "ตั้งค่า CRM",
     adminProductGroups: "ตั้งค่า Product Group",
+    adminOpportunityStatuses: "ตั้งค่าสถานะโอกาสการขาย",
     adminIntegrations: "ระบบภายนอก",
     adminWorkflowTriggers: "เริ่ม Workflow อัตโนมัติ",
     adminMailSettings: "อีเมลงานขาย",
@@ -1888,6 +1889,8 @@ export const messages = {
       "crm.deal.read": "ดูโอกาสการขาย",
       "crm.deal.manage": "สร้าง/แก้/ปิดโอกาสการขาย",
       "crm.phonenumber.read": "เห็นการ์ดเลขหมายที่จอง ในหน้าโอกาสการขาย",
+      "crm.salesautomation.read":
+        "เห็นการ์ดงานขายอัตโนมัติ (debug workflow) ในหน้า Lead และหน้าโอกาสการขาย",
       "crm.quotation.read": "ดูใบเสนอราคา",
       "crm.quotation.manage": "สร้าง/แก้ใบเสนอราคา",
       "crm.order.read": "ดูใบสั่งขาย",
@@ -9191,15 +9194,25 @@ export const messages = {
         pageNote: (shown: number, total: number) =>
           `กระดานแสดง ${shown} รายการจากทั้งหมด ${total} รายการ — เปลี่ยนหน้าด้านล่างเพื่อดูที่เหลือ`,
       },
+      /**
+       * ชื่อชุดตั้งต้น — ใช้ระหว่างรอรายการของบริษัท (`GET /opportunities/stages`)
+       * เท่านั้น; ชื่อจริงตั้งที่หน้าตั้งค่าสถานะโอกาสการขาย.
+       */
       stage: {
-        qualifying: "คัดกรอง",
-        proposing: "เสนอราคา",
-        negotiating: "ต่อรอง",
-        won: "ชนะ",
-        lost: "แพ้",
+        new: "New",
+        qualifying: "Qualify",
+        assign_presales: "Assign to Presales",
+        value_proposition: "Value proposition",
+        proposing: "Convert to Quote",
+        negotiating: "Negotiation",
+        won: "Closed win",
+        lost: "Closed lost",
       } as Record<string, string>,
       stageColor: {
-        qualifying: "default",
+        new: "default",
+        qualifying: "cyan",
+        assign_presales: "purple",
+        value_proposition: "geekblue",
         proposing: "blue",
         negotiating: "gold",
         won: "green",
@@ -10410,6 +10423,39 @@ export const messages = {
         addSubPlaceholder: "เพิ่ม Sub Product เช่น SIP",
         pickGroup: "เลือก Product Group ทางซ้ายเพื่อดู Sub Product",
         noGroups: "ยังไม่มี Product Group",
+      },
+      opportunityStages: {
+        title: "ตั้งค่าสถานะโอกาสการขาย",
+        subtitle:
+          "สถานะ (ขั้น) ของโอกาสการขาย เรียงตามลำดับนี้ทั้งบนกระดานการ์ดและในตัวเลือก — โอกาสใหม่เริ่มที่สถานะเปิดตัวแรกที่เปิดใช้ · ปิดใช้ = เลิกให้เลือก แต่โอกาสเดิมยังแสดงชื่อนี้",
+        listTitle: "สถานะ",
+        count: (count: number) => `${count} สถานะ`,
+        name: "ชื่อสถานะ",
+        code: "รหัส",
+        color: "สี",
+        active: "เปิดใช้",
+        kindOpen: "เปิดอยู่",
+        kindWon: "ปิด — ชนะ",
+        kindLost: "ปิด — แพ้",
+        systemTag: "ระบบ",
+        systemHint:
+          "สถานะระบบ (ระบบงานขายอัตโนมัติ การเปิดใบสั่งขาย และการปิดแพ้ ใช้อยู่) เปลี่ยนชื่อ สี และลำดับได้ แต่ลบหรือปิดใช้ไม่ได้",
+        startTag: "เริ่มต้น",
+        inactiveTag: "ปิดใช้",
+        moveUp: "เลื่อนขึ้น",
+        moveDown: "เลื่อนลง",
+        remove: "ลบ",
+        add: "เพิ่ม",
+        addNamePlaceholder: "ชื่อสถานะใหม่ เช่น Demo / POC",
+        addCodePlaceholder: "รหัส เช่น demo_poc",
+        codeHint:
+          "รหัสคือค่าที่เก็บในโอกาสการขาย — a–z, 0–9, ขีดล่าง ขึ้นต้นด้วยตัวอักษร ตั้งแล้วแก้ไม่ได้",
+        codeInvalid: "รหัสต้องเป็น a–z, 0–9 หรือ _ และขึ้นต้นด้วยตัวอักษร",
+        codeTaken: "รหัสนี้มีอยู่แล้ว",
+        nameRequired: "ทุกสถานะต้องมีชื่อ",
+        save: "บันทึก",
+        saved: "บันทึกแล้ว",
+        unsaved: "มีการแก้ไขที่ยังไม่ได้บันทึก",
       },
       /* CD-79 */
       sectionTradeTerms: "เงื่อนไขการค้ามาตรฐาน",

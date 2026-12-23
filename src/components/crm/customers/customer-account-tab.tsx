@@ -26,6 +26,7 @@ import Text from "antd/es/typography/Text";
 import dayjs, { type Dayjs } from "dayjs";
 import { HealthTag, signalText } from "@/components/crm/keeper/health-tag";
 import { formatAmount } from "@/components/crm/opportunities/opportunity-list";
+import { OpportunityStageTag } from "@/components/crm/opportunities/opportunity-stages";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
@@ -256,9 +257,7 @@ export function CustomerAccountTab({
                   <Link href={ROUTES.opportunityDetail(deal.id)}>
                     {deal.opportunityCode} · {deal.title}
                   </Link>
-                  <Tag color={mo.stageColor[deal.stage]}>
-                    {mo.stage[deal.stage]}
-                  </Tag>
+                  <OpportunityStageTag stage={deal.stage} />
                   <Text type="secondary">{formatAmount(deal.amount)}</Text>
                 </div>
               ))}
