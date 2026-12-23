@@ -1595,7 +1595,7 @@ export const messages = {
      * decide it.
      */
     permissions: {
-      "request.complete": "รับงาน · มอบหมาย · ปิดงาน",
+      "request.complete": "รับงาน · โอนงาน · ปิดงาน",
       "request.hold": "พักงาน · ทำต่อ",
       "request.return": "ตีกลับ",
       "request.cancel.any": "ยกเลิก",
@@ -1840,7 +1840,7 @@ export const messages = {
       "request.cancel.own": "ยกเลิกของตน",
       "request.cancel.any": "ยกเลิกแทน",
       "request.complete": "ปิดงาน",
-      "request.transfer": "โอนงานในทีม (หัวหน้า)",
+      "request.transfer": "มอบหมายงานในทีม (หัวหน้า)",
       "request.hold": "พักงาน",
       "request.sensitive.read": "เห็น margin",
       "approval.decide": "อนุมัติ",
@@ -1953,8 +1953,8 @@ export const messages = {
 
       "integration.request.create": "ยื่นคำขอแทนผู้ใช้",
       "integration.request.read": "อ่านคำขอแทนผู้ใช้",
-      "integration.request.complete": "รับ/มอบหมาย/ปิดงานคำขอแทนผู้ใช้",
-      "integration.request.transfer": "โอนงานในทีมแทนหัวหน้าทีม",
+      "integration.request.complete": "รับ/โอน/ปิดงานคำขอแทนผู้ใช้",
+      "integration.request.transfer": "มอบหมายงานในทีมแทนหัวหน้าทีม",
       "integration.request.hold": "พัก/ทำต่อคำขอแทนผู้ใช้",
       "integration.request.return": "ส่งคืนคำขอแทนผู้ใช้",
       "integration.request.cancel.own": "ยกเลิกคำขอของผู้ใช้เอง",
@@ -2259,7 +2259,7 @@ export const messages = {
     /* A2 — the per-type editor. */
     caseToggle: "ประเภทนี้เป็นเคส/ข้อร้องเรียน — ผู้ยื่นต้องเลือกระดับความรุนแรง",
     caseHint:
-      "เวลาตอบกลับ = ผู้รับเรื่องต้องรับเรื่อง มอบหมาย หรือตอบความเห็นแรกภายในเวลานี้ · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
+      "เวลาตอบกลับ = ผู้รับเรื่องต้องรับเรื่อง โอนงาน มอบหมายงาน หรือตอบความเห็นแรกภายในเวลานี้ · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
     columnLevel: "ระดับ",
     columnResponse: "ตอบกลับ (ชม.)",
     columnResolution: "แก้ไข (ชม.)",
@@ -2412,11 +2412,12 @@ export const messages = {
     anyOf: (count: number) => `${count} คน ใครอนุมัติก็ผ่าน`,
     complete: "ทำเสร็จแล้ว",
     close: "ปิดคำขอ",
-    assign: "มอบหมายงาน",
+    /* 23 ธ.ค. 2569 — the names on screen: `assign` is "โอนงาน", a head's `transfer` is "มอบหมายงาน". */
+    assign: "โอนงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
     /* 17 ธ.ค. 2569 — a head hands the team's request to one of the team. */
-    transfer: "โอนงาน",
-    transferTitle: "โอนงานให้คนในทีม",
+    transfer: "มอบหมายงาน",
+    transferTitle: "มอบหมายงานให้คนในทีม",
     transferHintQueued:
       "คนที่เลือกจะเป็นผู้รับผิดชอบ และต้องกด “รับเรื่อง” เอง",
     transferHintWorking:
@@ -2432,11 +2433,11 @@ export const messages = {
     changeReceiverHintReturned:
       "เลือกผู้รับคนใหม่ แล้วกด “ยื่นใหม่” เพื่อส่งคำขอ",
     handOnNote: "หมายเหตุ (ไม่บังคับ)",
-    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
+    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่มอบหมายให้ได้",
     /* A request waiting in a team's queue with nobody named. */
     teamQueue: (team: string) => `รอทีม ${team} รับเรื่อง`,
     teamQueueHint:
-      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมโอนงานให้คนในทีม",
+      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมมอบหมายงานให้คนในทีม",
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
@@ -2549,14 +2550,14 @@ export const messages = {
       "request.resubmitted": "ยื่นใหม่หลังแก้ไข",
       "request.receiver_auto_assigned": "ระบบเลือกผู้รับเรื่อง (งานค้างน้อยสุดในทีม)",
       RECEIVED: "รับเรื่อง",
-      ASSIGNED: "มอบหมายผู้ดำเนินการ",
-      HANDOVER: "ส่งต่อผู้ดำเนินการ",
-      TRANSFERRED: "โอนงาน",
+      ASSIGNED: "โอนงาน",
+      HANDOVER: "โอนงาน",
+      TRANSFERRED: "มอบหมายงาน",
       RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
       "request.receiver_changed": "ผู้ขอเปลี่ยนผู้รับ",
       "request.claimed": "กดรับจากคิวทีม",
-      "request.assigned": "มอบหมายงาน",
-      "request.transferred": "โอนงาน",
+      "request.assigned": "โอนงาน",
+      "request.transferred": "มอบหมายงาน",
       "request.completed": "แจ้งงานเสร็จ",
       "request.routed": "เข้าคิวผู้อนุมัติ",
       "request.review.step": "อนุมัติผ่านหนึ่งชั้น",
@@ -2591,7 +2592,7 @@ export const messages = {
     eventTeamQueue: "คิวทีม",
     eventTeamMoved: (from: string | null, to: string) =>
       from ? `ทีมผู้รับ: ${from} → ${to}` : `ทีมผู้รับ: ${to}`,
-    /** `โอนงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */
+    /** `มอบหมายงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */
     eventMoved: (label: string, from: string | null, to: string) =>
       from ? `${label}: ${from} → ${to}` : `${label}: ให้ ${to}`,
     /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
@@ -4554,7 +4555,7 @@ export const messages = {
     slaStartsAt: "เริ่มนับ",
     slaStart: {
       SUBMIT: "ตอนยื่นคำขอ",
-      RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
+      RECEIVE: "ตอนรับเรื่อง / โอนหรือมอบหมายครั้งแรก",
     } as Record<string, string>,
     /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
     receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
