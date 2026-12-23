@@ -1889,6 +1889,8 @@ export const messages = {
       "crm.deal.read": "ดูโอกาสการขาย",
       "crm.deal.manage": "สร้าง/แก้/ปิดโอกาสการขาย",
       "crm.phonenumber.read": "เห็นการ์ดเลขหมายที่จอง ในหน้าโอกาสการขาย",
+      "crm.salesautomation.read":
+        "เห็นการ์ดงานขายอัตโนมัติ (debug workflow) ในหน้า Lead และหน้าโอกาสการขาย",
       "crm.quotation.read": "ดูใบเสนอราคา",
       "crm.quotation.manage": "สร้าง/แก้ใบเสนอราคา",
       "crm.order.read": "ดูใบสั่งขาย",

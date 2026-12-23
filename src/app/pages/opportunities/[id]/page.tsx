@@ -120,8 +120,10 @@ export default async function OpportunityDetailPage({
       : Promise.resolve(null),
     // CD-199 — same `crm.sales.read`; cost and margin masked by the API.
     getDealMargin(id),
-    // why the sales workflow stopped — same `crm.sales.read`
-    getOpportunitySalesAutomation(id),
+    // why the sales workflow stopped — its own permission (23 ธ.ค. 2569); gate ก่อน fetch
+    can(session, "crm.salesautomation.read")
+      ? getOpportunitySalesAutomation(id)
+      : Promise.resolve(null),
   ]);
   const contractCode = opportunityResult.data.contractRequestTypeCode ?? null;
   const contractTypeName =
@@ -144,7 +146,7 @@ export default async function OpportunityDetailPage({
     <div className="flex flex-col gap-4">
       {/* why the sales workflow stopped (11 พ.ย. 2569) */}
       <SalesAutomationCard
-        status={automationResult.ok ? automationResult.data : null}
+        status={automationResult?.ok ? automationResult.data : null}
         target={{ kind: "opportunities", id: opportunityResult.data.id }}
         canStart={canManage}
       />
