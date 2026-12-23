@@ -301,21 +301,10 @@ export default async function RequestDetailPage({
     !request.receiverUserId;
   // 17 ธ.ค. 2569 — the same list answers who a head may transfer the work to.
   const handsOn = (request.available_actions ?? []).includes("transfer");
-  /*
-    23 ธ.ค. 2569 — returned as "ส่งผิดคน": nobody and no team is left on it, and
-    the server refuses a submit until the requester chooses.
-  */
-  const needsNewReceiver =
-    request.status === "returned" &&
-    request.requesterId === viewerId &&
-    !request.receiverUserId &&
-    !request.receiverOrgUnitId;
   // The holder's assign and the requester's choices pick from the whole company.
-  const picksAnyone =
-    needsNewReceiver ||
-    (request.available_actions ?? []).some(
-      (action) => action === "assign" || action === "change_receiver",
-    );
+  const picksAnyone = (request.available_actions ?? []).some(
+    (action) => action === "assign" || action === "change_receiver",
+  );
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
@@ -336,6 +325,16 @@ export default async function RequestDetailPage({
         })),
       }
     : null;
+  /*
+    The picker opens on the team the request is already with (user decision
+    23 ธ.ค. 2569). One sent to a person with no team named opens on that
+    person's own unit.
+  */
+  const holderId = holderUserIdOf(request);
+  const teamNow =
+    request.receiverOrgUnitId ??
+    directory?.people.find((person) => person.id === holderId)?.orgUnitId;
+  const pickerTeamId = directory?.units.find((unit) => unit.id === teamNow)?.id;
   const teamChoices =
     needsReceiver || handsOn
       ? (() => {
@@ -568,7 +567,7 @@ export default async function RequestDetailPage({
           )
             ? holderUserIdOf(request)
             : null,
-          needsNewReceiver,
+          pickerTeamId,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}

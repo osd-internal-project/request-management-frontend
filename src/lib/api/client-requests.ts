@@ -83,8 +83,6 @@ export function returnRequest(
   input: {
     reason_code?: string;
     note: string;
-    /** Sent to the wrong person or team: the requester must choose again. */
-    wrong_receiver?: boolean;
   },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {

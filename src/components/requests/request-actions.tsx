@@ -32,7 +32,6 @@ import {
 import {
   ReceiverPicker,
   type PickablePerson,
-  type ReceiverChoice,
 } from "@/components/requests/receiver-picker";
 import { ROUTES } from "@/lib/routes";
 import type { Session } from "@/lib/session-shape";
@@ -94,7 +93,7 @@ export function RequestActions({
     handOnChoices?: readonly { id: string; label: string }[] | null;
     /**
      * The whole company and its chart, when somebody is to be chosen from it:
-     * the holder's `assign`, or a requester choosing again after "ส่งผิดคน".
+     * the holder's `assign`, or the requester's `change_receiver`.
      */
     directory?: {
       readonly units: readonly OrgUnitShape[];
@@ -103,8 +102,8 @@ export function RequestActions({
     requesterId?: string;
     /** Whoever is responsible now — not somebody to hand the work to. */
     holderUserId?: string | null;
-    /** Returned as sent to the wrong person: nobody and no team is left on it. */
-    needsNewReceiver?: boolean;
+    /** The team those pickers open on: the request's, or its holder's own. */
+    pickerTeamId?: string;
     /** The requester's edits the viewer has not acknowledged; asked about before "ทำเสร็จแล้ว". */
     unreadEdits?: number;
   };
@@ -120,9 +119,6 @@ export function RequestActions({
   /** The receiver picker a draft needs before it can be submitted. */
   const [picking, setPicking] = useState(false);
   const [receiver, setReceiver] = useState<string | undefined>();
-  /** The new receiver a request returned as "ส่งผิดคน" needs before it goes again. */
-  const [choosing, setChoosing] = useState(false);
-  const [newReceiver, setNewReceiver] = useState<ReceiverChoice>({});
   /** The hand-on dialog: a head's transfer or the holder's assign. */
   const [handingOn, setHandingOn] = useState<HandOnMode | null>(
     null,
@@ -190,15 +186,9 @@ export function RequestActions({
         key="resubmit"
         type="primary"
         loading={busy === "resubmit"}
-        onClick={() =>
-          request.needsNewReceiver
-            ? setChoosing(true)
-            : void run("resubmit", () => resubmitRequest(request.id))
-        }
+        onClick={() => void run("resubmit", () => resubmitRequest(request.id))}
       >
-        {request.needsNewReceiver
-          ? messages.requestDetail.chooseNewReceiver
-          : messages.requestDetail.resubmit}
+        {messages.requestDetail.resubmit}
       </Button>,
     );
   }
@@ -364,8 +354,8 @@ export function RequestActions({
     );
   }
 
-  // The requester's own: not beside "เลือกผู้รับใหม่แล้วยื่น", which already asks.
-  if (offered.has("change_receiver") && !request.needsNewReceiver) {
+  // The requester's own, decided by the status alone (`available-actions.ts`).
+  if (offered.has("change_receiver")) {
     actions.push(
       <Button
         key="change-receiver"
@@ -502,41 +492,6 @@ export function RequestActions({
         )}
       </Modal>
 
-      <Modal
-        open={choosing}
-        title={messages.requestDetail.chooseNewReceiver}
-        okText={messages.requestDetail.resubmit}
-        confirmLoading={busy === "resubmit"}
-        okButtonProps={{
-          disabled: !newReceiver.teamId && !newReceiver.personId,
-        }}
-        onCancel={() => setChoosing(false)}
-        onOk={async () => {
-          const ok = await run("resubmit", async () => {
-            // Saved first: submit reads the receiver from the row.
-            const saved = await changeReceiver(request.id, {
-              receiver_user_id: newReceiver.personId,
-              receiver_org_unit_id: newReceiver.teamId,
-            });
-            return saved.ok ? resubmitRequest(request.id) : saved;
-          });
-          if (ok) setChoosing(false);
-        }}
-      >
-        {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
-        <p className="mb-3 text-gray-500">
-          {messages.requestDetail.chooseNewReceiverHint}
-        </p>
-        <ReceiverPicker
-          units={request.directory?.units ?? []}
-          people={request.directory?.people ?? []}
-          value={newReceiver}
-          onChange={setNewReceiver}
-          exclude={[request.requesterId]}
-          personRequired={false}
-        />
-      </Modal>
-
       <HandOnDialog
         // A fresh dialog per opening: it starts on the request's current team.
         key={handingOn ?? "closed"}
@@ -546,7 +501,7 @@ export function RequestActions({
         returned={request.status === "returned"}
         choices={request.handOnChoices ?? []}
         directory={request.directory ?? null}
-        currentTeamId={request.receiverOrgUnitId ?? undefined}
+        currentTeamId={request.pickerTeamId}
         exclude={[request.holderUserId, request.requesterId]}
         onClose={() => setHandingOn(null)}
         onDone={() => {
@@ -563,9 +518,8 @@ export function RequestActions({
         returnToRequester={request.status !== "pending_approval"}
         returnLabel={sendBackLabel}
         approveNoteOptional={request.approveNoteOptional}
-        offerWrongReceiver
         onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode, wrongReceiver) => {
+        onConfirm={async (note, reasonCode) => {
           const action = asking;
           if (!action) return false;
 
@@ -589,7 +543,6 @@ export function RequestActions({
                       // request that was not awaiting approval answered 400.
                       reason_code: reasonCode,
                       note,
-                      wrong_receiver: wrongReceiver || undefined,
                     });
               case "hold":
                 return holdRequest(request.id, { reason: note });

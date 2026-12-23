@@ -38,9 +38,6 @@ function reasonOf(event: RequestEventRow): string | null {
   const data = event.data ?? {};
   const value = data.note ?? data.reason;
   if (typeof value !== "string" || !value.trim()) return null;
-  if (data.wrongReceiver === true) {
-    return `${messages.requestDetail.wrongReceiver}: ${value}`;
-  }
 
   // A code the backend wrote, not words a person typed.
   return messages.requestDetail.eventReasons[value] ?? value;

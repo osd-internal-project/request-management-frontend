@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Checkbox, Drawer, Grid, Input, Modal } from "antd";
+import { Button, Drawer, Grid, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
 import type { CodedLabel } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
@@ -51,7 +51,6 @@ export function ReasonDialog({
   returnToRequester,
   returnLabel,
   approveNoteOptional = false,
-  offerWrongReceiver = false,
   onCancel,
   onConfirm,
 }: {
@@ -78,24 +77,13 @@ export function ReasonDialog({
   readonly returnLabel?: string;
   /** The approval level lets `approve` go without a note. */
   readonly approveNoteOptional?: boolean;
-  /**
-   * Lets a `return` say the request reached the wrong person (23 ธ.ค. 2569).
-   * It replaces the coded reason: the requester has nothing to correct in the
-   * form, they have somebody else to choose.
-   */
-  readonly offerWrongReceiver?: boolean;
   readonly onCancel: () => void;
   /** Resolves true on success; the dialog keeps what was typed until then. */
-  readonly onConfirm: (
-    note: string,
-    reasonCode?: string,
-    wrongReceiver?: boolean,
-  ) => boolean | Promise<boolean>;
+  readonly onConfirm: (note: string, reasonCode?: string) => boolean | Promise<boolean>;
 }) {
   const screens = Grid.useBreakpoint();
   const [note, setNote] = useState("");
   const [reasonCode, setReasonCode] = useState<string | undefined>();
-  const [wrongReceiver, setWrongReceiver] = useState(false);
 
   const optional = action
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
@@ -108,18 +96,13 @@ export function ReasonDialog({
     *decision* is a different move — it goes through the approval case, which
     asks only for the remark.
   */
-  const mayBeWrong =
-    offerWrongReceiver && action === "return" && returnToRequester;
-  const isWrong = mayBeWrong && wrongReceiver;
-  const needsReason =
-    action === "return" && returnToRequester && !isWrong && reasons.length > 0;
+  const needsReason = action === "return" && returnToRequester && reasons.length > 0;
   const ready =
     (optional || note.trim().length > 0) && (!needsReason || Boolean(reasonCode));
 
   function reset() {
     setNote("");
     setReasonCode(undefined);
-    setWrongReceiver(false);
   }
 
   const title =
@@ -131,24 +114,11 @@ export function ReasonDialog({
   }
 
   async function confirm() {
-    if (await onConfirm(note, isWrong ? undefined : reasonCode, isWrong)) reset();
+    if (await onConfirm(note, reasonCode)) reset();
   }
 
   const content = (
     <>
-      {mayBeWrong && (
-        <div className="mb-3">
-          <Checkbox
-            checked={wrongReceiver}
-            onChange={(event) => setWrongReceiver(event.target.checked)}
-          >
-            {messages.requestDetail.wrongReceiver}
-          </Checkbox>
-          <Text type="secondary" className="block pl-6 text-xs">
-            {messages.requestDetail.wrongReceiverHint}
-          </Text>
-        </div>
-      )}
       {needsReason && (
         <div className="mb-2">
           <Text strong className="mb-1 block">

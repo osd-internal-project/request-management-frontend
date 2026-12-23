@@ -2427,13 +2427,6 @@ export const messages = {
       "ยังไม่มีใครรับเรื่อง — เลือกคนใหม่ได้ คำขอจะไปรอให้คนนั้นกด “รับเรื่อง”",
     changeReceiverHintReturned:
       "เลือกผู้รับคนใหม่ แล้วกด “ยื่นใหม่” เพื่อส่งคำขอ",
-    /* 23 ธ.ค. 2569 — sent to the wrong person: the requester chooses again. */
-    wrongReceiver: "ส่งผิดคน / ผิดทีม",
-    wrongReceiverHint:
-      "ผู้ขอต้องเลือกทีมและผู้รับใหม่ก่อนส่ง — บอกในเหตุผลว่าควรส่งให้ใคร",
-    chooseNewReceiver: "เลือกผู้รับใหม่แล้วยื่น",
-    chooseNewReceiverHint:
-      "คำขอนี้ถูกส่งกลับเพราะส่งผิดคน — เลือกทีมและผู้รับเรื่องใหม่",
     handOnNote: "หมายเหตุ (ไม่บังคับ)",
     handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
     /* A request waiting in a team's queue with nobody named. */
