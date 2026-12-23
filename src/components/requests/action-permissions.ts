@@ -9,6 +9,7 @@ export const ACTION_PERMISSION: Readonly<Record<string, string>> = {
   submit: "request.create",
   resubmit: "request.create",
   close: "request.create",
+  reopen: "request.create",
   create_child: "request.create",
   receive: "request.complete",
   assign: "request.complete",
