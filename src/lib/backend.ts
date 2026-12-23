@@ -167,6 +167,7 @@ export const CORE_SERVICE_PREFIXES = [
   // งานขายอัตโนมัติ — simulate a customer reply (MAIL_MODE=mock)
   "/sales-emails",
   "/admin/erp-sync",
+  "/admin/migration",
   "/admin/approval-matrix",
   "/admin/bi",
   "/admin/crm",

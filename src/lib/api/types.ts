@@ -620,6 +620,13 @@ export interface RequestEventRow {
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
   actor?: { displayName: string; employeeId?: string | null } | null;
+  /** A move of the work: who had it (null = a team's queue) and who has it now. */
+  moved?: {
+    from: { displayName: string } | null;
+    to: { displayName: string } | null;
+    /** The receiving team, when it changed with the move. */
+    team?: { from: string | null; to: string };
+  };
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */
@@ -1443,6 +1450,12 @@ export interface ActivityPhoto {
 /** CD-65 — `GET /opportunities/:id/activities`, รูปเดียวกับกิจกรรมของ Lead. */
 export interface OpportunityActivity extends SalesActivity {
   opportunityId: string;
+  /**
+   * `lead` = ลงไว้บน Lead ที่ดีลนี้แปลงมา — แถวยังเป็นของ Lead จึงแก้ผ่าน
+   * `leads/<leadId>/activities/<id>` และไม่มีรูปแนบ.
+   */
+  source?: "opportunity" | "lead";
+  leadId?: string;
   /** CD-75 — photos taken at the visit. */
   photos?: ActivityPhoto[];
 }

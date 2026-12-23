@@ -1069,7 +1069,7 @@ export const messages = {
           `นำเข้าได้ ${create} · ข้าม (ซ้ำ) ${skip} · ผิดพลาด ${error}`,
         done: "นำเข้าเสร็จแล้ว",
         row: "แถว",
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         reasons: "เหตุผล",
         actions: {
           create: "นำเข้า",
@@ -1282,6 +1282,7 @@ export const messages = {
     adminLineSettings: "LINE ของบริษัท",
     myProfile: "โปรไฟล์ของฉัน",
     adminErpSync: "คิวส่ง SAP",
+    adminMigration: "นำเข้าข้อมูลเดิม",
     adminLlm: "LLM Gateway",
     adminAiAudit: "บันทึกการใช้ AI",
     adminChatWidget: "ผู้ช่วย AI (LibreChat)",
@@ -1886,6 +1887,7 @@ export const messages = {
       "crm.sales.manage": "สร้าง/แก้/ปิดดีล",
       "crm.deal.read": "ดูโอกาสการขาย",
       "crm.deal.manage": "สร้าง/แก้/ปิดโอกาสการขาย",
+      "crm.phonenumber.read": "เห็นการ์ดเลขหมายที่จอง ในหน้าโอกาสการขาย",
       "crm.quotation.read": "ดูใบเสนอราคา",
       "crm.quotation.manage": "สร้าง/แก้ใบเสนอราคา",
       "crm.order.read": "ดูใบสั่งขาย",
@@ -2412,10 +2414,19 @@ export const messages = {
     transfer: "โอนงาน",
     transferTitle: "โอนงานให้คนในทีม",
     transferHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่อง และต้องกด “รับเรื่อง” เอง",
-    transferHintWorking: "คนที่เลือกจะเป็นผู้รับผิดชอบงานต่อจากนี้",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบ และต้องกด “รับเรื่อง” เอง",
+    transferHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคนเดิม ซึ่งจะทำงานนี้ต่อไม่ได้",
     assignHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่องแทนคุณ และต้องกด “รับเรื่อง” เอง",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” เอง",
+    assignHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
+    /* 23 ธ.ค. 2569 — the requester sends it to somebody else. */
+    changeReceiver: "เปลี่ยนผู้รับ",
+    changeReceiverHintQueued:
+      "ยังไม่มีใครรับเรื่อง — เลือกคนใหม่ได้ คำขอจะไปรอให้คนนั้นกด “รับเรื่อง”",
+    changeReceiverHintReturned:
+      "เลือกผู้รับคนใหม่ แล้วกด “ยื่นใหม่” เพื่อส่งคำขอ",
     handOnNote: "หมายเหตุ (ไม่บังคับ)",
     handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
     /* A request waiting in a team's queue with nobody named. */
@@ -2536,6 +2547,12 @@ export const messages = {
       RECEIVED: "รับเรื่อง",
       ASSIGNED: "มอบหมายผู้ดำเนินการ",
       HANDOVER: "ส่งต่อผู้ดำเนินการ",
+      TRANSFERRED: "โอนงาน",
+      RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
+      "request.receiver_changed": "ผู้ขอเปลี่ยนผู้รับ",
+      "request.claimed": "กดรับจากคิวทีม",
+      "request.assigned": "มอบหมายงาน",
+      "request.transferred": "โอนงาน",
       "request.completed": "แจ้งงานเสร็จ",
       "request.routed": "เข้าคิวผู้อนุมัติ",
       "request.review.step": "อนุมัติผ่านหนึ่งชั้น",
@@ -2567,6 +2584,12 @@ export const messages = {
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    eventTeamQueue: "คิวทีม",
+    eventTeamMoved: (from: string | null, to: string) =>
+      from ? `ทีมผู้รับ: ${from} → ${to}` : `ทีมผู้รับ: ${to}`,
+    /** `โอนงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */
+    eventMoved: (label: string, from: string | null, to: string) =>
+      from ? `${label}: ${from} → ${to}` : `${label}: ให้ ${to}`,
     /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
     edit: {
       /* §16 หน้าที่ 4 names this box "ข้อมูลคำขอ"; the suffix says who edits it. */
@@ -3899,7 +3922,7 @@ export const messages = {
       added: "ใหม่",
       duplicates: "ซ้ำ",
       rejected: "ใช้ไม่ได้",
-      result: "ผล",
+      result: "สร้าง / ข้าม / ผิดพลาด",
       score: "คะแนน",
       match: "เทียบกับ CRM",
     },
@@ -5882,6 +5905,147 @@ export const messages = {
   },
 
   /** หน้ากุญแจ API ของช่องทางภายนอก (`admin.integration.manage`). */
+  /** หน้า migrate ข้อมูลเดิม (14 ธ.ค. 2569) — หัวคอลัมน์ของแม่แบบเป็นชื่อคอลัมน์จาก backend ไม่แปล. */
+  migration: {
+    title: "นำเข้าข้อมูลเดิม",
+    subtitle:
+      "ย้ายข้อมูลจากระบบเดิมเข้าระบบ ทีละไฟล์ตามลำดับ — ตรวจก่อนทุกครั้ง แล้วจึงนำเข้าจริง ไฟล์ต่าง ๆ อ้างถึงกันด้วยรหัสจากระบบเดิม",
+    fallbackOwner: "ผู้รับแทน",
+    fallbackOwnerPlaceholder: "username หรืออีเมล",
+    fallbackOwnerHint:
+      "ใช้เมื่อจับคู่เจ้าของงานหรือผู้จัดการโครงการในไฟล์กับผู้ใช้ในระบบไม่ได้ เว้นว่างได้",
+    kindsTitle: "ไฟล์ที่นำเข้าได้ (เรียงตามลำดับที่ต้องนำเข้า)",
+    columns: {
+      order: "ลำดับ",
+      kind: "ไฟล์",
+      after: "ต้องนำเข้าหลัง",
+      latest: "งานล่าสุด",
+      file: "ชื่อไฟล์",
+      status: "สถานะ",
+      rows: "แถว",
+      result: "สร้าง / ข้าม / ผิดพลาด",
+      createdAt: "เมื่อ",
+      row: "แถวที่",
+      key: "ข้อมูล",
+      action: "ผลตรวจ",
+      detail: "รายละเอียด",
+    },
+    none: "—",
+    template: "แม่แบบ",
+    upload: "เลือกไฟล์",
+    open: "ดูผล",
+    templateSheetColumns: "คอลัมน์",
+    templateSheetNote: "คำอธิบาย",
+    templateRequired: "ต้องกรอก",
+    templateOptional: "ไม่บังคับ",
+    templateValues: (values: string) => `ค่าที่รับ: ${values}`,
+    templateTypes: {
+      text: "ข้อความ",
+      date: "วันที่ YYYY-MM-DD",
+      datetime: "วันเวลา YYYY-MM-DD HH:mm",
+      number: "ตัวเลข",
+      integer: "จำนวนเต็ม",
+      boolean: "yes / no",
+    } as Record<string, string>,
+    parsing: "กำลังอ่านไฟล์…",
+    uploading: (sent: number, total: number) =>
+      `กำลังส่งแถว ${sent.toLocaleString()} / ${total.toLocaleString()}`,
+    emptyFile: "ไฟล์ไม่มีแถวข้อมูล",
+    missingColumns: (columns: string) =>
+      `ไฟล์ขาดคอลัมน์ที่ต้องมี: ${columns} — ดาวน์โหลดแม่แบบแล้วใช้หัวคอลัมน์ตามนั้น`,
+    unknownColumns: (columns: string) =>
+      `คอลัมน์ที่ระบบไม่รู้จักและจะไม่ถูกอ่าน: ${columns}`,
+    jobTitle: (kind: string, file: string) => `${kind} · ${file}`,
+    progress: (done: number, total: number) =>
+      `${done.toLocaleString()} / ${total.toLocaleString()} แถว`,
+    modeLabel: { dry_run: "ตรวจไฟล์", commit: "นำเข้าจริง" } as Record<string, string>,
+    statusLabel: {
+      uploading: "กำลังรับไฟล์",
+      queued: "รอคิว",
+      running: "กำลังทำ",
+      checked: "ตรวจแล้ว รอยืนยัน",
+      committed: "นำเข้าแล้ว",
+      failed: "หยุดกลางทาง",
+      cancelled: "ยกเลิก",
+    } as Record<string, string>,
+    summary: {
+      create: "จะสร้าง",
+      created: "สร้างแล้ว",
+      skip: "ข้าม (มีอยู่แล้ว)",
+      error: "ผิดพลาด",
+      warning: "มีคำเตือน",
+    },
+    filterAll: "ทุกแถว",
+    actionLabel: {
+      create: "สร้าง",
+      skip_duplicate: "ข้าม",
+      error: "ผิดพลาด",
+    } as Record<string, string>,
+    confirm: "นำเข้าจริง",
+    confirmTitle: "นำเข้าจริงใช่ไหม",
+    confirmBody: (create: number, error: number) =>
+      `จะสร้าง ${create.toLocaleString()} รายการ` +
+      (error ? ` และข้าม ${error.toLocaleString()} แถวที่ผิดพลาด` : "") +
+      " — นำเข้าแล้วลบคืนจากหน้านี้ไม่ได้",
+    recheck: "ตรวจใหม่",
+    resume: "ทำต่อ",
+    cancel: "ยกเลิกงาน",
+    close: "ปิด",
+    downloadErrors: "ดาวน์โหลดแถวที่ผิดพลาด",
+    errorsFile: (kind: string) => `migration-errors-${kind}.xlsx`,
+    errorsColumn: "เหตุผล",
+    committedNote: (created: number) =>
+      `นำเข้าแล้ว ${created.toLocaleString()} รายการ`,
+    partialNote:
+      "งานนี้หยุดก่อนจบ แถวที่ทำไปแล้วถูกบันทึกแล้ว — กดทำต่อได้ แถวที่สร้างไปแล้วจะถูกข้าม",
+    historyTitle: "ประวัติงานนำเข้า",
+    kindLabel: {
+      customers: "ลูกค้า",
+      customer_contacts: "ผู้ติดต่อของลูกค้า",
+      customer_locations: "ที่อยู่ของลูกค้า",
+      contracts: "สัญญา",
+      opportunities: "โอกาสการขาย",
+      quotations: "ใบเสนอราคา",
+      quotation_lines: "รายการในใบเสนอราคา",
+      sale_orders: "ใบสั่งขาย",
+      sale_order_lines: "รายการในใบสั่งขาย",
+      projects: "โครงการ",
+      assets: "สินค้าที่ลูกค้าถือ",
+      leads: "Lead",
+      activities: "บันทึกกิจกรรม",
+    } as Record<string, string>,
+    /** ท้ายของรหัสเหตุผลจาก backend ("ชื่อคอลัมน์: รหัส") → คำอธิบาย. */
+    reasonLabel: {
+      required: "ต้องกรอก",
+      invalid: "รูปแบบไม่ถูกต้อง",
+      format: "รูปแบบไม่ถูกต้อง",
+      unknown: "ไม่มีค่านี้ในระบบ",
+      not_found: "ไม่พบในระบบ — นำเข้าไฟล์ที่ต้องมาก่อนหรือยัง",
+      taken: "เลขนี้ถูกใช้แล้ว",
+      taken_other_company: "เลขนี้ถูกใช้โดยบริษัทอื่นในระบบ",
+      before_start: "วันสิ้นสุดอยู่ก่อนวันเริ่ม",
+      duplicate_of_row: "ซ้ำกับแถวที่",
+      same_tax_branch: "เลขภาษีและสาขาเดียวกับลูกค้า",
+      same_tax_branch_as_row: "เลขภาษีและสาขาเดียวกับแถวที่",
+      already_exists: "มีอยู่ในระบบแล้ว",
+      unexpected: "ระบบบันทึกแถวนี้ไม่ได้",
+      already_imported: "นำเข้าไปแล้ว",
+      not_found_used_fallback: "ไม่พบผู้ใช้ ใช้ผู้รับแทน (หรือเว้นว่างถ้าไม่ได้ตั้ง)",
+      empty_used_fallback: "ไม่ได้ระบุ ใช้ผู้รับแทน",
+      not_found_used_importer: "ไม่พบผู้ใช้ ใช้ชื่อผู้นำเข้า",
+      empty_used_importer: "ไม่ได้ระบุ ใช้ชื่อผู้นำเข้า",
+      not_found_left_unlinked: "ไม่พบ จึงไม่ได้ผูก",
+      already_has_project_left_unlinked:
+        "สัญญานี้มีโครงการแล้ว โครงการนี้จึงเข้าโดยไม่ผูกสัญญา",
+      empty_deal_will_be_created: "ไม่มีดีล ระบบจะสร้างดีลรองรับให้",
+      invalid_not_stored: "ไม่ถูกต้อง จึงไม่ได้เก็บค่านี้",
+      duplicate_moved_to_note: "ซ้ำกับรายการอื่น ย้ายไปไว้ในหมายเหตุ",
+      missing_not_covered: "ไม่มีช่วงประกัน จึงไม่ได้สร้างสิทธิ์บริการ",
+      ignored_for_opportunity: "ไม่ใช้กับกิจกรรมของดีล",
+      header_total_mismatch: "ยอดรวมของรายการไม่ตรงกับยอดบนหัวเอกสาร",
+      cycle: "สำนักงานใหญ่อ้างถึงกันเป็นวง — แถวนี้จะนำเข้าไม่ได้ ต้องแก้ไฟล์",
+    } as Record<string, string>,
+  },
   erpSync: {
     catalog: {
       title: "รายการสินค้าจาก SAP",
@@ -6811,7 +6975,7 @@ export const messages = {
       phase: "เฟส",
       dueOn: "ครบกำหนด",
       acceptedOn: "รับมอบ",
-      result: "ผล",
+      result: "สร้าง / ข้าม / ผิดพลาด",
       results: {
         accepted: "ผ่าน",
         conditional: "ผ่านแบบมีเงื่อนไข",
@@ -9369,6 +9533,7 @@ export const messages = {
         /** CD-65 กิจกรรมและการติดตาม */
         activitiesTitle: "กิจกรรมและการติดตาม",
         pendingTitle: "นัดติดตามที่ค้างอยู่",
+        fromLeadActivity: "ลงไว้บน Lead",
         doneTitle: (n: number) => `ทำแล้ว · ${n}`,
         noPending: "ไม่มีนัดติดตามค้าง — ใส่กำหนดตอนลงกิจกรรมเพื่อนัดครั้งถัดไป",
         noActivities: "ยังไม่มีกิจกรรม",
@@ -11326,7 +11491,7 @@ export const messages = {
         customerPeople: "ผู้เข้าร่วมฝั่งลูกค้า",
         preparation: "เอกสาร/สิ่งที่เตรียมไป",
         recordTitle: (label: string) => `ผลตรวจรับ ${label}`,
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         decidedOn: "วันที่ตรวจรับ",
         note: "หมายเหตุ (ไม่ผ่านต้องระบุเหตุผล)",
         file: "ใบตรวจรับที่ลงนาม (ผ่านต้องแนบ — PDF รูป Word Excel)",
@@ -11481,7 +11646,7 @@ export const messages = {
         checkTitle: (text: string) => `ผลตรวจ: ${text}`,
         text: "รายการตรวจ (แก้ข้อความแล้วต้องตรวจใหม่)",
         inspector: "ผู้ตรวจ",
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         on: "วันที่ตรวจ",
         note: "หมายเหตุ (ไม่ผ่านต้องระบุ)",
         save: "บันทึก",
@@ -11533,7 +11698,7 @@ export const messages = {
       saved: "บันทึกแล้ว",
       form: {
         recordTitle: (label: string) => `บันทึกผลทดสอบ ${label}`,
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         pass: "ผ่าน",
         fail: "ไม่ผ่าน",
         note: "บันทึก (ไม่ผ่านต้องระบุอาการ)",

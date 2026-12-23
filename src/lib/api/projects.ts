@@ -28,7 +28,10 @@ export interface ProjectRow {
   currency: string;
   openedAt: string;
   missing: string[];
-  contract: ContractRef;
+  /** null = โครงการที่ย้ายมาจากระบบเดิมโดยไม่ผูกสัญญา (14 ธ.ค. 2569). */
+  contract: ContractRef | null;
+  /** ลูกค้าของโครงการ — จากสัญญา หรือจากโครงการเองเมื่อไม่มีสัญญา. */
+  customer: { id: string; customerCode: string; nameTh: string } | null;
   _count: { members: number };
 }
 
@@ -102,7 +105,7 @@ export interface ProjectBaseline {
 }
 
 export interface ProjectDetail extends Omit<ProjectRow, "contract"> {
-  contractId: string;
+  contractId: string | null;
   customerId: string | null;
   opportunityId: string | null;
   solutionVersionId: string | null;
@@ -111,10 +114,12 @@ export interface ProjectDetail extends Omit<ProjectRow, "contract"> {
   openedBy: string;
   openedByName: string | null;
   updatedAt: string;
-  contract: ContractRef & {
-    signedOn: string | null;
-    signedVia: "esign" | "manual" | null;
-  };
+  contract:
+    | (ContractRef & {
+        signedOn: string | null;
+        signedVia: "esign" | "manual" | null;
+      })
+    | null;
   members: {
     userId: string;
     role: string | null;
