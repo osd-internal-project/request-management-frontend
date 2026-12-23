@@ -107,7 +107,12 @@ export function RequestRowActions({
     return true;
   }
 
-  function perform(action: RowAction, note: string, reasonCode?: string) {
+  function perform(
+    action: RowAction,
+    note: string,
+    reasonCode?: string,
+    wrongReceiver?: boolean,
+  ) {
     switch (action) {
       case "receive":
         return run(action, () => receiveRequest(row.id));
@@ -133,7 +138,11 @@ export function RequestRowActions({
         return run(action, () => decideCase(caseId, { decision: "return", note }));
       case "return":
         return run(action, () =>
-          returnRequest(row.id, { reason_code: reasonCode, note }),
+          returnRequest(row.id, {
+            reason_code: reasonCode,
+            note,
+            wrong_receiver: wrongReceiver || undefined,
+          }),
         );
       case "close":
         return run(action, () => closeRequest(row.id, note || undefined));
@@ -198,12 +207,13 @@ export function RequestRowActions({
         busy={busy !== null}
         reasons={reasons}
         returnToRequester={asking === "return"}
+        offerWrongReceiver
         onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode) => {
+        onConfirm={async (note, reasonCode, wrongReceiver) => {
           const action = asking;
           if (!action) return false;
 
-          const ok = await perform(action, note, reasonCode);
+          const ok = await perform(action, note, reasonCode, wrongReceiver);
           if (ok) setAsking(null);
           return ok;
         }}

@@ -80,7 +80,12 @@ export function saveDraft(
  */
 export function returnRequest(
   id: string,
-  input: { reason_code?: string; note: string },
+  input: {
+    reason_code?: string;
+    note: string;
+    /** Sent to the wrong person or team: the requester must choose again. */
+    wrong_receiver?: boolean;
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {
     method: "POST",
@@ -255,7 +260,12 @@ export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
 /** Hands the work on — `ASSIGNED` the first time, `HANDOVER` afterwards. */
 export function assignRequest(
   id: string,
-  input: { assignee_user_id: string; note?: string },
+  input: {
+    assignee_user_id: string;
+    /** The team they were picked from; the request's receiving team follows. */
+    receiver_org_unit_id?: string;
+    note?: string;
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
     method: "POST",

@@ -299,21 +299,40 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
+  // 17 ธ.ค. 2569 — the same list answers who a head may transfer the work to.
+  const handsOn = (request.available_actions ?? []).includes("transfer");
   /*
-    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
-    transfer and the holder's assign both pick from the receiving team.
+    23 ธ.ค. 2569 — returned as "ส่งผิดคน": nobody and no team is left on it, and
+    the server refuses a submit until the requester chooses.
   */
-  const handsOn = (request.available_actions ?? []).some(
-    (action) => action === "transfer" || action === "assign",
-  );
+  const needsNewReceiver =
+    request.status === "returned" &&
+    request.requesterId === viewerId &&
+    !request.receiverUserId &&
+    !request.receiverOrgUnitId;
+  // The holder's assign and that choice both pick from the whole company.
+  const picksAnyone =
+    needsNewReceiver || (request.available_actions ?? []).includes("assign");
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
     Boolean(request.receiverOrgUnitId);
   const [people, units] = await Promise.all([
-    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
-    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+    needsReceiver || handsOn || picksAnyone ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued || picksAnyone
+      ? getOrgUnitShapes()
+      : null,
   ]);
+  const directory = picksAnyone
+    ? {
+        units: units?.ok ? units.data : [],
+        people: (people?.ok ? people.data : []).map((person) => ({
+          id: person.id,
+          label: personPickLabel(person),
+          orgUnitId: person.orgUnitId,
+        })),
+      }
+    : null;
   const teamChoices =
     needsReceiver || handsOn
       ? (() => {
@@ -539,6 +558,14 @@ export default async function RequestDetailPage({
           stepNames,
           receiverChoices,
           handOnChoices,
+          directory,
+          // On a v2 step of the requester's own, nobody's work is being handed on.
+          holderUserId: ["submitted", "in_progress", "on_hold"].includes(
+            request.status,
+          )
+            ? holderUserIdOf(request)
+            : null,
+          needsNewReceiver,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}

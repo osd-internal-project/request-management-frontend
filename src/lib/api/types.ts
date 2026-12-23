@@ -624,6 +624,8 @@ export interface RequestEventRow {
   moved?: {
     from: { displayName: string } | null;
     to: { displayName: string } | null;
+    /** The receiving team, when it changed with the move. */
+    team?: { from: string | null; to: string };
   };
 }
 

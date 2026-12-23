@@ -38,6 +38,9 @@ function reasonOf(event: RequestEventRow): string | null {
   const data = event.data ?? {};
   const value = data.note ?? data.reason;
   if (typeof value !== "string" || !value.trim()) return null;
+  if (data.wrongReceiver === true) {
+    return `${messages.requestDetail.wrongReceiver}: ${value}`;
+  }
 
   // A code the backend wrote, not words a person typed.
   return messages.requestDetail.eventReasons[value] ?? value;
@@ -196,6 +199,15 @@ export function RequestTimeline({
                   </>
                 )}
               </div>
+
+              {event.moved?.team && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.eventTeamMoved(
+                    event.moved.team.from,
+                    event.moved.team.to,
+                  )}
+                </div>
+              )}
 
               {edit && <EditDiff edit={edit} />}
 
