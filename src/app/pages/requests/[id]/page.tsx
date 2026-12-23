@@ -76,6 +76,7 @@ import {
   pendingEdits,
   summarize,
   valueText,
+  holderUserIdOf,
   viewerSideOf,
 } from "@/components/requests/request-edits";
 
@@ -298,21 +299,42 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
-  /*
-    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
-    transfer and the holder's assign both pick from the receiving team.
-  */
-  const handsOn = (request.available_actions ?? []).some(
-    (action) => action === "transfer" || action === "assign",
+  // 17 ธ.ค. 2569 — the same list answers who a head may transfer the work to.
+  const handsOn = (request.available_actions ?? []).includes("transfer");
+  // The holder's assign and the requester's choices pick from the whole company.
+  const picksAnyone = (request.available_actions ?? []).some(
+    (action) => action === "assign" || action === "change_receiver",
   );
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
     Boolean(request.receiverOrgUnitId);
   const [people, units] = await Promise.all([
-    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
-    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+    needsReceiver || handsOn || picksAnyone ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued || picksAnyone
+      ? getOrgUnitShapes()
+      : null,
   ]);
+  const directory = picksAnyone
+    ? {
+        units: units?.ok ? units.data : [],
+        people: (people?.ok ? people.data : []).map((person) => ({
+          id: person.id,
+          label: personPickLabel(person),
+          orgUnitId: person.orgUnitId,
+        })),
+      }
+    : null;
+  /*
+    The picker opens on the team the request is already with (user decision
+    23 ธ.ค. 2569). One sent to a person with no team named opens on that
+    person's own unit.
+  */
+  const holderId = holderUserIdOf(request);
+  const teamNow =
+    request.receiverOrgUnitId ??
+    directory?.people.find((person) => person.id === holderId)?.orgUnitId;
+  const pickerTeamId = directory?.units.find((unit) => unit.id === teamNow)?.id;
   const teamChoices =
     needsReceiver || handsOn
       ? (() => {
@@ -372,9 +394,7 @@ export default async function RequestDetailPage({
 
   /** Only the person carrying the request fills it in, and only while open. */
   const showReceiverForm =
-    request.status === "in_progress" &&
-    (request.assigneeUserId === viewerId ||
-      request.receiverUserId === viewerId);
+    request.status === "in_progress" && holderUserIdOf(request) === viewerId;
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
@@ -540,6 +560,14 @@ export default async function RequestDetailPage({
           stepNames,
           receiverChoices,
           handOnChoices,
+          directory,
+          // On a v2 step of the requester's own, nobody's work is being handed on.
+          holderUserId: ["submitted", "returned", "in_progress", "on_hold"].includes(
+            request.status,
+          )
+            ? holderUserIdOf(request)
+            : null,
+          pickerTeamId,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}

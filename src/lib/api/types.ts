@@ -620,6 +620,13 @@ export interface RequestEventRow {
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
   actor?: { displayName: string; employeeId?: string | null } | null;
+  /** A move of the work: who had it (null = a team's queue) and who has it now. */
+  moved?: {
+    from: { displayName: string } | null;
+    to: { displayName: string } | null;
+    /** The receiving team, when it changed with the move. */
+    team?: { from: string | null; to: string };
+  };
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */

@@ -130,7 +130,14 @@ export function RequestTimeline({
         const title =
           stepName && event.type.startsWith("request.step")
             ? messages.requestDetail.eventWithStep(label, stepName)
-            : label;
+            : event.moved && (event.moved.to || event.moved.from)
+              ? messages.requestDetail.eventMoved(
+                  label,
+                  event.moved.from?.displayName ?? null,
+                  event.moved.to?.displayName ??
+                    messages.requestDetail.eventTeamQueue,
+                )
+              : label;
         const fromStatus =
           event.fromStatus &&
           (messages.myWork.status[event.fromStatus] ?? event.fromStatus);
@@ -190,6 +197,15 @@ export function RequestTimeline({
                   </>
                 )}
               </div>
+
+              {event.moved?.team && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.eventTeamMoved(
+                    event.moved.team.from,
+                    event.moved.team.to,
+                  )}
+                </div>
+              )}
 
               {edit && <EditDiff edit={edit} />}
 
