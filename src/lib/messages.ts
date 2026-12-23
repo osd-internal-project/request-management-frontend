@@ -2405,6 +2405,7 @@ export const messages = {
     /* Written when the panel was first planned; it exists now. */
     treeOpenedFrom: (requestNo: string) => `เปิดจาก ${requestNo}`,
     treeEmpty: "ไม่มีคำขอย่อย",
+    treeCreatedBy: (name: string) => `สร้างโดย ${name}`,
     treeOpenBold: "คำขอที่ยังไม่ปิด — คำขอแม่จะปิดไม่ได้จนกว่าจะปิดครบ",
     /* H2.2 ข้อ 4 — who a waiting step is waiting on. */
     waitingOn: (names: string) => `รออนุมัติจาก ${names}`,
@@ -2442,7 +2443,7 @@ export const messages = {
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
-    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” ไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
+    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” หรือปิดไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
     /* The type's sub-request checklist, shown above the title. */
     subRequestsMissing: (count: number) =>
       `ต้องสร้างคำขอย่อยที่บังคับอีก ${count} รายการ ก่อนกด “ทำเสร็จแล้ว”`,

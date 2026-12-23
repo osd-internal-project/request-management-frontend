@@ -71,11 +71,13 @@ export function RequestTreePanel({
                 {messages.myWork.status[node.status] ?? node.status}
               </Tag>
               <Text type="secondary" className="text-xs">
-                {node.assignee?.displayName ??
-                  node.receiver?.displayName ??
-                  node.requester?.displayName ??
-                  "—"}
+                {node.assignee?.displayName ?? node.receiver?.displayName}
               </Text>
+              {node.requester && (
+                <Text type="secondary" className="ml-auto text-right text-xs">
+                  {messages.requestDetail.treeCreatedBy(node.requester.displayName)}
+                </Text>
+              )}
             </span>
             {branch(node.id, depth + 1)}
           </li>
