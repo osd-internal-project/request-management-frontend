@@ -310,9 +310,12 @@ export default async function RequestDetailPage({
     request.requesterId === viewerId &&
     !request.receiverUserId &&
     !request.receiverOrgUnitId;
-  // The holder's assign and that choice both pick from the whole company.
+  // The holder's assign and the requester's choices pick from the whole company.
   const picksAnyone =
-    needsNewReceiver || (request.available_actions ?? []).includes("assign");
+    needsNewReceiver ||
+    (request.available_actions ?? []).some(
+      (action) => action === "assign" || action === "change_receiver",
+    );
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
@@ -560,7 +563,7 @@ export default async function RequestDetailPage({
           handOnChoices,
           directory,
           // On a v2 step of the requester's own, nobody's work is being handed on.
-          holderUserId: ["submitted", "in_progress", "on_hold"].includes(
+          holderUserId: ["submitted", "returned", "in_progress", "on_hold"].includes(
             request.status,
           )
             ? holderUserIdOf(request)

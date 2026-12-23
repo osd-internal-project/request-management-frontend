@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Alert, App, Button, Input, Modal, Space, Tooltip } from "antd";
 import {
   assignRequest,
+  changeReceiver,
   transferRequest,
   cancelRequest,
   closeRequest,
@@ -123,7 +124,7 @@ export function RequestActions({
   const [choosing, setChoosing] = useState(false);
   const [newReceiver, setNewReceiver] = useState<ReceiverChoice>({});
   /** The hand-on dialog: a head's transfer or the holder's assign. */
-  const [handingOn, setHandingOn] = useState<"transfer" | "assign" | null>(
+  const [handingOn, setHandingOn] = useState<HandOnMode | null>(
     null,
   );
 
@@ -363,6 +364,18 @@ export function RequestActions({
     );
   }
 
+  // The requester's own: not beside "เลือกผู้รับใหม่แล้วยื่น", which already asks.
+  if (offered.has("change_receiver") && !request.needsNewReceiver) {
+    actions.push(
+      <Button
+        key="change-receiver"
+        onClick={() => setHandingOn("change_receiver")}
+      >
+        {messages.requestDetail.changeReceiver}
+      </Button>,
+    );
+  }
+
   if (offered.has("hold")) {
     actions.push(
       <Button key="hold" onClick={() => setAsking("hold")}>
@@ -501,8 +514,8 @@ export function RequestActions({
         onOk={async () => {
           const ok = await run("resubmit", async () => {
             // Saved first: submit reads the receiver from the row.
-            const saved = await saveDraft(request.id, {
-              receiver_user_id: newReceiver.personId ?? null,
+            const saved = await changeReceiver(request.id, {
+              receiver_user_id: newReceiver.personId,
               receiver_org_unit_id: newReceiver.teamId,
             });
             return saved.ok ? resubmitRequest(request.id) : saved;
@@ -519,6 +532,7 @@ export function RequestActions({
           people={request.directory?.people ?? []}
           value={newReceiver}
           onChange={setNewReceiver}
+          exclude={[request.requesterId]}
           personRequired={false}
         />
       </Modal>
@@ -529,6 +543,7 @@ export function RequestActions({
         requestId={request.id}
         mode={handingOn}
         queued={request.status === "submitted"}
+        returned={request.status === "returned"}
         choices={request.handOnChoices ?? []}
         directory={request.directory ?? null}
         currentTeamId={request.receiverOrgUnitId ?? undefined}
@@ -594,9 +609,16 @@ export function RequestActions({
 }
 
 /**
+ * Who is moving it: the receiving team's head, whoever holds the work, or the
+ * requester sending it to somebody else.
+ */
+type HandOnMode = "transfer" | "assign" | "change_receiver";
+
+/**
  * Hands the ticket to somebody else without changing its state (17 ธ.ค. 2569).
  *
- * One dialog for two verbs: `transfer` is a head choosing who in the team holds
+ * One dialog for three verbs — `change_receiver` is the requester's, while
+ * nobody has accepted it or once it came back (23 ธ.ค. 2569). Of the others, `transfer` is a head choosing who in the team holds
  * its work; `assign` is the holder passing it on, to anybody in the company —
  * picked by team and person as in the new-request form. Before anyone has received it
  * the chosen person becomes the receiver and accepts it themselves; after, the
@@ -606,6 +628,7 @@ export function HandOnDialog({
   requestId,
   mode,
   queued,
+  returned,
   choices,
   directory,
   currentTeamId,
@@ -614,9 +637,11 @@ export function HandOnDialog({
   onDone,
 }: {
   readonly requestId: string;
-  readonly mode: "transfer" | "assign" | null;
+  readonly mode: HandOnMode | null;
   /** Still `submitted`: the chosen person becomes the receiver. */
   readonly queued: boolean;
+  /** Back with the requester: choosing does not send it, "ยื่นใหม่" does. */
+  readonly returned: boolean;
   /** `transfer`: the receiving team. */
   readonly choices: readonly { id: string; label: string }[];
   /** `assign`: the whole company. */
@@ -635,6 +660,9 @@ export function HandOnDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // The requester may name a team alone, as when raising it.
+  const ready = Boolean(person || (mode === "change_receiver" && team));
+
   function close() {
     setPerson(undefined);
     setNote("");
@@ -643,19 +671,29 @@ export function HandOnDialog({
   }
 
   async function submit() {
-    if (!person || !mode) return;
+    if (!ready || !mode) return;
 
     setBusy(true);
     setError(null);
 
-    const input = { assignee_user_id: person, note: note.trim() || undefined };
+    const remark = note.trim() || undefined;
     const result =
-      mode === "transfer"
-        ? await transferRequest(requestId, input)
-        : await assignRequest(requestId, {
-            ...input,
+      mode === "change_receiver"
+        ? await changeReceiver(requestId, {
+            receiver_user_id: person,
             receiver_org_unit_id: team,
-          });
+            note: remark,
+          })
+        : mode === "transfer"
+          ? await transferRequest(requestId, {
+              assignee_user_id: person ?? "",
+              note: remark,
+            })
+          : await assignRequest(requestId, {
+              assignee_user_id: person ?? "",
+              receiver_org_unit_id: team,
+              note: remark,
+            });
 
     setBusy(false);
 
@@ -667,7 +705,11 @@ export function HandOnDialog({
   }
 
   const hint =
-    mode === "transfer"
+    mode === "change_receiver"
+      ? returned
+        ? messages.requestDetail.changeReceiverHintReturned
+        : messages.requestDetail.changeReceiverHintQueued
+      : mode === "transfer"
       ? queued
         ? messages.requestDetail.transferHintQueued
         : messages.requestDetail.transferHintWorking
@@ -681,17 +723,19 @@ export function HandOnDialog({
       title={
         mode === "transfer"
           ? messages.requestDetail.transferTitle
-          : messages.requestDetail.assign
+          : mode === "change_receiver"
+            ? messages.requestDetail.changeReceiver
+            : messages.requestDetail.assign
       }
       onCancel={close}
       onOk={() => void submit()}
       confirmLoading={busy}
-      okButtonProps={{ disabled: !person }}
+      okButtonProps={{ disabled: !ready }}
     >
       {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
       <p className="mb-2 text-gray-500">{hint}</p>
 
-      {mode === "assign" ? (
+      {mode === "assign" || mode === "change_receiver" ? (
         <ReceiverPicker
           units={directory?.units ?? []}
           people={directory?.people ?? []}
@@ -701,7 +745,7 @@ export function HandOnDialog({
             setPerson(next.personId);
           }}
           exclude={exclude}
-          personRequired
+          personRequired={mode === "assign"}
         />
       ) : choices.length ? (
         <SearchSelect

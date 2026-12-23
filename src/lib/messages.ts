@@ -2421,6 +2421,12 @@ export const messages = {
       "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” เอง",
     assignHintWorking:
       "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
+    /* 23 ธ.ค. 2569 — the requester sends it to somebody else. */
+    changeReceiver: "เปลี่ยนผู้รับ",
+    changeReceiverHintQueued:
+      "ยังไม่มีใครรับเรื่อง — เลือกคนใหม่ได้ คำขอจะไปรอให้คนนั้นกด “รับเรื่อง”",
+    changeReceiverHintReturned:
+      "เลือกผู้รับคนใหม่ แล้วกด “ยื่นใหม่” เพื่อส่งคำขอ",
     /* 23 ธ.ค. 2569 — sent to the wrong person: the requester chooses again. */
     wrongReceiver: "ส่งผิดคน / ผิดทีม",
     wrongReceiverHint:
@@ -2549,6 +2555,8 @@ export const messages = {
       ASSIGNED: "มอบหมายผู้ดำเนินการ",
       HANDOVER: "ส่งต่อผู้ดำเนินการ",
       TRANSFERRED: "โอนงาน",
+      RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
+      "request.receiver_changed": "ผู้ขอเปลี่ยนผู้รับ",
       "request.claimed": "กดรับจากคิวทีม",
       "request.assigned": "มอบหมายงาน",
       "request.transferred": "โอนงาน",
@@ -2583,6 +2591,7 @@ export const messages = {
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    eventTeamQueue: "คิวทีม",
     eventTeamMoved: (from: string | null, to: string) =>
       from ? `ทีมผู้รับ: ${from} → ${to}` : `ทีมผู้รับ: ${to}`,
     /** `โอนงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */

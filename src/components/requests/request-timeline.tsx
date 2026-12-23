@@ -133,11 +133,12 @@ export function RequestTimeline({
         const title =
           stepName && event.type.startsWith("request.step")
             ? messages.requestDetail.eventWithStep(label, stepName)
-            : event.moved?.to
+            : event.moved && (event.moved.to || event.moved.from)
               ? messages.requestDetail.eventMoved(
                   label,
                   event.moved.from?.displayName ?? null,
-                  event.moved.to.displayName,
+                  event.moved.to?.displayName ??
+                    messages.requestDetail.eventTeamQueue,
                 )
               : label;
         const fromStatus =

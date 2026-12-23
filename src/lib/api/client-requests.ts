@@ -287,6 +287,24 @@ export function transferRequest(
   });
 }
 
+/**
+ * The requester sends it to somebody else (23 ธ.ค. 2569): while nobody has
+ * accepted it, or after it came back. A team alone queues it there.
+ */
+export function changeReceiver(
+  id: string,
+  input: {
+    receiver_user_id?: string;
+    receiver_org_unit_id?: string;
+    note?: string;
+  },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 /** The doing team says the work is finished. */
 /**
  * H2.2 ข้อ 3 — finishing the work, with the receiver's form if the type has one.
