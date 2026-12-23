@@ -4,20 +4,11 @@ import { useState } from "react";
 import { App, Input, Modal, Select, Space } from "antd";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
-import type { OpportunityLostReason, OpportunityStage } from "@/lib/api/types";
+import type { OpportunityLostReason } from "@/lib/api/types";
 
 const md = messages.sales.opportunities.detail;
 
-/** ขั้นที่ยังเปิดอยู่ — ตรงกับ `OPEN_OPPORTUNITY_STAGES` ฝั่ง backend. */
-export const OPEN_OPPORTUNITY_STAGES: OpportunityStage[] = [
-  "qualifying",
-  "proposing",
-  "negotiating",
-];
-
-export function isOpportunityOpen(stage: string): boolean {
-  return (OPEN_OPPORTUNITY_STAGES as string[]).includes(stage);
-}
+export { isOpportunityOpen } from "@/components/crm/opportunities/opportunity-stages";
 
 /**
  * ปิดแพ้ — เหตุผลมาตรฐานบังคับ (spec CRM). ใช้ร่วมกันระหว่างหน้ารายละเอียด

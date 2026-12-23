@@ -8,6 +8,7 @@ export type ContractKind = "standard" | "nda" | "msa" | "other";
 export type ContractStatus = "active" | "renewed" | "ended" | "cancelled";
 
 export interface ContractRow {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;
@@ -34,6 +35,7 @@ export interface ContractRow {
 export interface ContractDocument {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   textStatus: "extracted" | "empty" | "failed" | "not_pdf";

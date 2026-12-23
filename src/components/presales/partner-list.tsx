@@ -8,6 +8,7 @@ import Text from "antd/es/typography/Text";
 import type { PartnerList as PartnerListData } from "@/lib/api/presales";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const mp = messages.presales.partners;
 
@@ -66,7 +67,10 @@ export function PartnerList({ q, list }: { q: string; list: PartnerListData }) {
                 title: mp.name,
                 dataIndex: "name",
                 render: (name: string, row) => (
-                  <Link href={ROUTES.partnerDetail(row.code)}>{name}</Link>
+                  <>
+                    <Link href={ROUTES.partnerDetail(row.code)}>{name}</Link>
+                    <RunNo value={row.run_no} />
+                  </>
                 ),
               },
               {

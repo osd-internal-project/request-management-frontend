@@ -23,6 +23,7 @@ export interface LeaveBalance {
 }
 
 export interface Leave {
+  runNo: string | null;
   id: string;
   userId: string;
   leaveTypeId: string;

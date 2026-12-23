@@ -5,6 +5,7 @@ import { Alert, App, Button, Input, Modal, Space, Table } from "antd";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { period, type Leave } from "./leave-types";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.hr.leave;
 
@@ -67,7 +68,16 @@ export function LeaveApprovals() {
         scroll={{ x: 760 }}
         columns={[
           { title: m.person, dataIndex: "name" },
-          { title: m.type, dataIndex: "leaveType" },
+          {
+            title: m.type,
+            dataIndex: "leaveType",
+            render: (type: string, row) => (
+              <>
+                {type}
+                <RunNo value={row.runNo} />
+              </>
+            ),
+          },
           {
             title: m.dates,
             key: "dates",

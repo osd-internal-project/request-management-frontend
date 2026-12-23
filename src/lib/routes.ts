@@ -203,6 +203,8 @@ export const ROUTES = {
   adminCrm: `${HOME_PATH}/admin/crm`,
   /** Product Group / Sub Product ของ Lead. */
   adminProductGroups: `${HOME_PATH}/admin/product-groups`,
+  /** ขั้น (สถานะ) ของโอกาสการขาย. */
+  adminOpportunityStatuses: `${HOME_PATH}/admin/opportunity-statuses`,
 
   /** CD-92 — แดชบอร์ด Metabase ฝังผ่าน signed embed URL. */
   biDashboard: (key: string) => `${HOME_PATH}/bi/${key}`,
@@ -253,6 +255,7 @@ export const ROUTES = {
   /** เอกสารบริษัท — ระบบภายนอกดึงไปผ่าน External API. */
   adminDocuments: `${HOME_PATH}/admin/documents`,
   adminErpSync: `${HOME_PATH}/admin/erp-sync`,
+  adminMigration: `${HOME_PATH}/admin/migration`,
   /** REQ-02 — รูปแบบเลขรันของทุกชนิดเอกสาร. */
   adminRunNumbers: `${HOME_PATH}/admin/run-numbers`,
   /** CD-18 PM — โครงการ. */

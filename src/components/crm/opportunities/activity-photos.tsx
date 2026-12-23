@@ -7,6 +7,7 @@ import { CameraOutlined, DeleteOutlined } from "@ant-design/icons";
 import { appApi } from "@/lib/api/client";
 import type { ActivityPhoto } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const mp = messages.sales.opportunities.detail.photos;
 
@@ -101,29 +102,33 @@ export function ActivityPhotos({
     <div className="mt-1 flex flex-wrap items-center gap-2">
       <Image.PreviewGroup>
         {photos.map((photo) => (
-          <div key={photo.id} className="relative">
-            <Image
-              width={64}
-              height={64}
-              className="rounded object-cover"
-              src={activityPhotoUrl(opportunityId, activityId, photo.id)}
-              alt={photo.fileName}
-            />
-            {editable && photo.uploadedBy === currentUserId && (
-              <Popconfirm
-                title={mp.removeConfirm}
-                onConfirm={() => void remove(photo.id)}
-              >
-                <Button
-                  size="small"
-                  type="text"
-                  danger
-                  icon={<DeleteOutlined />}
-                  className="absolute! -top-2 -right-2 bg-white!"
-                  aria-label={mp.remove}
-                />
-              </Popconfirm>
-            )}
+          <div key={photo.id}>
+            <div className="relative w-16">
+              <Image
+                width={64}
+                height={64}
+                className="rounded object-cover"
+                src={activityPhotoUrl(opportunityId, activityId, photo.id)}
+                alt={photo.fileName}
+              />
+              {editable && photo.uploadedBy === currentUserId && (
+                <Popconfirm
+                  title={mp.removeConfirm}
+                  description={<FileLabel name={photo.fileName} value={photo.fileNo} />}
+                  onConfirm={() => void remove(photo.id)}
+                >
+                  <Button
+                    size="small"
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    className="absolute! -top-2 -right-2 bg-white!"
+                    aria-label={mp.remove}
+                  />
+                </Popconfirm>
+              )}
+            </div>
+            <FileNo value={photo.fileNo} />
           </div>
         ))}
       </Image.PreviewGroup>

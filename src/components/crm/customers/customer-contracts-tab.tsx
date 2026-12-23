@@ -22,6 +22,7 @@ import { appApi } from "@/lib/api/client";
 import type { CustomerContract } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.customers.contracts;
 
@@ -171,6 +172,7 @@ export function CustomerContractsTab({
                 <div>
                   <Text strong>{row.title}</Text>
                   <div className="text-xs text-gray-500">{row.contractNo}</div>
+                  <RunNo value={row.runNo} />
                 </div>
               ),
             },

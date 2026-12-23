@@ -620,6 +620,13 @@ export interface RequestEventRow {
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
   actor?: { displayName: string; employeeId?: string | null } | null;
+  /** A move of the work: who had it (null = a team's queue) and who has it now. */
+  moved?: {
+    from: { displayName: string } | null;
+    to: { displayName: string } | null;
+    /** The receiving team, when it changed with the move. */
+    team?: { from: string | null; to: string };
+  };
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */
@@ -802,6 +809,8 @@ export interface RequestAttachment {
   /** `pending://…` marks a row saved before file storage; it has no file. */
   storageKey: string;
   fileName: string;
+  /** `null` = แนบก่อนตั้งรูปแบบเลขไฟล์ */
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   deletedAt: string | null;
@@ -1207,6 +1216,7 @@ export interface CustomerContact {
 /** `GET /customers/:id` — the detail page, and later the 360° header card. */
 /** CD-70 — one contract in the customer's register. */
 export interface CustomerContract {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;
@@ -1344,8 +1354,17 @@ export type ActivityOutcome =
   "reached" | "no_answer" | "interested" | "not_interested";
 /** CD-85 — สี่อย่างที่ต้องรู้ก่อนเปิดดีล. */
 export type DiscoveryItem = "need" | "budget" | "decision_maker" | "timeframe";
-export type OpportunityStage =
-  "qualifying" | "proposing" | "negotiating" | "won" | "lost";
+/** รหัสขั้นจากรายการของบริษัท (`GET /opportunities/stages`); `won` / `lost` = ปิดแล้ว. */
+export type OpportunityStage = string;
+
+/** One stage of the opportunity pipeline — `code` is what `stage` keeps (ตั้งค่าสถานะโอกาสการขาย). */
+export interface OpportunityStageOption {
+  code: string;
+  label: string;
+  /** antd Tag colour name. */
+  color: string;
+  active: boolean;
+}
 
 export interface LeadRow {
   id: string;
@@ -1430,6 +1449,7 @@ export interface LeadActivity extends SalesActivity {
 export interface ActivityPhoto {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -1439,6 +1459,12 @@ export interface ActivityPhoto {
 /** CD-65 — `GET /opportunities/:id/activities`, รูปเดียวกับกิจกรรมของ Lead. */
 export interface OpportunityActivity extends SalesActivity {
   opportunityId: string;
+  /**
+   * `lead` = ลงไว้บน Lead ที่ดีลนี้แปลงมา — แถวยังเป็นของ Lead จึงแก้ผ่าน
+   * `leads/<leadId>/activities/<id>` และไม่มีรูปแนบ.
+   */
+  source?: "opportunity" | "lead";
+  leadId?: string;
   /** CD-75 — photos taken at the visit. */
   photos?: ActivityPhoto[];
 }
@@ -2048,6 +2074,8 @@ export interface CrmConfig {
   leadSources?: LeadSourceOption[];
   /** Product Group / Sub Product ของ Lead ตามลำดับที่แสดง. */
   leadProductGroups?: LeadProductGroupOption[];
+  /** ขั้นของโอกาสการขายตามลำดับที่แสดง. */
+  opportunityStages?: OpportunityStageOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */
@@ -2319,12 +2347,14 @@ export interface HandoverTechnicalPackage {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
   }[];
 }
 
 export interface SalesHandover {
+  runNo: string | null;
   id: string;
   opportunityId: string;
   status: SalesHandoverStatus;

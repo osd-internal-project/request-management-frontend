@@ -49,6 +49,8 @@ import { DemosCard } from "./demos-card";
 import { TorCard } from "./tor-card";
 import { SolutionQuotations } from "./solution-quotations";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { RunNo } from "@/components/ui/run-no";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const mp = messages.presales;
 
@@ -273,6 +275,7 @@ export function SolutionWorkspace({
               </Tag>
             )}
           </Title>
+          <RunNo value={solution.runNo} />
           <Space size="small" wrap className="text-xs">
             {solution.deal && (
               <Text type="secondary">
@@ -716,12 +719,16 @@ export function SolutionWorkspace({
           <ul className="m-0 list-none space-y-1 p-0">
             {version.files.map((file) => (
               <li key={file.id} className="flex items-center gap-2">
-                <FilePreviewLink
-                  href={`/api/app/${base}/files/${file.id}`}
-                  fileName={file.fileName}
-                  mimeType={file.mimeType}
-                  sizeBytes={file.sizeBytes}
-                />
+                <div>
+                  <FilePreviewLink
+                    href={`/api/app/${base}/files/${file.id}`}
+                    fileName={file.fileName}
+                    fileNo={file.fileNo}
+                    mimeType={file.mimeType}
+                    sizeBytes={file.sizeBytes}
+                  />
+                  <FileNo value={file.fileNo} />
+                </div>
                 <Text type="secondary" className="text-xs">
                   {fileSize(file.sizeBytes)} ·{" "}
                   {dayjs(file.uploadedAt).format("DD/MM/YY HH:mm")}
@@ -729,6 +736,7 @@ export function SolutionWorkspace({
                 {editable && (
                   <Popconfirm
                     title={mp.removeFile}
+                    description={<FileLabel name={file.fileName} value={file.fileNo} />}
                     onConfirm={() => void removeFile(file.id)}
                   >
                     <Button

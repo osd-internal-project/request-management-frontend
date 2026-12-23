@@ -14,6 +14,7 @@ import {
 import { hasStoredFile, type EditSide, type RequestAttachment } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileNo } from "@/components/ui/file-no";
 
 function fileSize(bytes: number): string {
   return bytes >= 1_048_576
@@ -43,6 +44,7 @@ export function RequestFileList({
   function remove(file: RequestAttachment) {
     void modal.confirm({
       title: m.edit.removeFileConfirm(file.fileName),
+      content: <FileNo value={file.fileNo} />,
       okText: m.edit.removeFile,
       okButtonProps: { danger: true },
       cancelText: m.edit.close,
@@ -75,11 +77,13 @@ export function RequestFileList({
                 fileName={entry.fileName}
                 mimeType={entry.mimeType}
                 sizeBytes={entry.sizeBytes}
+                fileNo={entry.fileNo}
               />
             ) : (
               entry.fileName
             )}{" "}
             <Text type="secondary">· {fileSize(entry.sizeBytes)}</Text>
+            <FileNo value={entry.fileNo} />
             {!hasStoredFile(entry) && (
               <Text type="secondary" className="block text-xs">
                 {m.noFile}
