@@ -22,6 +22,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { appApi } from "@/lib/api/client";
 import type { ProjectTestsView, TestItemView } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.tests;
 
@@ -302,6 +303,7 @@ export function ProjectTestsCard({
                         ({m.history(item.runs.length)})
                       </Text>
                     )}
+                    <FileNo value={latest.evidenceFileNo} />
                   </div>
                 )}
               </div>

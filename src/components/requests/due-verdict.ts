@@ -11,13 +11,20 @@ export interface Deadline {
   status?: string;
   completedAt?: string | null;
   /** `overrunMs` — working time past the budget, sent for a `breached` clock. */
-  slaClock?: { state: string; overrunMs?: number | null } | null;
+  slaClock?: {
+    state: string;
+    overrunMs?: number | null;
+    paused?: { budgetMs: number; remainingMs: number; started: boolean } | null;
+  } | null;
 }
 
 /** What the badge says, worked out apart from how it is drawn. */
 export type DueVerdict =
   | { kind: "none" }
   | { kind: "paused" }
+  | { kind: "waiting"; budgetMs: number }
+  | { kind: "paused_left"; leftMs: number }
+  | { kind: "paused_over"; overMs: number }
   | { kind: "on_time" }
   | { kind: "late"; workMs: number | null }
   | { kind: "late_workdays"; days: number }
@@ -50,7 +57,7 @@ export function workdaysLate(dueAt: string, completedAt: string): number {
  */
 export function dueVerdict(row: Deadline, now: number): DueVerdict {
   const clock = row.slaClock;
-  if (clock?.state === "paused") return { kind: "paused" };
+  if (clock?.state === "paused") return pausedVerdict(clock.paused);
   if (clock?.state === "met") return { kind: "on_time" };
   if (clock?.state === "breached") return { kind: "late", workMs: clock.overrunMs ?? null };
   if (clock?.state === "cancelled" || row.status === "cancelled" || !row.dueAt) {
@@ -65,4 +72,19 @@ export function dueVerdict(row: Deadline, now: number): DueVerdict {
 
   const due = Date.parse(row.dueAt);
   return due < now ? { kind: "overdue", byMs: now - due } : { kind: "due_in", inMs: due - now };
+}
+
+/**
+ * A stopped clock still shows what it owes, as Jira shows a paused SLA: green
+ * while budget is left, red once it ran out before the stop, grey before
+ * anyone picked the work up. No budget figure → the bare word.
+ */
+function pausedVerdict(
+  paused: { budgetMs: number; remainingMs: number; started: boolean } | null | undefined,
+): DueVerdict {
+  if (!paused) return { kind: "paused" };
+  if (!paused.started) return { kind: "waiting", budgetMs: paused.budgetMs };
+  return paused.remainingMs < 0
+    ? { kind: "paused_over", overMs: -paused.remainingMs }
+    : { kind: "paused_left", leftMs: paused.remainingMs };
 }

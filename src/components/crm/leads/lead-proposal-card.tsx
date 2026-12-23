@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Divider, Spin, Typography } from "antd";
-import { CheckCircleFilled, DownloadOutlined } from "@ant-design/icons";
+import { CheckCircleFilled, EyeOutlined } from "@ant-design/icons";
 import { appApi } from "@/lib/api/client";
 import type {
   AgentRecordDetail,
@@ -18,6 +18,8 @@ import {
   SelectedProductPicker,
   type ProductOption,
 } from "./selected-product-picker";
+import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileNo } from "@/components/ui/file-no";
 
 const { Text } = Typography;
 const mp = messages.sales.leads.proposal;
@@ -223,14 +225,18 @@ export function LeadProposalCard({
               <Text strong className="text-xs">
                 {mp.ready}
               </Text>
-              <a
+              <FilePreviewLink
                 href={`/api/app/leads/${leadId}/files/${latest.id}`}
+                fileName={latest.file_name}
+                fileNo={latest.file_no}
+                mimeType={latest.mime_type}
+                sizeBytes={latest.size_bytes}
                 className="block truncate text-sm"
-                title={latest.file_name}
               >
-                <DownloadOutlined className="mr-1" />
+                <EyeOutlined className="mr-1" />
                 {latest.file_name}
-              </a>
+              </FilePreviewLink>
+              <FileNo value={latest.file_no} />
               <Text type="secondary" className="text-xs">
                 {new Date(latest.uploaded_at).toLocaleString("th-TH", {
                   day: "numeric",

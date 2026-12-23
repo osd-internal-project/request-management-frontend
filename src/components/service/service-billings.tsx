@@ -9,6 +9,7 @@ import type { ServiceBilling } from "@/lib/api/service";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { ErpBillingState } from "./service-billing-card";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.service.assets.billing;
 
@@ -91,6 +92,12 @@ export function ServiceBillings() {
             title: m.columns.reference,
             dataIndex: "reference",
             width: 200,
+            render: (reference: string, row) => (
+              <>
+                {reference}
+                <RunNo value={row.runNo} />
+              </>
+            ),
           },
           {
             title: m.columns.request,

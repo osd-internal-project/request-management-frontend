@@ -8,12 +8,13 @@ import {
   closeRequest,
   completeRequest,
   decideCase,
+  getReturnReasons,
   receiveRequest,
   resumeRequest,
   returnRequest,
 } from "@/lib/api/client-requests";
 import { ReasonDialog, type ReasonAction } from "@/components/requests/reason-dialog";
-import type { RequestRow } from "@/lib/api/types";
+import type { CodedLabel, RequestRow } from "@/lib/api/types";
 import type { Session } from "@/lib/session-shape";
 import { offeredActions } from "@/components/requests/action-permissions";
 import { messages } from "@/lib/messages";
@@ -79,6 +80,7 @@ export function RequestRowActions({
   const router = useRouter();
   const [busy, setBusy] = useState<RowAction | null>(null);
   const [asking, setAsking] = useState<RowAction | null>(null);
+  const [reasons, setReasons] = useState<readonly CodedLabel[]>([]);
 
   const allowed = offeredActions(row.available_actions, session);
   const offered = ROW_ACTIONS.filter((action) => allowed.has(action));
@@ -131,13 +133,37 @@ export function RequestRowActions({
         return run(action, () => decideCase(caseId, { decision: "return", note }));
       case "return":
         return run(action, () =>
-          returnRequest(row.id, { reason_code: reasonCode ?? "", note }),
+          returnRequest(row.id, { reason_code: reasonCode, note }),
         );
       case "close":
         return run(action, () => closeRequest(row.id, note || undefined));
       case "cancel":
         return run(action, () => cancelRequest(row.id, { reason: note }));
     }
+  }
+
+  /**
+   * Opens the reason dialog. `return` first fetches the type's bounce causes —
+   * a row does not carry them — so the picker shows when the type has a list
+   * and stays hidden (remark only) when it does not.
+   */
+  async function ask(action: RowAction) {
+    if (action !== "return") {
+      setAsking(action);
+      return;
+    }
+
+    setBusy(action);
+    const result = await getReturnReasons(row.id);
+    setBusy(null);
+
+    if (!result.ok) {
+      void message.error(result.message ?? messages.common.loadError);
+      return;
+    }
+
+    setReasons(result.data);
+    setAsking(action);
   }
 
   return (
@@ -159,7 +185,7 @@ export function RequestRowActions({
             onClick={() =>
               IMMEDIATE.has(action)
                 ? void perform(action, "")
-                : setAsking(action)
+                : void ask(action)
             }
           >
             {LABEL_FOR[action]}
@@ -170,7 +196,7 @@ export function RequestRowActions({
       <ReasonDialog
         action={asking ? (DIALOG_ACTION[asking] ?? null) : null}
         busy={busy !== null}
-        reasons={[]}
+        reasons={reasons}
         returnToRequester={asking === "return"}
         onCancel={() => setAsking(null)}
         onConfirm={async (note, reasonCode) => {

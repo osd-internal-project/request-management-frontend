@@ -74,6 +74,8 @@ export const CORE_SERVICE_PREFIXES = [
   // Find Lead jobs handed to Vuvagent, and their live status stream
   "/agent-records",
   "/opportunities",
+  // แดชบอร์ดงานขายบน Lead
+  "/lead-dashboards",
   "/quotations",
   "/sale-orders",
   "/handovers",
@@ -142,6 +144,7 @@ export const CORE_SERVICE_PREFIXES = [
   "/target-accounts",
   "/keeper",
   "/products",
+  "/profile",
   "/notifications",
   // D-Callcenter softphone — SIP lines + call log
   "/softphone",
@@ -175,6 +178,7 @@ export const CORE_SERVICE_PREFIXES = [
   "/admin/holiday-calendars",
   "/admin/notification-templates",
   "/admin/notification-rules",
+  "/admin/notification-email",
 ];
 
 /**
@@ -247,11 +251,19 @@ export const PKCE_TTL_SECONDS = 600;
  *
  * This is the `maxAge` of both auth cookies, rewritten on every successful
  * refresh, so it slides forward while the user is working. That is what makes
- * it a real timeout rather than a courtesy: fifteen minutes with no refresh and
+ * it a real timeout rather than a courtesy: a full window with no refresh and
  * the browser drops the cookies itself, whether or not our JavaScript ran.
+ *
+ * Sixty minutes, not the original fifteen: users read long requests, sit on
+ * the softphone page or work in another app between steps, and fifteen minutes
+ * signed them out mid-task often enough to read as a bug (21 Dec 2026). Set
+ * `SESSION_IDLE_TIMEOUT_SECONDS` per deployment to change it. Keycloak's SSO
+ * Session Idle only has to outlast the refresh interval (renewal continues
+ * while the user is inside this window); SSO Session Max still ends every
+ * session at its own limit.
  */
 export const SESSION_IDLE_TIMEOUT_SECONDS = Number(
-  process.env.SESSION_IDLE_TIMEOUT_SECONDS ?? 15 * 60,
+  process.env.SESSION_IDLE_TIMEOUT_SECONDS ?? 60 * 60,
 );
 
 /** How often `SessionKeeper` renews the tokens while the user is active. */

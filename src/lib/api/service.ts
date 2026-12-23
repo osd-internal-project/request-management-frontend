@@ -183,6 +183,7 @@ export interface OnCallDispatch {
 
 /** CD-242 — a billed service job's charge, and where it stands in SAP. */
 export interface ServiceBilling {
+  runNo: string | null;
   id: string;
   workOrderId: string;
   requestId: string;
@@ -335,6 +336,7 @@ export interface StockRow {
 
 /** CD-245 — a faulty unit sent back to its supplier. */
 export interface ServiceClaim {
+  runNo: string | null;
   id: string;
   workOrderId: string | null;
   requestId: string | null;

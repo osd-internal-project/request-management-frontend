@@ -44,6 +44,7 @@ import { LeadFilesCard } from "./lead-files-card";
 import { LeadFocusCard } from "./lead-focus-card";
 import { LeadProposalCard } from "./lead-proposal-card";
 import { LeadQuoteItemsCard } from "./lead-quote-items-card";
+import { leadSourceLabel, useLeadSources } from "./lead-sources";
 import {
   ConvertLeadModal,
   DisqualifyLeadModal,
@@ -145,6 +146,7 @@ export function LeadDetailView({
   agentRights: AgentRights;
 }) {
   const router = useRouter();
+  const sources = useLeadSources();
   const { message } = App.useApp();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -296,7 +298,9 @@ export function LeadDetailView({
               {m.status[lead.status] ?? lead.status}
             </Tag>
             {lead.sourceCode && (
-              <Tag bordered={false}>{md.sourceLabel(lead.sourceCode)}</Tag>
+              <Tag variant="filled">
+                {md.sourceLabel(leadSourceLabel(sources, lead.sourceCode))}
+              </Tag>
             )}
             {lead.campaign && (
               <Link href={`${ROUTES.leads}?campaign_id=${lead.campaign.id}`}>
@@ -343,7 +347,7 @@ export function LeadDetailView({
       <Card size="small">
         <Steps
           size="small"
-          progressDot
+          type="dot"
           current={disqualified ? PIPELINE.length : currentStep}
           status={lead.status === "converted" ? "finish" : "process"}
           onChange={editable && !busy ? onStep : undefined}
@@ -400,7 +404,7 @@ export function LeadDetailView({
                   </Text>
                 )}
                 {lead.contactIsDecisionMaker && (
-                  <Tag color="blue" bordered={false} className="mt-1 text-xs">
+                  <Tag color="blue" variant="filled" className="mt-1 text-xs">
                     {md.contactCard.decisionMaker}
                   </Tag>
                 )}
@@ -545,7 +549,10 @@ export function LeadDetailView({
                         {dash(lead.owner?.displayName)}
                       </Descriptions.Item>
                       <Descriptions.Item label={m.columns.source}>
-                        {dash(lead.sourceCode)}
+                        {dash(
+                          lead.sourceCode &&
+                            leadSourceLabel(sources, lead.sourceCode),
+                        )}
                       </Descriptions.Item>
                       {lead.sourceDetail && (
                         <Descriptions.Item label={md.fields.sourceDetail}>

@@ -22,10 +22,12 @@ import {
 import Text from "antd/es/typography/Text";
 import { LetterheadSettings } from "@/components/admin/letterhead-settings";
 import { adminApi } from "@/lib/api/client";
+import { PresalesProjectTypes } from "@/components/admin/presales-project-types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { ProductPicker } from "@/components/crm/quotations/product-picker";
 import { SearchSelect } from "@/components/ui/search-select";
+import { resetLeadSources } from "@/components/crm/leads/lead-sources";
 import { WORK_TYPES } from "@/lib/api/pricing/client";
 import type {
   CrmConfig,
@@ -33,6 +35,7 @@ import type {
   HandoverChecklistItem,
   OrgUnitShape,
   KycProductRule,
+  LeadSourceOption,
   SegmentDimension,
   SegmentValue,
   TradeTermStandard,
@@ -99,6 +102,7 @@ export function CrmAdmin({
       <KycProductSection rows={kycProducts} onCall={call} />
       <ConfigSection config={config} onCall={call} people={people} />
       <CustomerApprovalSection config={config} onCall={call} />
+      <LeadSourcesSection sources={config.leadSources ?? []} onCall={call} />
       <TradeTermsSection terms={tradeTerms} onCall={call} />
       <HandoverSection
         config={config}
@@ -108,6 +112,8 @@ export function CrmAdmin({
       />
       <SmartHandoffSection config={config} teams={teams} onCall={call} />
       <KycSection config={config} entries={kycWatchlist} onCall={call} />
+      {/* CD-297 — ประเภทโครงการของคำขอ Pre-Sales */}
+      <PresalesProjectTypes />
       <LetterheadSettings config={config} onCall={call} />
     </div>
   );
@@ -1240,6 +1246,172 @@ function KycProductSection({
  * removed here is deactivated on the server, never deleted, because rounds
  * recorded against it keep their own copy of the standard.
  */
+/** A code from what was typed as the name: "Partner (end user)" → `partner-end-user`. */
+function sourceCodeOf(label: string) {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+/**
+ * ตัวเลือก "แหล่งที่มา" ของ Lead — the whole list is saved at once, in this
+ * order. A saved row's code is what Leads already hold, so it is not edited.
+ */
+function LeadSourcesSection({
+  sources,
+  onCall,
+}: {
+  sources: LeadSourceOption[];
+  onCall: (path: string, method: string, body?: unknown) => Promise<boolean>;
+}) {
+  const [rows, setRows] = useState(
+    sources.map((source) => ({ ...source, saved: true, codeTyped: true })),
+  );
+  const [busy, setBusy] = useState(false);
+
+  function update(index: number, patch: Partial<(typeof rows)[number]>) {
+    setRows((list) =>
+      list.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function move(index: number, by: -1 | 1) {
+    setRows((list) => {
+      const target = index + by;
+      if (target < 0 || target >= list.length) return list;
+      const next = [...list];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  async function save() {
+    setBusy(true);
+    const kept = rows.filter((row) => row.label.trim() || row.code.trim());
+    const ok = await onCall("config", "PATCH", {
+      lead_sources: kept.map((row) => ({
+        code: row.code.trim(),
+        label: row.label.trim(),
+        active: row.active,
+      })),
+    });
+    if (ok) {
+      resetLeadSources();
+      setRows(kept.map((row) => ({ ...row, saved: true, codeTyped: true })));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <Card size="small" title={m.sectionLeadSources}>
+      <Text type="secondary" className="mb-3 block text-xs">
+        {m.leadSourcesHint}
+      </Text>
+      <div className="space-y-2">
+        {rows.map((row, index) => (
+          <div key={index} className="flex flex-wrap items-center gap-2">
+            <Input
+              style={{ width: 240 }}
+              placeholder={m.leadSourceLabel}
+              maxLength={100}
+              value={row.label}
+              onChange={(e) =>
+                update(index, {
+                  label: e.target.value,
+                  // a new row's code follows its name until the code is typed
+                  ...(row.codeTyped
+                    ? {}
+                    : { code: sourceCodeOf(e.target.value) }),
+                })
+              }
+            />
+            <Input
+              style={{ width: 200 }}
+              placeholder={m.leadSourceCode}
+              maxLength={64}
+              disabled={row.saved}
+              value={row.code}
+              onChange={(e) =>
+                update(index, {
+                  code: e.target.value.toLowerCase(),
+                  codeTyped: true,
+                })
+              }
+            />
+            <Switch
+              size="small"
+              checked={row.active}
+              aria-label={m.leadSourceActive}
+              onChange={(active) => update(index, { active })}
+            />
+            <Text type="secondary" className="text-xs">
+              {m.leadSourceActive}
+            </Text>
+            <Button
+              type="text"
+              size="small"
+              aria-label={m.leadSourceMoveUp}
+              disabled={index === 0}
+              onClick={() => move(index, -1)}
+            >
+              ↑
+            </Button>
+            <Button
+              type="text"
+              size="small"
+              aria-label={m.leadSourceMoveDown}
+              disabled={index === rows.length - 1}
+              onClick={() => move(index, 1)}
+            >
+              ↓
+            </Button>
+            <Button
+              type="text"
+              size="small"
+              danger
+              aria-label={m.leadSourceRemove}
+              onClick={() =>
+                setRows((list) => list.filter((_, i) => i !== index))
+              }
+            >
+              ✕
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Space className="mt-3">
+        <Button
+          size="small"
+          onClick={() =>
+            setRows((list) => [
+              ...list,
+              {
+                code: "",
+                label: "",
+                active: true,
+                saved: false,
+                codeTyped: false,
+              },
+            ])
+          }
+        >
+          {m.leadSourceAdd}
+        </Button>
+        <Button
+          type="primary"
+          size="small"
+          loading={busy}
+          onClick={() => void save()}
+        >
+          {m.leadSourceSave}
+        </Button>
+      </Space>
+    </Card>
+  );
+}
+
 function TradeTermsSection({
   terms,
   onCall,

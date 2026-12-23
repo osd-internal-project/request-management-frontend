@@ -22,6 +22,7 @@ import {
   type PendingTimesheet,
   type TimesheetWeek,
 } from "./timesheet-types";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.hr.timesheet;
 
@@ -118,8 +119,12 @@ export function TimesheetApprovals() {
           {
             title: m.week,
             dataIndex: "weekStart",
-            render: (start: string) =>
-              `${dayLabel(start)} – ${dayLabel(shiftDay(start, 6))}`,
+            render: (start: string, row) => (
+              <>
+                {`${dayLabel(start)} – ${dayLabel(shiftDay(start, 6))}`}
+                <RunNo value={row.runNo} />
+              </>
+            ),
           },
           { title: m.hours, dataIndex: "hours", align: "right" },
           {

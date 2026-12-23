@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const back = (result: string) =>
     NextResponse.redirect(
       new URL(
-        `${ROUTES.myLine}?line=${encodeURIComponent(result)}`,
+        `${ROUTES.myProfile}?line=${encodeURIComponent(result)}`,
         appOrigin(request),
       ),
     );

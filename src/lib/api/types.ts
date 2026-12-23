@@ -180,6 +180,7 @@ export interface OrgMember {
   id: string;
   username: string;
   displayName: string;
+  employeeId: string | null;
   firstName?: string;
   lastName?: string;
   roles: { id: string; code: string; name: string; source: string }[];
@@ -220,6 +221,8 @@ export interface FormSchemaProperty {
   "x-sensitive"?: boolean;
   /** A long answer; rendered as a textarea rather than a single line. */
   "x-multiline"?: boolean;
+  /** Share of a form row, set on A2. Read through `fieldWidthOf`; absent = the screen's default. */
+  "x-width"?: FieldWidth;
   /** Picks from a master list instead of free text — `cost_centers` today. */
   "x-options-source"?: string;
   /** Another module reads this field (`disbursement.purpose`); the form editor shows it. */
@@ -265,6 +268,26 @@ export function isSensitiveField(property: FormSchemaProperty): boolean {
 
 export function isMultilineField(property: FormSchemaProperty): boolean {
   return property["x-multiline"] ?? property.multiline ?? false;
+}
+
+export const FIELD_WIDTHS = ["third", "half", "full"] as const;
+export type FieldWidth = (typeof FIELD_WIDTHS)[number];
+
+/**
+ * The width an admin set, else the screen's own default.
+ *
+ * A long answer and a table take the whole row when unset — neither fits a
+ * column — and everything else takes `fallback`, which differs per screen
+ * (half on a form, a third on the read-only detail).
+ */
+export function fieldWidthOf(
+  property: FormSchemaProperty,
+  fallback: FieldWidth,
+): FieldWidth {
+  const set = property["x-width"];
+  if (set && FIELD_WIDTHS.includes(set)) return set;
+  if (isMultilineField(property) || property.type === "array") return "full";
+  return fallback;
 }
 
 /** What a field is, for editing and rendering. Mirrors `typeOf` in core-service `form-schema.ts`. */
@@ -348,6 +371,8 @@ export interface RequestType {
   id?: string;
   code: string;
   name: string;
+  /** What the type is for, written on A2. Plain text; null or absent = none. */
+  description?: string | null;
   /** CD-67 — set = a case type: severity required, clocks from these targets. */
   severityTargets?: SeverityTargets | null;
   /**
@@ -381,12 +406,18 @@ export interface RequestType {
   slaHours?: number | null;
   /** How much of the clock counts — see `SlaCoverage` on the backend. */
   slaCoverage?: SlaCoverage;
+  /** When the clock starts counting — see `SlaStart` on the backend. */
+  slaStartsAt?: SlaStart;
+  /** A request sent to the team alone: queue it (POOL) or pick a member (AUTO). */
+  receiveMode?: ReceiveMode;
+  /** Hours before the deadline the holder is warned; null = 4. */
+  slaWarnHours?: number | null;
   /**
    * Groups allowed to raise this type, each covering its subtree.
    * **Empty means every group may** — that is the default, not "nobody".
    */
   eligibleUnits?: { orgUnitId: string }[];
-  /** REQ-03 — whether ยื่นคำขอ demands an `อ้างอิงโอกาสการขาย` for this type. */
+  /** REQ-03 — whether ยื่นคำขอ demands a `รหัสอ้างอิง` for this type. */
   refRequired?: boolean;
   /** Child types the receiver raises under a request of this type. */
   subRequestTypes?: SubRequestTypeRule[];
@@ -549,6 +580,9 @@ export interface HolidayCalendarRow {
   name: string;
   workdayStartMinute: number;
   workdayEndMinute: number;
+  /** Lunch break inside the window; null = none. */
+  breakStartMinute?: number | null;
+  breakEndMinute?: number | null;
   workingWeekdays: number[];
   holidays: string[];
 }
@@ -557,6 +591,15 @@ export interface HolidayCalendarRow {
 export const SLA_COVERAGES = ["H24X7", "H8X7", "H8X5"] as const;
 
 export type SlaCoverage = (typeof SLA_COVERAGES)[number];
+
+/** When the work clock starts: at ยื่น, or at the first รับ/มอบหมาย (the backend default). */
+export const SLA_STARTS = ["SUBMIT", "RECEIVE"] as const;
+
+export type SlaStart = (typeof SLA_STARTS)[number];
+
+/** 17 ธ.ค. 2569 — mirrors `ReceiveMode` on the backend. */
+export const RECEIVE_MODES = ["POOL", "AUTO"] as const;
+export type ReceiveMode = (typeof RECEIVE_MODES)[number];
 
 /**
  * REQ-07 — one line of the append-only timeline.
@@ -576,7 +619,7 @@ export interface RequestEventRow {
   data: Record<string, unknown> | null;
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
-  actor?: { displayName: string } | null;
+  actor?: { displayName: string; employeeId?: string | null } | null;
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */
@@ -597,7 +640,7 @@ export interface RequestDetailStep {
    * without its reason sends them hunting in the other column.
    */
   note: string | null;
-  approver: { displayName: string } | null;
+  approver: { displayName: string; employeeId?: string | null } | null;
   /** `any`: one candidate decides; `all`: every candidate approves. */
   mode?: "any" | "all";
   /** `reject_or_return` lets an approval go without a note. */
@@ -612,7 +655,7 @@ export interface RequestComment {
   id: string;
   body: string;
   createdAt: string;
-  author: { displayName: string } | null;
+  author: { displayName: string; employeeId?: string | null } | null;
 }
 
 /** One node of the สายคำขอ panel. */
@@ -658,6 +701,8 @@ export interface RequestTree {
 export interface RequestPerson {
   id: string;
   displayName: string;
+  /** HR's staff number, e.g. `EMP-094`; null for accounts without one. */
+  employeeId?: string | null;
   position: string | null;
   email: string | null;
   extension: string | null;
@@ -708,6 +753,8 @@ export interface RequestDetail extends Omit<
    * the rules it was raised under, not by whatever an admin saved since.
    */
   typeSnapshot?: {
+    /** What this type of request means, as the admin worded it at submit. */
+    description?: string | null;
     requiredDocs?: RequiredDoc[];
     returnReasonCodes?: CodedLabel[];
     /** REQ-01: what finishing this request requires, fixed at submit. */
@@ -738,6 +785,10 @@ export interface RequestDetail extends Omit<
   stepRuns?: RequestStepRun[];
   /** Where `advance` may go from the current step; null without a flow. */
   flow_moves?: FlowMoves | null;
+  /** Sent back as `expected_updated_at` so a save over someone else's answers `REQ_STALE`. */
+  updatedAt?: string;
+  /** Who may edit which side now, from the rules the save routes run. */
+  edit_rules?: EditRules;
   attachments?: RequestAttachment[];
   events?: RequestEventRow[];
   comments?: RequestComment[];
@@ -751,9 +802,45 @@ export interface RequestAttachment {
   /** `pending://…` marks a row saved before file storage; it has no file. */
   storageKey: string;
   fileName: string;
+  /** `null` = แนบก่อนตั้งรูปแบบเลขไฟล์ */
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   deletedAt: string | null;
+  /** Splits the requester's documents from the work's files on the detail page. */
+  uploadedById?: string | null;
+}
+
+/** Why a field keeps its submitted value: another module reads it, a ladder tests it, or it is computed. */
+export type LockReason = "bound" | "approval_condition" | "computed";
+
+export interface EditRules {
+  requester_can_edit: boolean;
+  receiver_can_edit: boolean;
+  /** Filled only while the requester edits a request already sent. */
+  locked_fields: Record<string, LockReason>;
+}
+
+/** Whose data an edit touched: the request's (form, documents) or the work's. */
+export type EditSide = "requester" | "receiver";
+
+/** One changed answer in a `request.edited` event; a sensitive one carries no values. */
+export interface FieldChange {
+  field: string;
+  title: string;
+  before?: unknown;
+  after?: unknown;
+  sensitive?: true;
+}
+
+/** `RequestEvent.data` of `request.edited`. */
+export interface RequestEditData {
+  side: EditSide;
+  /** The request's status when it was edited. */
+  status: string;
+  fields?: FieldChange[];
+  files_added?: string[];
+  files_removed?: string[];
 }
 
 /**
@@ -775,7 +862,24 @@ export interface ChainPreview {
     display_name: string | null;
     /** Everyone who could decide it; any one of them is enough. */
     candidate_user_ids: string[];
+    /** Only on a level of a v2 flow's approval step: which step it belongs to. */
+    step_code?: string;
+    step_name?: string;
   }[];
+}
+
+/**
+ * APV-02 for a type on a v2 flow — its approval steps, with who decides each.
+ *
+ * Such a type routes off no matrix: the ladders sit on the flow's steps, so
+ * `ChainPreview` asked by subject cannot see them. Split where the work first
+ * reaches the receiving side, which is how หน้าที่ 3 lays the route out.
+ */
+export interface FlowChainPreview {
+  /** False: no v2 flow, and the matrix ladders are what route this type. */
+  flow_v2: boolean;
+  before_work: ChainPreview["steps"];
+  after_work: ChainPreview["steps"];
 }
 
 /**
@@ -787,7 +891,7 @@ export interface RequestRow {
   requestNo: string | null;
   typeCode: string;
   /** Who raised it — only the scope-wide list has a use for this. */
-  requester?: { id: string; displayName: string };
+  requester?: { id: string; displayName: string; employeeId?: string | null };
   /**
    * Who the ticket was handed to, and who is carrying it now.
    *
@@ -795,8 +899,8 @@ export interface RequestRow {
    * not declared here, so the column that should have shown them read `—`
    * while the answer sat unread in the response.
    */
-  receiver?: { id: string; displayName: string } | null;
-  assignee?: { id: string; displayName: string } | null;
+  receiver?: { id: string; displayName: string; employeeId?: string | null } | null;
+  assignee?: { id: string; displayName: string; employeeId?: string | null } | null;
   refType: string | null;
   refId: string | null;
   status: string;
@@ -815,6 +919,8 @@ export interface RequestRow {
     breachedAt?: string | null;
     /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
     overrunMs?: number | null;
+    /** Set for a `paused` clock with an hour budget; `remainingMs` < 0 once past it. */
+    paused?: { budgetMs: number; remainingMs: number; started: boolean } | null;
     /** CD-67 — the response clock, cases only. */
     responseDueAt?: string | null;
     respondedAt?: string | null;
@@ -911,6 +1017,8 @@ export interface MatrixLevelOptions {
   noteRequired?: "always" | "reject_or_return";
   condition?: FlowCondition;
   slaHours?: number;
+  /** ส่งอนุมัติผ่าน LINE: the `approval.line` workflow trigger; absent = no LINE card. */
+  line?: { workflowTriggerId: string };
 }
 
 export type MatrixLevel = MatrixLevelOptions &
@@ -1101,6 +1209,7 @@ export interface CustomerContact {
 /** `GET /customers/:id` — the detail page, and later the 360° header card. */
 /** CD-70 — one contract in the customer's register. */
 export interface CustomerContract {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;
@@ -1324,6 +1433,7 @@ export interface LeadActivity extends SalesActivity {
 export interface ActivityPhoto {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -1333,6 +1443,12 @@ export interface ActivityPhoto {
 /** CD-65 — `GET /opportunities/:id/activities`, รูปเดียวกับกิจกรรมของ Lead. */
 export interface OpportunityActivity extends SalesActivity {
   opportunityId: string;
+  /**
+   * `lead` = ลงไว้บน Lead ที่ดีลนี้แปลงมา — แถวยังเป็นของ Lead จึงแก้ผ่าน
+   * `leads/<leadId>/activities/<id>` และไม่มีรูปแนบ.
+   */
+  source?: "opportunity" | "lead";
+  leadId?: string;
   /** CD-75 — photos taken at the visit. */
   photos?: ActivityPhoto[];
 }
@@ -1824,6 +1940,30 @@ export interface SegmentValue {
   sortOrder: number;
 }
 
+/** One choice of a Lead's แหล่งที่มา — `code` is what `sourceCode` keeps (ตั้งค่า CRM). */
+export interface LeadSourceOption {
+  code: string;
+  label: string;
+  active: boolean;
+}
+
+/** One Sub Product of a Lead's Product Group — a Lead keeps the `name`. */
+export interface LeadSubProductOption {
+  name: string;
+  active: boolean;
+}
+
+/**
+ * One choice of a Lead's Product Group (ตั้งค่า Product Group). A `solution`
+ * group has no Sub Products of its own: the Lead picks several from all groups.
+ */
+export interface LeadProductGroupOption {
+  name: string;
+  active: boolean;
+  solution: boolean;
+  subProducts: LeadSubProductOption[];
+}
+
 /** CM-02/03 per-company configuration. */
 export interface CrmConfig {
   dedupThreshold: number;
@@ -1914,6 +2054,10 @@ export interface CrmConfig {
   discoveryRequired?: boolean;
   /** CD-86 — ไม่ได้ติดต่อลูกค้าเดิมเกินกี่วันนับเป็นความเสี่ยง. */
   healthNoContactDays?: number;
+  /** ตัวเลือกแหล่งที่มาของ Lead ตามลำดับที่แสดง. */
+  leadSources?: LeadSourceOption[];
+  /** Product Group / Sub Product ของ Lead ตามลำดับที่แสดง. */
+  leadProductGroups?: LeadProductGroupOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */
@@ -1970,6 +2114,9 @@ export interface NotificationPreferences {
   /** CD-51 — the Teams switch; `teams_available` false = no Teams channel. */
   teams: boolean;
   teams_available: boolean;
+  /** 18 ธ.ค. 2569 — approval cards in LINE; works only while `line_linked`. */
+  line_approval: boolean;
+  line_linked: boolean;
   /** CD-52 — Bangkok hour the daily digest goes out, working days. */
   digest_hour: number;
   categories: {
@@ -2182,12 +2329,14 @@ export interface HandoverTechnicalPackage {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
   }[];
 }
 
 export interface SalesHandover {
+  runNo: string | null;
   id: string;
   opportunityId: string;
   status: SalesHandoverStatus;

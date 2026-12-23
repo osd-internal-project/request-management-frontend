@@ -10,6 +10,7 @@ import {
   saveStepForm,
   uploadAttachment,
 } from "@/lib/api/client-requests";
+import { FIELD_GRID } from "@/components/requests/field-grid";
 import { FilePickButton, SchemaField } from "@/components/requests/request-form";
 import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import {
@@ -22,6 +23,8 @@ import {
   type RequestTreeNode,
 } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileNo } from "@/components/ui/file-no";
 
 const t = messages.requestDetail.flow;
 
@@ -123,9 +126,17 @@ export function CurrentStepCard({
                   {isRequiredDoc(doc) && !attached && <Tag color="orange">{t.docMissing}</Tag>}
                   {attached ? (
                     <>
-                      <a href={attachmentFileUrl(attached.requestId, attached.id)} className="text-xs">
-                        {attached.fileName}
-                      </a>
+                      <div className="min-w-0">
+                        <FilePreviewLink
+                          href={attachmentFileUrl(attached.requestId, attached.id)}
+                          fileName={attached.fileName}
+                          fileNo={attached.fileNo}
+                          mimeType={attached.mimeType}
+                          sizeBytes={attached.sizeBytes}
+                          className="text-xs"
+                        />
+                        <FileNo value={attached.fileNo} />
+                      </div>
                       {canEdit && (
                         <Button
                           size="small"
@@ -160,7 +171,7 @@ export function CurrentStepCard({
               {t.stepForm}
             </Text>
             <ConfigProvider componentDisabled={!canEdit}>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+              <div className={FIELD_GRID}>
                 {fields.map(([name, property]) => (
                   <SchemaField
                     key={name}

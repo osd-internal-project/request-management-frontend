@@ -29,6 +29,7 @@ import { SALES_AXES } from "@/lib/api/campaigns/axes";
 import { CampaignPlanDrawer } from "./campaign-plan";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.campaigns;
 
@@ -234,6 +235,7 @@ export function CampaignList({
                       {row.code}
                       {row.channel && ` · ${row.channel}`}
                     </Text>
+                    <RunNo value={row.run_no} />
                     {(row.sales_axis || row.receiving_org_unit) && (
                       <div className="text-xs">
                         {row.sales_axis && (

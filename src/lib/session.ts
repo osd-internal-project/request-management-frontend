@@ -8,7 +8,23 @@ import {
   companyHeader,
   USER_SERVICE_URL,
 } from "./backend";
-import { SUSPENDED_LOGOUT_PATH } from "./routes";
+import {
+  IDENTITY_CONFLICT_LOGOUT_PATH,
+  SUSPENDED_LOGOUT_PATH,
+} from "./routes";
+
+/**
+ * `/auth/me` could not be answered — the backend is down, restarting, or
+ * failed on its side. Thrown rather than returned as null: null sends the
+ * browser to logout, which ends the Keycloak session of someone whose session
+ * was fine. `app/error.tsx` catches it and offers a retry instead.
+ */
+export class SessionUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`Session lookup unavailable: ${detail}`);
+    this.name = "SessionUnavailableError";
+  }
+}
 
 
 /**
@@ -17,7 +33,8 @@ import { SUSPENDED_LOGOUT_PATH } from "./routes";
  * Server-side only, and called once per render rather than per component —
  * ROLE-06 has the frontend fetch this once after login and compose the menu
  * from it. Returns null when there is no usable session, so callers redirect
- * rather than render a half-broken shell.
+ * rather than render a half-broken shell. Throws `SessionUnavailableError` when
+ * the backend could not say either way — that is not a reason to sign out.
  */
 export async function getSession(): Promise<Session | null> {
   const store = await cookies();
@@ -57,14 +74,30 @@ async function fetchMe(
       // has to disappear here within one token lifetime (ROLE-03).
       cache: "no-store",
     });
-  } catch {
-    return null;
+  } catch (error) {
+    // The BFF could not reach user-service at all.
+    throw new SessionUnavailableError(
+      error instanceof Error ? error.message : "fetch failed",
+    );
   }
 
   // Signing in again cannot help a suspended account, so say why instead of
   // sending the browser back to Keycloak. Outside the try: redirect() throws.
   if (response.status === 403 && (await errorCodeOf(response)) === "USER_SUSPENDED") {
     redirect(SUSPENDED_LOGOUT_PATH);
+  }
+
+  // Keycloak accepted the person but this app could not open their account.
+  // Bouncing through Keycloak again would repeat it with nothing on screen.
+  if (response.status === 409 && (await errorCodeOf(response)) === "USER_IDENTITY_CONFLICT") {
+    redirect(IDENTITY_CONFLICT_LOGOUT_PATH);
+  }
+  // A 5xx used to go through logout to the account-error page (cfbdf76). That
+  // also fired on every restart or database blip, ending working sessions. The
+  // error page now says the same thing — try again, then tell an admin —
+  // without signing anyone out.
+  if (response.status >= 500) {
+    throw new SessionUnavailableError(`HTTP ${response.status}`);
   }
 
   if (!response.ok) return null;

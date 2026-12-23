@@ -24,6 +24,7 @@ import {
 import Text from "antd/es/typography/Text";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.delivery.docs;
 
@@ -32,6 +33,7 @@ interface Doc {
   title: string;
   note: string | null;
   fileName: string;
+  fileNo: string | null;
   uploadedAt: string;
   canRemove: boolean;
 }
@@ -187,18 +189,22 @@ export function DeliveryDocsCard({ projectId }: { projectId: string }) {
   };
 
   const docLink = (doc: Doc) => (
-    <Space key={doc.id} size={4}>
+    <Space key={doc.id} size={4} align="start">
       <PaperClipOutlined />
-      <a
-        href={`/api/app/${base}/${doc.id}/file`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {doc.fileName}
-      </a>
+      <div>
+        <a
+          href={`/api/app/${base}/${doc.id}/file`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {doc.fileName}
+        </a>
+        <FileNo value={doc.fileNo} />
+      </div>
       {doc.canRemove ? (
         <Popconfirm
           title={m.removeConfirm}
+          description={<FileLabel name={doc.fileName} value={doc.fileNo} />}
           onConfirm={() => void remove(doc.id)}
         >
           <Button type="link" size="small" danger>

@@ -6,13 +6,15 @@ import { App, Button, Card, Empty, Popconfirm, Select, Tag } from "antd";
 import Text from "antd/es/typography/Text";
 import {
   DeleteOutlined,
-  DownloadOutlined,
+  EyeOutlined,
   PaperClipOutlined,
   RobotOutlined,
 } from "@ant-design/icons";
 import { appApi } from "@/lib/api/client";
 import type { LeadFile } from "@/lib/api/sales";
 import { messages } from "@/lib/messages";
+import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const mf = messages.sales.leads.detail.files;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -127,14 +129,18 @@ export function LeadFilesCard({
           files.map((file) => (
             <div key={file.id} className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <a
+                <FilePreviewLink
                   href={`/api/app/leads/${leadId}/files/${file.id}`}
+                  fileName={file.file_name}
+                  fileNo={file.file_no}
+                  mimeType={file.mime_type}
+                  sizeBytes={file.size_bytes}
                   className="block truncate text-sm"
-                  title={file.file_name}
                 >
-                  <DownloadOutlined className="mr-1" />
+                  <EyeOutlined className="mr-1" />
                   {file.file_name}
-                </a>
+                </FilePreviewLink>
+                <FileNo value={file.file_no} />
                 <div className="flex flex-wrap items-center gap-1">
                   <Tag
                     color={file.kind === "proposal" ? "blue" : undefined}
@@ -160,6 +166,7 @@ export function LeadFilesCard({
               {canManage && (
                 <Popconfirm
                   title={mf.removeConfirm}
+                  description={<FileLabel name={file.file_name} value={file.file_no} />}
                   onConfirm={() => void remove(file.id)}
                 >
                   <Button

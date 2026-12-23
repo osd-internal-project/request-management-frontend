@@ -427,23 +427,34 @@ export function UnitPanel({
           <Text type="secondary" className="mt-2 text-xs">
             {mc.unit.members(members.length)}
           </Text>
-          <div className="flex flex-wrap items-center gap-x-1">
-            {members.map((member, index) => (
-              <span key={member.id}>
-                <button
-                  type="button"
-                  className="cursor-pointer border-0 bg-transparent p-0 text-[var(--app-primary)] hover:underline"
-                  onClick={() => onPickPerson(member.id)}
-                >
-                  {member.displayName}
-                </button>
-                {index < members.length - 1 ? " · " : ""}
-              </span>
-            ))}
-            <a href="?tab=people" className="ml-2">
-              {mc.unit.manageInPeople}
-            </a>
-          </div>
+          {members.length > 0 && (
+            <ul className="max-h-[17rem] divide-y divide-[var(--app-border-soft)] overflow-y-auto rounded border border-[var(--app-border-soft)]">
+              {members.map((member) => (
+                <li key={member.id}>
+                  <button
+                    type="button"
+                    className="grid w-full cursor-pointer grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-3 border-0 bg-transparent px-2 py-1.5 text-left hover:bg-black/5"
+                    onClick={() => onPickPerson(member.id)}
+                  >
+                    <span className="truncate text-xs text-[var(--app-text-muted)] tabular-nums">
+                      {member.employeeId ?? "—"}
+                    </span>
+                    <span className="truncate text-[var(--app-primary)]">
+                      {member.displayName}
+                      {member.id === unit.managerUserId && (
+                        <span className="ml-1.5 text-xs text-[var(--app-text-muted)]">
+                          {mc.headMark}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a href="?tab=people" className="text-sm">
+            {mc.unit.manageInPeople}
+          </a>
 
           <Text type="secondary" className="mt-2 text-xs">
             {mc.unit.rolesHeld}

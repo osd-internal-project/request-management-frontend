@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Empty, Tag } from "antd";
+import { Tag } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import Text from "antd/es/typography/Text";
 import { STATUS_COLOR } from "@/components/requests/status";
@@ -104,10 +104,9 @@ export function RequestTreePanel({
           </Paragraph>
         </>
       ) : (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={messages.requestDetail.treeEmpty}
-        />
+        <Text type="secondary" className="text-sm">
+          {messages.requestDetail.treeEmpty}
+        </Text>
       )}
     </div>
   );

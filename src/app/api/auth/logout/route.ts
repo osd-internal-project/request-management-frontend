@@ -7,9 +7,9 @@ import {
   USER_SERVICE_URL,
 } from "@/lib/backend";
 import {
+  ACCOUNT_REASONS,
   AUTH_LOGIN_PATH,
   RECONNECT_PATH,
-  USER_SUSPENDED_REASON,
 } from "@/lib/routes";
 
 interface LogoutResponse {
@@ -63,11 +63,13 @@ async function endSession(request: NextRequest): Promise<string | null> {
 export async function GET(request: NextRequest) {
   const endSessionUrl = await endSession(request);
 
-  // Keycloak would sign a suspended person straight back in, so they land on
-  // the one page that can tell them why (the SSO session is ended above).
-  if (request.nextUrl.searchParams.get("reason") === USER_SUSPENDED_REASON) {
+  // Keycloak would sign these people straight back in — suspended, matched to
+  // two users, or failing on the backend — so they land on the one page that
+  // can tell them why (the SSO session is ended above).
+  const reason = request.nextUrl.searchParams.get("reason");
+  if (reason && ACCOUNT_REASONS.includes(reason)) {
     const page = new URL(RECONNECT_PATH, appOrigin(request));
-    page.searchParams.set("error", USER_SUSPENDED_REASON);
+    page.searchParams.set("error", reason);
     return clearSessionCookies(NextResponse.redirect(page));
   }
 

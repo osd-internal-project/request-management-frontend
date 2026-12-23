@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Card,
+  Checkbox,
   Form,
   Input,
   InputNumber,
@@ -14,6 +15,10 @@ import {
 import type { FormInstance } from "antd";
 import { adminApi } from "@/lib/api/client";
 import {
+  listLineApprovalOptions,
+  type LineApprovalOption,
+} from "@/lib/api/workflow-triggers";
+import {
   FLOW_CONDITION_OPS,
   type FlowCondition,
   type MatrixLevel,
@@ -22,6 +27,29 @@ import {
 import { messages } from "@/lib/messages";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import type { UnitTreeNode } from "@/lib/org/org-tree";
+
+/**
+ * The company's LINE-approval workflows, fetched once per page and shared by
+ * every level card (a ladder of five levels must not ask five times).
+ */
+let lineOptionsRequest: Promise<LineApprovalOption[]> | null = null;
+
+function useLineApprovalOptions(): LineApprovalOption[] {
+  const [options, setOptions] = useState<LineApprovalOption[]>([]);
+  useEffect(() => {
+    lineOptionsRequest ??= listLineApprovalOptions().then((result) =>
+      result.ok ? result.data : [],
+    );
+    let alive = true;
+    void lineOptionsRequest.then((rows) => {
+      if (alive) setOptions(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return options;
+}
 
 /** One level as the antd form holds it, before `levelPayload` trims it. */
 export interface LevelFormValues extends MatrixLevelOptions {
@@ -61,6 +89,7 @@ export function LevelFields({
   conditionFields,
   withChartOf = false,
   onRemove,
+  onChanged,
 }: {
   name: number;
   form: FormInstance;
@@ -70,6 +99,8 @@ export function LevelFields({
   /** Flow v2 approval steps: ask whose chart a supervisor level climbs. */
   withChartOf?: boolean;
   onRemove: () => void;
+  /** Called after a value set in code (not typed), which `onValuesChange` does not see. */
+  onChanged?: () => void;
 }) {
   const condition = Form.useWatch(["levels", name, "condition"], form) as
     FlowCondition | undefined;
@@ -78,6 +109,10 @@ export function LevelFields({
 
   const chosenUnits = (Form.useWatch(["levels", name, "orgUnitIds"], form) ??
     []) as string[];
+
+  const line = Form.useWatch(["levels", name, "line"], form) as
+    MatrixLevel["line"];
+  const lineOptions = useLineApprovalOptions();
 
   const [people, setPeople] = useState<
     { value: string; label: string }[]
@@ -231,6 +266,53 @@ export function LevelFields({
         </Form.Item>
       </div>
 
+      <div className="mb-3 space-y-1">
+        <Checkbox
+          checked={Boolean(line)}
+          disabled={!line && lineOptions.length === 0}
+          onChange={(event) => {
+            form.setFieldValue(
+              ["levels", name, "line"],
+              event.target.checked
+                ? {
+                    workflowTriggerId:
+                      (lineOptions.find((option) => option.active) ??
+                        lineOptions[0])?.id,
+                  }
+                : undefined,
+            );
+            onChanged?.();
+          }}
+        >
+          {messages.matrix.levelLine}
+        </Checkbox>
+        {line ? (
+          <Form.Item
+            name={[name, "line", "workflowTriggerId"]}
+            label={messages.matrix.levelLineWorkflow}
+            extra={messages.matrix.levelLineHint}
+            rules={[{ required: true }]}
+            className="mb-0!"
+          >
+            <Select
+              className="max-w-md"
+              options={lineOptions.map((option) => ({
+                value: option.id,
+                label: option.active
+                  ? option.name
+                  : `${option.name} ${messages.matrix.levelLineInactive}`,
+              }))}
+            />
+          </Form.Item>
+        ) : (
+          lineOptions.length === 0 && (
+            <span className="block text-xs text-black/45">
+              {messages.matrix.levelLineNone}
+            </span>
+          )
+        )}
+      </div>
+
       {conditionFields.length > 0 && (
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -305,6 +387,9 @@ function levelOptionsOf(level: MatrixLevelOptions): MatrixLevelOptions {
       : {}),
     ...(typeof level.slaHours === "number" ? { slaHours: level.slaHours } : {}),
     ...(condition ? { condition } : {}),
+    ...(level.line?.workflowTriggerId
+      ? { line: { workflowTriggerId: level.line.workflowTriggerId } }
+      : {}),
   };
 }
 
