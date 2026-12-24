@@ -25,7 +25,7 @@ import {
   fieldOrder,
   fieldWidthOf,
   isMultilineField,
-  missingRequiredSubRequests,
+  unraisedSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
@@ -36,7 +36,6 @@ import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
 import { RequestTimeline } from "@/components/requests/request-timeline";
 import { RequestTreePanel } from "@/components/requests/request-tree";
-import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import { RequestStepper } from "@/components/requests/request-stepper";
 import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
@@ -425,10 +424,6 @@ export default async function RequestDetailPage({
   const directChildren = tree.descendants.filter(
     (node) => node.parentRequestId === request.id,
   );
-  const missingSubRequests = missingRequiredSubRequests(
-    checklist,
-    directChildren,
-  ).length;
 
   const involved =
     request.requesterId === viewerId ||
@@ -445,10 +440,27 @@ export default async function RequestDetailPage({
   */
   const editRules = request.edit_rules;
   const viewerSide = viewerSideOf(request, viewerId);
-  // Both sides may split the work; the server leaves out closed and cancelled.
-  const canAddChild =
-    viewerSide !== null &&
-    offeredActions(request.available_actions, session).has("create_child");
+  // Who may split the work, and until when, is the server's answer alone.
+  const canAddChild = offeredActions(request.available_actions, session).has(
+    "create_child",
+  );
+  // The type's list and the current step's, one entry per type; a step counts
+  // only what was raised in it.
+  const suggested = canAddChild
+    ? [
+        ...new Map(
+          [
+            ...unraisedSubRequests(checklist, directChildren),
+            ...unraisedSubRequests(
+              showStepCard ? (flowMoves?.checklist ?? []) : [],
+              directChildren.filter(
+                (child) => child.parentStepCode === request.currentStepCode,
+              ),
+            ),
+          ].map((item) => [item.code, item]),
+        ).values(),
+      ]
+    : [];
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -560,8 +572,6 @@ export default async function RequestDetailPage({
           // how a request gets completed with the form still blank.
           hasReceiverForm: Boolean(receiverSchema),
           returnReasons,
-          missingSubRequests,
-          canAddChild,
           flowMoves,
           stepNames,
           receiverChoices,
@@ -624,15 +634,6 @@ export default async function RequestDetailPage({
           requestId={id}
           view={draftResult.data}
           canManage={can(session, "legal.contract.manage")}
-        />
-      )}
-
-      {checklist.length > 0 && (
-        <SubRequestChecklist
-          requestId={request.id}
-          items={checklist}
-          childRequests={directChildren}
-          canCreate={canAddChild}
         />
       )}
 
@@ -737,14 +738,9 @@ export default async function RequestDetailPage({
                 stepName={currentFlowStep.name}
                 formSchema={currentFlowStep.formSchema}
                 initial={request.stepFormData?.[currentFlowStep.code] ?? {}}
-                checklist={flowMoves.checklist}
-                childRequests={directChildren.filter(
-                  (child) => child.parentStepCode === currentFlowStep.code,
-                )}
                 requiresApproval={flowMoves.requires_approval}
                 isLast={flowMoves.is_last}
                 canEdit={holdsStep}
-                canAddChild={canAddChild}
                 requiredDocs={currentFlowStep.requiredDocs}
                 attachments={attachments}
               />
@@ -900,7 +896,6 @@ export default async function RequestDetailPage({
                   requestId={request.id}
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
-                  blocked={missingSubRequests > 0}
                   updatedAt={request.updatedAt}
                   unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />
@@ -908,7 +903,11 @@ export default async function RequestDetailPage({
           </div>
           <div>
             <Card title={messages.requestDetail.treeTitle} size="small">
-              <RequestTreePanel requestId={request.id} tree={tree} />
+              <RequestTreePanel
+                requestId={request.id}
+                tree={tree}
+                suggested={suggested}
+              />
             </Card>
           </div>
           <div>

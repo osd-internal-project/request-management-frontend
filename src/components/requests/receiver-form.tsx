@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Tooltip } from "antd";
+import { Alert, App, Button, Card } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import { completeRequest, saveReceiverForm } from "@/lib/api/client-requests";
 import { failureText } from "@/lib/api/client";
 import { FIELD_GRID } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
+import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import { fieldOrder, type FormSchema } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 
@@ -32,7 +33,6 @@ export function ReceiverForm({
   requestId,
   schema,
   initial,
-  blocked = false,
   updatedAt,
   unreadEdits = 0,
 }: {
@@ -40,15 +40,14 @@ export function ReceiverForm({
   readonly schema: FormSchema;
   /** Whatever was already saved — a completion can be attempted twice. */
   readonly initial: Record<string, unknown>;
-  /** A required sub request is still missing; the server would refuse. */
-  readonly blocked?: boolean;
   /** For "บันทึกร่าง": a save over someone else's answers `REQ_STALE`. */
   readonly updatedAt?: string;
   /** The requester's edits this receiver has not acknowledged; asked about before finishing. */
   readonly unreadEdits?: number;
 }) {
   // antd's `message` from context, so it inherits the app theme.
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const checkSubRequests = useSubRequestCheck();
   const [saving, setSaving] = useState(false);
   const router = useRouter();
   const [values, setValues] = useState<Record<string, unknown>>(initial);
@@ -81,19 +80,16 @@ export function ReceiverForm({
     router.refresh();
   }
 
-  function finish() {
-    if (!unreadEdits) {
-      void submit();
-      return;
-    }
-    const m = messages.requestDetail.edit;
-    void modal.confirm({
-      title: m.confirmCompleteTitle,
-      content: m.confirmCompleteBody(unreadEdits),
-      okText: m.confirmCompleteOk,
-      cancelText: m.close,
-      onOk: () => submit(),
+  async function finish() {
+    setBusy(true);
+    setError(null);
+    await checkSubRequests({
+      requestId,
+      title: messages.requestDetail.complete,
+      unreadEdits,
+      onOk: submit,
     });
+    setBusy(false);
   }
 
   async function submit() {
@@ -138,20 +134,9 @@ export function ReceiverForm({
           ))}
         </div>
 
-        <Tooltip
-          title={
-            blocked ? messages.requestDetail.completeBlockedBySubRequests : null
-          }
-        >
-          <Button
-            type="primary"
-            loading={busy}
-            disabled={blocked}
-            onClick={finish}
-          >
-            {messages.requestDetail.complete}
-          </Button>
-        </Tooltip>
+        <Button type="primary" loading={busy} onClick={() => void finish()}>
+          {messages.requestDetail.complete}
+        </Button>
         <Button
           className="ml-2"
           loading={saving}
