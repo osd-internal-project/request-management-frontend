@@ -18,6 +18,8 @@ import type {
   RequestRow,
   RequestSeverity,
   RequestType,
+  SubRequestChoice,
+  SubRequestSummary,
 } from "./types";
 
 export function createDraft(input: {
@@ -115,11 +117,26 @@ export async function getReturnReasons(
   };
 }
 
+/** What is open under a request, for the dialogs that finish, close, cancel or hand it on. */
+export function getSubRequestSummary(id: string): Promise<ClientResult<SubRequestSummary>> {
+  return appApi<SubRequestSummary>(`requests/${id}/sub-requests/summary`);
+}
+
+/** `sub_requests` is required once a sub-request that could be cancelled is open. */
 export function cancelRequest(
   id: string,
-  input: { reason: string },
-): Promise<ClientResult<RequestRow>> {
-  return appApi<RequestRow>(`requests/${id}/cancel`, {
+  input: { reason: string; sub_requests?: SubRequestChoice },
+): Promise<
+  ClientResult<
+    RequestRow & {
+      sub_requests: {
+        cancelled: string[];
+        skipped: { request: string; reason: string }[];
+      };
+    }
+  >
+> {
+  return appApi(`requests/${id}/cancel`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -263,6 +280,8 @@ export function assignRequest(
     /** The team they were picked from; the request's receiving team follows. */
     receiver_org_unit_id?: string;
     note?: string;
+    /** Sub-requests that go along; the new person becomes their requester. */
+    sub_request_ids?: string[];
   },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
@@ -277,7 +296,7 @@ export function assignRequest(
  */
 export function transferRequest(
   id: string,
-  input: { assignee_user_id: string; note?: string },
+  input: { assignee_user_id: string; note?: string; sub_request_ids?: string[] },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/transfer`, {
     method: "POST",

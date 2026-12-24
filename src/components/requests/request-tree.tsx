@@ -9,7 +9,7 @@ import type { RequestTree, RequestTreeNode } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 
-/** Statuses that still hold a parent open — mirrors `OPEN_STATUSES`. */
+/** Statuses at which a sub-request is not finished — mirrors `OPEN_STATUSES`. */
 const OPEN = new Set([
   "draft",
   "submitted",
@@ -29,9 +29,8 @@ const OPEN = new Set([
  * from one customer order, and a flat list of ten numbers says nothing about
  * which of them came from which.
  *
- * Rows that are still open are bold. They are not decoration — they are exactly
- * what stops this request being closed, so the panel answers "why can I not
- * finish this" without the person having to press the button to find out.
+ * Rows that are still open are bold: the work somebody else is still doing.
+ * They do not hold this request back (24 ธ.ค. 2569).
  *
  * The parent appears as a breadcrumb above, and only as a number: a child shows
  * *who it came from*, not that request's contents, which belong to whoever is

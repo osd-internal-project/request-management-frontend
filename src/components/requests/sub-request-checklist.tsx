@@ -14,7 +14,8 @@ import { ROUTES } from "@/lib/routes";
 
 /**
  * The type's sub-request checklist on the detail page: what to raise, what
- * already was, and — for whoever carries the request — a button per missing item.
+ * already was, and — for whoever may raise one — a button per missing item. It
+ * suggests and never blocks (24 ธ.ค. 2569).
  */
 export function SubRequestChecklist({
   requestId,
@@ -40,12 +41,14 @@ export function SubRequestChecklist({
         <ul className="m-0 mt-2 list-none space-y-2 p-0">
           {items.map((item) => {
             const raised = childRequests.filter(
-              (child) => child.typeCode === item.code && child.status !== "cancelled",
+              (child) => child.typeCode === item.code &&
+                child.status !== "cancelled" &&
+                child.status !== "rejected",
             );
             return (
               <li key={item.code} className="flex flex-wrap items-center gap-2">
                 <Text strong>{item.name}</Text>
-                <Tag className="m-0!" color={item.required ? "red" : "default"}>
+                <Tag className="m-0!" color={item.required ? "orange" : "default"}>
                   {item.required ? t.subRequestRequired : t.subRequestOptional}
                 </Tag>
                 {raised.map((child) => (

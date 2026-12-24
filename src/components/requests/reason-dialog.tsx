@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Drawer, Grid, Input, Modal } from "antd";
+import { Alert, Button, Drawer, Grid, Input, Modal, Radio } from "antd";
 import Text from "antd/es/typography/Text";
-import type { CodedLabel } from "@/lib/api/types";
+import type { CodedLabel, SubRequestChoice, SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
+import {
+  SubRequestLine,
+  SubRequestList,
+  SubRequestNotice,
+} from "@/components/requests/sub-request-notice";
 
 /**
  * The confirm dialog every state-changing move goes through.
@@ -53,6 +58,7 @@ export function ReasonDialog({
   returnToRequester,
   returnLabel,
   approveNoteOptional = false,
+  subRequests,
   onCancel,
   onConfirm,
 }: {
@@ -79,13 +85,23 @@ export function ReasonDialog({
   readonly returnLabel?: string;
   /** The approval level lets `approve` go without a note. */
   readonly approveNoteOptional?: boolean;
+  /**
+   * What is open under the request: `close` warns about it, `cancel` asks what
+   * becomes of it. `null` — it could not be loaded (`close` only).
+   */
+  readonly subRequests?: SubRequestSummary | null;
   readonly onCancel: () => void;
   /** Resolves true on success; the dialog keeps what was typed until then. */
-  readonly onConfirm: (note: string, reasonCode?: string) => boolean | Promise<boolean>;
+  readonly onConfirm: (
+    note: string,
+    reasonCode?: string,
+    subRequests?: SubRequestChoice,
+  ) => boolean | Promise<boolean>;
 }) {
   const screens = Grid.useBreakpoint();
   const [note, setNote] = useState("");
   const [reasonCode, setReasonCode] = useState<string | undefined>();
+  const [subChoice, setSubChoice] = useState<SubRequestChoice | undefined>();
 
   const optional = action
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
@@ -99,12 +115,19 @@ export function ReasonDialog({
     asks only for the remark.
   */
   const needsReason = action === "return" && returnToRequester && reasons.length > 0;
+  const open = subRequests?.open ?? [];
+  const cancellable = open.filter((sub) => !sub.cancelBlocked).length;
+  // Never pre-selected: cancelling other people's work is somebody's decision.
+  const needsSubChoice = action === "cancel" && cancellable > 0;
   const ready =
-    (optional || note.trim().length > 0) && (!needsReason || Boolean(reasonCode));
+    (optional || note.trim().length > 0) &&
+    (!needsReason || Boolean(reasonCode)) &&
+    (!needsSubChoice || Boolean(subChoice));
 
   function reset() {
     setNote("");
     setReasonCode(undefined);
+    setSubChoice(undefined);
   }
 
   const title =
@@ -116,11 +139,20 @@ export function ReasonDialog({
   }
 
   async function confirm() {
-    if (await onConfirm(note, reasonCode)) reset();
+    if (await onConfirm(note, reasonCode, needsSubChoice ? subChoice : undefined)) reset();
   }
+
+  // "ยกเลิก" beside "ยกเลิกคำขอ" reads as the same button twice.
+  const dismiss =
+    action === "cancel" ? messages.requestDetail.subRequests.back : messages.org.confirmCancel;
 
   const content = (
     <>
+      {action === "close" && subRequests !== undefined && (
+        <div className="mb-3">
+          <SubRequestNotice summary={subRequests} />
+        </div>
+      )}
       {needsReason && (
         <div className="mb-2">
           <Text strong className="mb-1 block">
@@ -155,6 +187,43 @@ export function ReasonDialog({
           {messages.requestDetail.reasonRequired}
         </Text>
       )}
+
+      {needsSubChoice && (
+        <div className="mt-4 flex flex-col gap-3">
+          <Alert
+            type="warning"
+            showIcon
+            title={messages.requestDetail.subRequests.cancelAsk(open.length)}
+            description={
+              <SubRequestList>
+                {open.map((sub) => (
+                  <li key={sub.id}>
+                    <SubRequestLine
+                      sub={sub}
+                      note={
+                        sub.cancelBlocked &&
+                        messages.requestDetail.subRequests.cancelBlocked(sub.cancelBlocked)
+                      }
+                    />
+                  </li>
+                ))}
+              </SubRequestList>
+            }
+          />
+          <Radio.Group
+            className="flex! flex-col gap-2"
+            value={subChoice}
+            onChange={(event) => setSubChoice(event.target.value as SubRequestChoice)}
+            options={[
+              {
+                value: "cancel",
+                label: messages.requestDetail.subRequests.cancelAll(cancellable),
+              },
+              { value: "keep", label: messages.requestDetail.subRequests.cancelKeep },
+            ]}
+          />
+        </div>
+      )}
     </>
   );
 
@@ -171,7 +240,7 @@ export function ReasonDialog({
         footer={
           <div className="flex gap-2">
             <Button block onClick={cancel}>
-              {messages.org.confirmCancel}
+              {dismiss}
             </Button>
             <Button
               block
@@ -195,7 +264,7 @@ export function ReasonDialog({
       open={Boolean(action)}
       title={title}
       okText={title}
-      cancelText={messages.org.confirmCancel}
+      cancelText={dismiss}
       confirmLoading={busy}
       okButtonProps={{ disabled: !ready }}
       onCancel={cancel}

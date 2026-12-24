@@ -9,13 +9,20 @@ import {
   completeRequest,
   decideCase,
   getReturnReasons,
+  getSubRequestSummary,
   receiveRequest,
   reopenRequest,
   resumeRequest,
   returnRequest,
 } from "@/lib/api/client-requests";
 import { ReasonDialog, type ReasonAction } from "@/components/requests/reason-dialog";
-import type { CodedLabel, RequestRow } from "@/lib/api/types";
+import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
+import type {
+  CodedLabel,
+  RequestRow,
+  SubRequestChoice,
+  SubRequestSummary,
+} from "@/lib/api/types";
 import type { Session } from "@/lib/session-shape";
 import { offeredActions } from "@/components/requests/action-permissions";
 import { messages } from "@/lib/messages";
@@ -57,7 +64,7 @@ const LABEL_FOR: Record<RowAction, string> = {
 };
 
 /** The moves that go straight through; everything else asks for a reason. */
-const IMMEDIATE: ReadonlySet<RowAction> = new Set(["receive", "complete", "resume"]);
+const IMMEDIATE: ReadonlySet<RowAction> = new Set(["receive", "resume"]);
 
 /**
  * The action buttons on one row of งานค้างของฉัน / งานทั้งหมด.
@@ -84,6 +91,8 @@ export function RequestRowActions({
   const [busy, setBusy] = useState<RowAction | null>(null);
   const [asking, setAsking] = useState<RowAction | null>(null);
   const [reasons, setReasons] = useState<readonly CodedLabel[]>([]);
+  const [subRequests, setSubRequests] = useState<SubRequestSummary | null>(null);
+  const checkSubRequests = useSubRequestCheck();
 
   const allowed = offeredActions(row.available_actions, session);
   const offered = ROW_ACTIONS.filter((action) => allowed.has(action));
@@ -95,6 +104,7 @@ export function RequestRowActions({
   async function run(
     action: RowAction,
     call: () => Promise<{ ok: boolean; message?: string }>,
+    done: () => string = () => messages.requestDetail.actionDone,
   ) {
     setBusy(action);
     const result = await call();
@@ -105,12 +115,17 @@ export function RequestRowActions({
       return false;
     }
 
-    void message.success(messages.requestDetail.actionDone);
+    void message.success(done());
     router.refresh();
     return true;
   }
 
-  function perform(action: RowAction, note: string, reasonCode?: string) {
+  function perform(
+    action: RowAction,
+    note: string,
+    reasonCode?: string,
+    subChoice?: SubRequestChoice,
+  ) {
     switch (action) {
       case "receive":
         return run(action, () => receiveRequest(row.id));
@@ -143,16 +158,62 @@ export function RequestRowActions({
       case "reopen":
         return run(action, () => reopenRequest(row.id, { reason: note }));
       case "cancel":
-        return run(action, () => cancelRequest(row.id, { reason: note }));
+        return cancel(note, subChoice);
     }
+  }
+
+  /** Says how many sub-requests went along, and how many stayed. */
+  function cancel(reason: string, choice?: SubRequestChoice) {
+    let done: string = messages.requestDetail.actionDone;
+    return run(
+      "cancel",
+      async () => {
+        const result = await cancelRequest(row.id, { reason, sub_requests: choice });
+        if (result.ok && choice === "cancel") {
+          const { cancelled, skipped } = result.data.sub_requests;
+          done = messages.requestDetail.subRequests.cancelledWith(
+            cancelled.length,
+            skipped.length,
+          );
+        }
+        return result;
+      },
+      () => done,
+    );
+  }
+
+  /** `complete` asks for nothing, but says what it leaves open. */
+  async function complete() {
+    setBusy("complete");
+    await checkSubRequests({
+      requestId: row.id,
+      title: messages.requestDetail.complete,
+      onOk: () => perform("complete", ""),
+    });
+    setBusy(null);
   }
 
   /**
    * Opens the reason dialog. `return` first fetches the type's bounce causes —
    * a row does not carry them — so the picker shows when the type has a list
-   * and stays hidden (remark only) when it does not.
+   * and stays hidden (remark only) when it does not. `cancel` and `close` first
+   * read what is open underneath; without it `cancel` cannot ask its question.
    */
   async function ask(action: RowAction) {
+    if (action === "cancel" || action === "close") {
+      setBusy(action);
+      const summary = await getSubRequestSummary(row.id);
+      setBusy(null);
+
+      if (!summary.ok && action === "cancel") {
+        void message.error(messages.requestDetail.subRequests.cancelLoadFailed);
+        return;
+      }
+      setSubRequests(summary.ok ? summary.data : null);
+      setAsking(action);
+      return;
+    }
+
     if (action !== "return") {
       setAsking(action);
       return;
@@ -190,7 +251,9 @@ export function RequestRowActions({
             onClick={() =>
               IMMEDIATE.has(action)
                 ? void perform(action, "")
-                : void ask(action)
+                : action === "complete"
+                  ? void complete()
+                  : void ask(action)
             }
           >
             {LABEL_FOR[action]}
@@ -203,12 +266,13 @@ export function RequestRowActions({
         busy={busy !== null}
         reasons={reasons}
         returnToRequester={asking === "return"}
+        subRequests={subRequests}
         onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode) => {
+        onConfirm={async (note, reasonCode, subChoice) => {
           const action = asking;
           if (!action) return false;
 
-          const ok = await perform(action, note, reasonCode);
+          const ok = await perform(action, note, reasonCode, subChoice);
           if (ok) setAsking(null);
           return ok;
         }}

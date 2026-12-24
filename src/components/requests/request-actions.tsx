@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Alert, App, Button, Input, Modal, Space, Tooltip } from "antd";
+import { Alert, App, Button, Checkbox, Input, Modal, Space } from "antd";
 import {
   assignRequest,
   changeReceiver,
@@ -13,6 +13,7 @@ import {
   advanceRequest,
   completeRequest,
   decideCase,
+  getSubRequestSummary,
   holdRequest,
   receiveRequest,
   reopenRequest,
@@ -23,7 +24,14 @@ import {
   submitRequest,
 } from "@/lib/api/client-requests";
 import { failureText } from "@/lib/api/client";
-import type { CodedLabel, FlowMoves, OrgUnitShape } from "@/lib/api/types";
+import type {
+  CodedLabel,
+  FlowMoves,
+  OpenSubRequest,
+  OrgUnitShape,
+  SubRequestChoice,
+  SubRequestSummary,
+} from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
@@ -34,6 +42,11 @@ import {
   ReceiverPicker,
   type PickablePerson,
 } from "@/components/requests/receiver-picker";
+import {
+  SubRequestLine,
+  SubRequestList,
+  useSubRequestCheck,
+} from "@/components/requests/sub-request-notice";
 import { ROUTES } from "@/lib/routes";
 import type { Session } from "@/lib/session-shape";
 import { offeredActions } from "@/components/requests/action-permissions";
@@ -69,10 +82,6 @@ export function RequestActions({
      * server will accept.
      */
     returnReasons?: readonly CodedLabel[];
-    /** Required checklist sub requests not yet raised; blocks "ทำเสร็จแล้ว". */
-    missingSubRequests?: number;
-    /** The viewer is the requester or the person responsible (23 ธ.ค. 2569). */
-    canAddChild?: boolean;
     /** Where the step flow may go from here; null when the type has no flow. */
     flowMoves?: FlowMoves | null;
     /** Step code → name, for labelling the step buttons. */
@@ -126,6 +135,9 @@ export function RequestActions({
   const [handingOn, setHandingOn] = useState<HandOnMode | null>(
     null,
   );
+  /** What is open under this request, as of opening a dialog that asks; null = not loaded. */
+  const [subRequests, setSubRequests] = useState<SubRequestSummary | null>(null);
+  const checkSubRequests = useSubRequestCheck();
 
   // Offered moves come from the backend's `availableActions` — the table `assertMayAct` enforces.
   const offered = offeredActions(request.available_actions, session);
@@ -137,6 +149,7 @@ export function RequestActions({
       message?: string;
       details?: { field: string; reason: string }[];
     }>,
+    done: () => string = () => messages.requestDetail.actionDone,
   ) {
     setBusy(name);
     setError(null);
@@ -146,7 +159,7 @@ export function RequestActions({
     setBusy(null);
 
     if (result.ok) {
-      void message.success(messages.requestDetail.actionDone);
+      void message.success(done());
       router.refresh();
     } else {
       // `REQ_FIELD_MISSING` names each missing field in `details`; without them
@@ -157,6 +170,55 @@ export function RequestActions({
       void message.error(text);
     }
     return result.ok;
+  }
+
+  /** The sub-request warning first, then the move; the button spins meanwhile. */
+  async function checking(
+    name: string,
+    ask: Omit<Parameters<typeof checkSubRequests>[0], "requestId">,
+  ) {
+    setBusy(name);
+    setError(null);
+    await checkSubRequests({ requestId: request.id, ...ask });
+    setBusy(null);
+  }
+
+  /** Says how many went along, and how many stayed because they could not. */
+  async function cancelWithSubRequests(reason: string, choice?: SubRequestChoice) {
+    let done: string = messages.requestDetail.actionDone;
+    return run(
+      "cancel",
+      async () => {
+        const result = await cancelRequest(request.id, {
+          reason,
+          sub_requests: choice,
+        });
+        if (result.ok && choice === "cancel") {
+          const { cancelled, skipped } = result.data.sub_requests;
+          done = messages.requestDetail.subRequests.cancelledWith(
+            cancelled.length,
+            skipped.length,
+          );
+        }
+        return result;
+      },
+      () => done,
+    );
+  }
+
+  /** Loads what is open first; cancelling cannot ask about a list it does not have. */
+  async function openWithSubRequests(name: string, open: () => void) {
+    setBusy(name);
+    setError(null);
+    const result = await getSubRequestSummary(request.id);
+    setBusy(null);
+    setSubRequests(result.ok ? result.data : null);
+
+    if (!result.ok && name === "cancel") {
+      setError(messages.requestDetail.subRequests.cancelLoadFailed);
+      return;
+    }
+    open();
   }
 
   const actions: React.ReactNode[] = [];
@@ -230,9 +292,20 @@ export function RequestActions({
           key="advance"
           type="primary"
           loading={busy === "advance"}
-          onClick={() =>
-            void run("advance", () => advanceRequest(request.id, target))
-          }
+          onClick={() => {
+            const advance = () =>
+              run("advance", () => advanceRequest(request.id, target));
+            // Only a step with a checklist has anything to be reminded of.
+            if (!moves.checklist.length) {
+              void advance();
+              return;
+            }
+            void checking("advance", {
+              step: moves.current,
+              title: messages.requestDetail.flow.advance(stepName(target)),
+              onOk: advance,
+            });
+          }}
         >
           {moves.requires_approval
             ? messages.requestDetail.flow.advanceForApproval(stepName(target))
@@ -247,9 +320,9 @@ export function RequestActions({
           type="primary"
           loading={busy === "advance"}
           onClick={() =>
-            void modal.confirm({
+            void checking("advance", {
               title: messages.requestDetail.flow.confirmCloseTitle,
-              content: messages.requestDetail.flow.confirmCloseBody,
+              body: messages.requestDetail.flow.confirmCloseBody,
               onOk: () => run("advance", () => advanceRequest(request.id, "END")),
             })
           }
@@ -277,17 +350,9 @@ export function RequestActions({
     }
   }
 
-  /*
-    Raising a child from here rather than from the blank form: the parent is
-    the context, and a child created without it would not hold the parent
-    open — which is the whole point of splitting the work.
-  */
-  // "Carries the work while in progress": `complete` on v1; a v2 flow retires
-  // that verb, so there the same person is the one offered `advance`.
-  const carriesWork =
-    offered.has("complete") ||
-    (isV2 && request.status === "in_progress" && offered.has("advance"));
-  if ((request.canAddChild || carriesWork) && offered.has("create_child")) {
+  // Raised from here rather than from the blank form: the parent is the context.
+  // Who may, and until when, is the server's (`create_child`, 24 ธ.ค. 2569).
+  if (offered.has("create_child")) {
     actions.push(
       <Link key="child" href={`${ROUTES.newRequest}?parent=${request.id}`}>
         <Button>{messages.requestDetail.addChild}</Button>
@@ -296,44 +361,22 @@ export function RequestActions({
   }
 
   // On a flow, "ทำเสร็จแล้ว" belongs to the last step only.
-  if (offered.has("complete") && (!moves || moves.is_last)) {
+  if (offered.has("complete") && (!moves || moves.is_last) && !request.hasReceiverForm) {
     actions.push(
-      ...(request.hasReceiverForm
-        ? []
-        : [
-            <Tooltip
-              key="complete"
-              title={
-                request.missingSubRequests
-                  ? messages.requestDetail.completeBlockedBySubRequests
-                  : null
-              }
-            >
-              <Button
-                type="primary"
-                loading={busy === "complete"}
-                disabled={Boolean(request.missingSubRequests)}
-                onClick={() => {
-                  const complete = () =>
-                    run("complete", () => completeRequest(request.id));
-                  if (!request.unreadEdits) {
-                    void complete();
-                    return;
-                  }
-                  const m = messages.requestDetail.edit;
-                  void modal.confirm({
-                    title: m.confirmCompleteTitle,
-                    content: m.confirmCompleteBody(request.unreadEdits),
-                    okText: m.confirmCompleteOk,
-                    cancelText: m.close,
-                    onOk: complete,
-                  });
-                }}
-              >
-                {messages.requestDetail.complete}
-              </Button>
-            </Tooltip>,
-          ]),
+      <Button
+        key="complete"
+        type="primary"
+        loading={busy === "complete"}
+        onClick={() =>
+          void checking("complete", {
+            title: messages.requestDetail.complete,
+            unreadEdits: request.unreadEdits,
+            onOk: () => run("complete", () => completeRequest(request.id)),
+          })
+        }
+      >
+        {messages.requestDetail.complete}
+      </Button>,
     );
   }
 
@@ -343,7 +386,13 @@ export function RequestActions({
   */
   if (offered.has("transfer")) {
     actions.push(
-      <Button key="transfer" onClick={() => setHandingOn("transfer")}>
+      <Button
+        key="transfer"
+        loading={busy === "transfer"}
+        onClick={() =>
+          void openWithSubRequests("transfer", () => setHandingOn("transfer"))
+        }
+      >
         {messages.requestDetail.transfer}
       </Button>,
     );
@@ -351,7 +400,13 @@ export function RequestActions({
 
   if (offered.has("assign")) {
     actions.push(
-      <Button key="assign" onClick={() => setHandingOn("assign")}>
+      <Button
+        key="assign"
+        loading={busy === "assign"}
+        onClick={() =>
+          void openWithSubRequests("assign", () => setHandingOn("assign"))
+        }
+      >
         {messages.requestDetail.assign}
       </Button>,
     );
@@ -419,7 +474,14 @@ export function RequestActions({
 
   if (offered.has("close")) {
     actions.push(
-      <Button key="close" type="primary" onClick={() => setAsking("close")}>
+      <Button
+        key="close"
+        type="primary"
+        loading={busy === "close"}
+        onClick={() =>
+          void openWithSubRequests("close", () => setAsking("close"))
+        }
+      >
         {messages.requestDetail.close}
       </Button>,
     );
@@ -436,7 +498,14 @@ export function RequestActions({
   // H2.2 ข้อ 6 — cancel; since A1 it also closes an open approval case.
   if (offered.has("cancel")) {
     actions.push(
-      <Button key="cancel" danger onClick={() => setAsking("cancel")}>
+      <Button
+        key="cancel"
+        danger
+        loading={busy === "cancel"}
+        onClick={() =>
+          void openWithSubRequests("cancel", () => setAsking("cancel"))
+        }
+      >
         {messages.requestDetail.cancel}
       </Button>,
     );
@@ -514,6 +583,12 @@ export function RequestActions({
         directory={request.directory ?? null}
         currentTeamId={request.pickerTeamId}
         exclude={[request.holderUserId, request.requesterId]}
+        // A v2 step of the requester's own hands on no work, so nothing goes along.
+        subRequests={
+          ["submitted", "in_progress", "on_hold"].includes(request.status)
+            ? subRequests
+            : EMPTY_SUMMARY
+        }
         onClose={() => setHandingOn(null)}
         onDone={() => {
           setHandingOn(null);
@@ -529,10 +604,17 @@ export function RequestActions({
         returnToRequester={request.status !== "pending_approval"}
         returnLabel={sendBackLabel}
         approveNoteOptional={request.approveNoteOptional}
+        subRequests={subRequests}
         onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode) => {
+        onConfirm={async (note, reasonCode, subChoice) => {
           const action = asking;
           if (!action) return false;
+
+          if (action === "cancel") {
+            const done = await cancelWithSubRequests(note, subChoice);
+            if (done) setAsking(null);
+            return done;
+          }
 
           const ok = await run(action, () => {
             switch (action) {
@@ -560,10 +642,8 @@ export function RequestActions({
               case "close":
                 return closeRequest(request.id, note || undefined);
               case "reopen":
-                return reopenRequest(request.id, { reason: note });
-              case "cancel":
               default:
-                return cancelRequest(request.id, { reason: note });
+                return reopenRequest(request.id, { reason: note });
             }
           });
           if (ok) setAsking(null);
@@ -572,6 +652,17 @@ export function RequestActions({
       />
     </div>
   );
+}
+
+const EMPTY_SUMMARY: SubRequestSummary = { open: [], missing: [] };
+
+/** Why a sub-request cannot go to `person` — mirrors `moveRefusal` on the server. */
+function moveBlock(sub: OpenSubRequest, person: string | undefined): string | null {
+  const t = messages.requestDetail.subRequests;
+  if (sub.hasDisbursement) return t.moveDisbursement;
+  if (person && sub.workerIds.includes(person)) return t.moveWorker;
+  if (person && sub.approverIds.includes(person)) return t.moveApprover;
+  return null;
 }
 
 /**
@@ -599,6 +690,7 @@ export function HandOnDialog({
   directory,
   currentTeamId,
   exclude,
+  subRequests,
   onClose,
   onDone,
 }: {
@@ -617,6 +709,8 @@ export function HandOnDialog({
   } | null;
   readonly currentTeamId?: string;
   readonly exclude: readonly (string | null | undefined)[];
+  /** What is open under the request; null when it could not be loaded. */
+  readonly subRequests: SubRequestSummary | null;
   readonly onClose: () => void;
   readonly onDone: () => void;
 }) {
@@ -626,6 +720,20 @@ export function HandOnDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /*
+    The sub-requests the holder raised go along unless unticked (24 ธ.ค. 2569):
+    left behind, only the person who just gave the work away could close them.
+    Kept as what was *un*ticked, so choosing another person re-reads the rest.
+  */
+  const [leftBehind, setLeftBehind] = useState<ReadonlySet<string>>(new Set());
+  const movable =
+    mode === "change_receiver"
+      ? []
+      : (subRequests?.open ?? []).filter((sub) => sub.movable);
+  const moving = movable
+    .filter((sub) => !leftBehind.has(sub.id) && !moveBlock(sub, person))
+    .map((sub) => sub.id);
+
   // The requester may name a team alone, as when raising it.
   const ready = Boolean(person || (mode === "change_receiver" && team));
 
@@ -633,6 +741,7 @@ export function HandOnDialog({
     setPerson(undefined);
     setNote("");
     setError(null);
+    setLeftBehind(new Set());
     onClose();
   }
 
@@ -654,11 +763,13 @@ export function HandOnDialog({
           ? await transferRequest(requestId, {
               assignee_user_id: person ?? "",
               note: remark,
+              sub_request_ids: moving,
             })
           : await assignRequest(requestId, {
               assignee_user_id: person ?? "",
               receiver_org_unit_id: team,
               note: remark,
+              sub_request_ids: moving,
             });
 
     setBusy(false);
@@ -732,8 +843,58 @@ export function HandOnDialog({
         />
       )}
 
+      {mode !== "change_receiver" && subRequests === null && (
+        <Alert
+          className="mt-3!"
+          type="warning"
+          showIcon
+          title={messages.requestDetail.subRequests.loadFailed}
+        />
+      )}
+      {movable.length > 0 && (
+        <fieldset className="mt-4 min-w-0">
+          <legend className="font-medium">
+            {messages.requestDetail.subRequests.moveTitle(
+              movable[0].requester?.displayName ?? null,
+            )}
+          </legend>
+          <p className="mb-2 text-xs text-gray-500">
+            {messages.requestDetail.subRequests.moveHint}
+          </p>
+          <SubRequestList>
+            {movable.map((sub) => {
+              const block = moveBlock(sub, person);
+              return (
+                <li key={sub.id}>
+                  <Checkbox
+                    checked={!block && !leftBehind.has(sub.id)}
+                    disabled={Boolean(block)}
+                    onChange={(event) =>
+                      setLeftBehind((current) => {
+                        const next = new Set(current);
+                        if (event.target.checked) next.delete(sub.id);
+                        else next.add(sub.id);
+                        return next;
+                      })
+                    }
+                  >
+                    <SubRequestLine
+                      sub={sub}
+                      note={
+                        block &&
+                        messages.requestDetail.subRequests.moveBlocked(block)
+                      }
+                    />
+                  </Checkbox>
+                </li>
+              );
+            })}
+          </SubRequestList>
+        </fieldset>
+      )}
+
       <Input.TextArea
-        className="mt-3"
+        className="mt-3!"
         rows={2}
         maxLength={2000}
         value={note}

@@ -25,7 +25,6 @@ import {
   fieldOrder,
   fieldWidthOf,
   isMultilineField,
-  missingRequiredSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
@@ -425,10 +424,6 @@ export default async function RequestDetailPage({
   const directChildren = tree.descendants.filter(
     (node) => node.parentRequestId === request.id,
   );
-  const missingSubRequests = missingRequiredSubRequests(
-    checklist,
-    directChildren,
-  ).length;
 
   const involved =
     request.requesterId === viewerId ||
@@ -445,10 +440,10 @@ export default async function RequestDetailPage({
   */
   const editRules = request.edit_rules;
   const viewerSide = viewerSideOf(request, viewerId);
-  // Both sides may split the work; the server leaves out closed and cancelled.
-  const canAddChild =
-    viewerSide !== null &&
-    offeredActions(request.available_actions, session).has("create_child");
+  // Who may split the work, and until when, is the server's answer alone.
+  const canAddChild = offeredActions(request.available_actions, session).has(
+    "create_child",
+  );
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -560,8 +555,6 @@ export default async function RequestDetailPage({
           // how a request gets completed with the form still blank.
           hasReceiverForm: Boolean(receiverSchema),
           returnReasons,
-          missingSubRequests,
-          canAddChild,
           flowMoves,
           stepNames,
           receiverChoices,
@@ -900,7 +893,6 @@ export default async function RequestDetailPage({
                   requestId={request.id}
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
-                  blocked={missingSubRequests > 0}
                   updatedAt={request.updatedAt}
                   unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />

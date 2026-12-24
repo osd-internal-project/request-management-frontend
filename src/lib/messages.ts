@@ -2287,6 +2287,9 @@ export const messages = {
     computedPending: "กรอกมูลค่า ส่วนลด และต้นทุน เพื่อคำนวณ",
     computedHint: "ระบบคำนวณให้ — คำนวณซ้ำอีกครั้งเมื่อบันทึก",
     refLabel: "รหัสอ้างอิง/เลขที่คำขอในไฟล์ต้นทาง",
+    /* 24 ธ.ค. 2569 — a sub-request says which request it goes under. */
+    subRequestOf: (parent: string) => `คำขอย่อยของ ${parent}`,
+    refFromParent: (requestNo: string) => `ดึงจาก ${requestNo} แก้ได้`,
     refRequired: "กรอกรหัสอ้างอิงก่อนยื่น",
     requiredDocsTitle: "เอกสารบังคับตามประเภทคำขอ",
     autosaveAt: (time: string) => `บันทึกร่างอัตโนมัติล่าสุด ${time} น.`,
@@ -2406,7 +2409,6 @@ export const messages = {
     treeOpenedFrom: (requestNo: string) => `เปิดจาก ${requestNo}`,
     treeEmpty: "ไม่มีคำขอย่อย",
     treeCreatedBy: (name: string) => `สร้างโดย ${name}`,
-    treeOpenBold: "คำขอที่ยังไม่ปิด — คำขอแม่จะปิดไม่ได้จนกว่าจะปิดครบ",
     /* H2.2 ข้อ 4 — who a waiting step is waiting on. */
     waitingOn: (names: string) => `รออนุมัติจาก ${names}`,
     anyOf: (count: number) => `${count} คน ใครอนุมัติก็ผ่าน`,
@@ -2443,18 +2445,45 @@ export const messages = {
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
-    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” หรือปิดไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
+    treeNote: "ตัวหนาคือคำขอย่อยที่ยังไม่จบ — ปิดคำขอแม่ได้โดยไม่ต้องรอ",
     /* The type's sub-request checklist, shown above the title. */
     subRequestsMissing: (count: number) =>
-      `ต้องสร้างคำขอย่อยที่บังคับอีก ${count} รายการ ก่อนกด “ทำเสร็จแล้ว”`,
-    subRequestsDone:
-      "สร้างคำขอย่อยที่บังคับครบแล้ว — กด “ทำเสร็จแล้ว” ได้เมื่อคำขอย่อยทุกใบปิด",
-    subRequestRequired: "บังคับ",
-    subRequestOptional: "ไม่บังคับ",
+      `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ ${count} รายการ`,
+    subRequestsDone: "สร้างคำขอย่อยที่แนะนำครบแล้ว",
+    subRequestRequired: "แนะนำให้สร้าง",
+    subRequestOptional: "สร้างเมื่อจำเป็น",
     subRequestNotYet: "ยังไม่ได้สร้าง",
     subRequestCreate: "สร้าง",
     subRequestCreateAnother: "+ สร้างอีกใบ",
-    completeBlockedBySubRequests: "ยังสร้างคำขอย่อยที่บังคับไม่ครบ",
+    /* 24 ธ.ค. 2569 — what a main request leaves behind, asks about, or takes along. */
+    subRequests: {
+      /** Beside a button that itself says ยกเลิก or ปิด. */
+      back: "กลับ",
+      loadFailed: "โหลดรายการคำขอย่อยไม่ได้ — อาจมีใบที่ยังไม่จบอยู่",
+      stillOpen: (count: number) => `คำขอย่อยยังไม่จบ ${count} รายการ`,
+      notRaised: (names: string) => `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ: ${names}`,
+      carryOn: "คำขอย่อยทำต่อได้ตามปกติ",
+      cancelAsk: (count: number) => `คำขอย่อยยังไม่จบ ${count} รายการ — เลือกก่อนยกเลิก`,
+      cancelAll: (count: number) => `ยกเลิกคำขอย่อยด้วย (${count} รายการ)`,
+      cancelKeep: "ยกเลิกเฉพาะคำขอนี้ ให้คำขอย่อยทำต่อ",
+      cancelBlocked: (reason: string) => `ไม่ถูกยกเลิก: ${reason}`,
+      cancelLoadFailed: "โหลดรายการคำขอย่อยไม่ได้ จึงยังยกเลิกไม่ได้ — ลองใหม่อีกครั้ง",
+      cancelledWith: (cancelled: number, skipped: number) =>
+        [
+          "ยกเลิกแล้ว",
+          cancelled ? `รวมคำขอย่อย ${cancelled} รายการ` : null,
+          skipped ? `คงไว้ ${skipped} รายการ` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      moveTitle: (name: string | null) =>
+        name ? `โอนคำขอย่อยที่ ${name} สร้างไปด้วย` : "โอนคำขอย่อยที่ผู้รับผิดชอบเดิมสร้างไปด้วย",
+      moveHint: "คนใหม่จะเป็นผู้ขอของใบที่เลือก และเป็นคนปิด ใบที่ไม่เลือกยังเป็นของคนเดิม",
+      moveDisbursement: "มีใบเบิกแล้ว ผูกกับผู้ขอเดิม",
+      moveWorker: "คนที่เลือกเป็นคนทำใบนี้อยู่",
+      moveApprover: "คนที่เลือกเป็นผู้อนุมัติใบนี้",
+      moveBlocked: (reason: string) => `โอนไม่ได้: ${reason}`,
+    },
     /* The type's step flow on the detail page. */
     flow: {
       compact: (index: number, total: number, name: string) =>
@@ -2556,6 +2585,7 @@ export const messages = {
       HANDOVER: "โอนงาน",
       TRANSFERRED: "มอบหมายงาน",
       RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
+      "request.requester_changed": "เปลี่ยนผู้ขอ (โอนไปกับคำขอแม่)",
       "request.receiver_changed": "ผู้ขอเปลี่ยนผู้รับ",
       "request.claimed": "กดรับจากคิวทีม",
       "request.assigned": "โอนงาน",
@@ -4521,9 +4551,10 @@ export const messages = {
     sectionReceiving: "การรับเรื่องและ SLA",
     sectionEligibility: "ผู้มีสิทธิ์ยื่น",
     sectionDocs: "เอกสารและเหตุผลตีกลับ",
-    sectionSubRequests: "คำขอย่อยที่ต้องสร้าง",
+    sectionSubRequests: "คำขอย่อยที่แนะนำให้สร้าง",
     subRequestsNote:
-      "ผู้รับงานจะเห็นรายการนี้ในหน้าคำขอ — กด “ทำเสร็จแล้ว” ได้เมื่อสร้างรายการที่บังคับครบ และคำขอย่อยทุกใบปิดแล้ว",
+      "ผู้รับงานจะเห็นรายการนี้ในหน้าคำขอ — รายการที่เปิดเตือนไว้จะเตือนตอนทำเสร็จหรือปิด แต่ไม่ห้าม",
+    subRequestWarn: "เตือนถ้ายังไม่สร้าง",
     subRequestsEmpty: "ยังไม่กำหนด — ผู้รับงานสร้างคำขอย่อยได้ตามต้องการ",
     subRequestAdd: "+ เพิ่มประเภทคำขอย่อย",
     subRequestUnknown: "(ไม่พบประเภทนี้ในบริษัท)",

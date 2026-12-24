@@ -551,7 +551,7 @@ export interface NamedSubRequestType extends SubRequestTypeRule {
   name: string;
 }
 
-/** Required codes with no child other than a cancelled one — mirrors the server. */
+/** Codes to warn about with no child other than a cancelled or rejected one — mirrors the server. */
 export function missingRequiredSubRequests(
   items: readonly SubRequestTypeRule[],
   children: readonly { typeCode: string; status: string }[],
@@ -562,7 +562,9 @@ export function missingRequiredSubRequests(
       (item) =>
         !children.some(
           (child) =>
-            child.typeCode === item.code && child.status !== "cancelled",
+            child.typeCode === item.code &&
+            child.status !== "cancelled" &&
+            child.status !== "rejected",
         ),
     )
     .map((item) => item.code);
@@ -679,6 +681,38 @@ export interface RequestTreeNode {
   assignee: { displayName: string } | null;
   receiver: { displayName: string } | null;
 }
+
+/** A sub-request not finished yet, at any level under a main request. */
+export interface OpenSubRequest {
+  id: string;
+  requestNo: string | null;
+  typeCode: string;
+  typeName: string;
+  status: string;
+  parentRequestId: string | null;
+  parentStepCode: string | null;
+  /** 1 = raised directly under the main request. */
+  depth: number;
+  requester: { id: string; displayName: string } | null;
+  holder: { id: string; displayName: string } | null;
+  /** Why it stays when the main request is cancelled with everything under it. */
+  cancelBlocked: string | null;
+  /** Raised by whoever is responsible for the main request now: may go along with it. */
+  movable: boolean;
+  hasDisbursement: boolean;
+  workerIds: string[];
+  approverIds: string[];
+}
+
+/** What `GET /requests/:id/sub-requests/summary` answers. */
+export interface SubRequestSummary {
+  open: OpenSubRequest[];
+  /** On a checklist with its warning on, and never raised; `stepCode` when it is a step's. */
+  missing: { code: string; name: string; stepCode: string | null }[];
+}
+
+/** What becomes of the open sub-requests when their main request is cancelled. */
+export type SubRequestChoice = "cancel" | "keep";
 
 /** What `GET /requests/:id/tree` answers. */
 export interface RequestTree {
