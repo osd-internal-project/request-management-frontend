@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Drawer, Grid, Input, Modal } from "antd";
+import { Button, Checkbox, Drawer, Grid, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
-import type { CodedLabel } from "@/lib/api/types";
+import type { CodedLabel, SubRequestChoice, SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
+import { SubRequestNotice } from "@/components/requests/sub-request-notice";
 
 /**
  * The confirm dialog every state-changing move goes through.
@@ -53,6 +54,7 @@ export function ReasonDialog({
   returnToRequester,
   returnLabel,
   approveNoteOptional = false,
+  subRequests,
   onCancel,
   onConfirm,
 }: {
@@ -79,13 +81,23 @@ export function ReasonDialog({
   readonly returnLabel?: string;
   /** The approval level lets `approve` go without a note. */
   readonly approveNoteOptional?: boolean;
+  /**
+   * What is open under the request: `close` warns about it, `cancel` asks what
+   * becomes of it. `null` — it could not be loaded (`close` only).
+   */
+  readonly subRequests?: SubRequestSummary | null;
   readonly onCancel: () => void;
   /** Resolves true on success; the dialog keeps what was typed until then. */
-  readonly onConfirm: (note: string, reasonCode?: string) => boolean | Promise<boolean>;
+  readonly onConfirm: (
+    note: string,
+    reasonCode?: string,
+    subRequests?: SubRequestChoice,
+  ) => boolean | Promise<boolean>;
 }) {
   const screens = Grid.useBreakpoint();
   const [note, setNote] = useState("");
   const [reasonCode, setReasonCode] = useState<string | undefined>();
+  const [cancelSubs, setCancelSubs] = useState(true);
 
   const optional = action
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
@@ -99,12 +111,19 @@ export function ReasonDialog({
     asks only for the remark.
   */
   const needsReason = action === "return" && returnToRequester && reasons.length > 0;
+  // Finished ones and those another module holds stay whatever is chosen.
+  const cancellable =
+    action === "cancel"
+      ? (subRequests?.open ?? []).filter((sub) => !sub.cancelBlocked).length
+      : 0;
   const ready =
-    (optional || note.trim().length > 0) && (!needsReason || Boolean(reasonCode));
+    (optional || note.trim().length > 0) &&
+    (!needsReason || Boolean(reasonCode));
 
   function reset() {
     setNote("");
     setReasonCode(undefined);
+    setCancelSubs(true);
   }
 
   const title =
@@ -116,11 +135,21 @@ export function ReasonDialog({
   }
 
   async function confirm() {
-    if (await onConfirm(note, reasonCode)) reset();
+    const choice = cancelSubs ? "cancel" : "keep";
+    if (await onConfirm(note, reasonCode, cancellable ? choice : undefined)) reset();
   }
+
+  // "ยกเลิก" beside "ยกเลิกคำขอ" reads as the same button twice.
+  const dismiss =
+    action === "cancel" ? messages.requestDetail.subRequests.back : messages.org.confirmCancel;
 
   const content = (
     <>
+      {action === "close" && subRequests !== undefined && (
+        <div className="mb-3">
+          <SubRequestNotice summary={subRequests} />
+        </div>
+      )}
       {needsReason && (
         <div className="mb-2">
           <Text strong className="mb-1 block">
@@ -155,6 +184,16 @@ export function ReasonDialog({
           {messages.requestDetail.reasonRequired}
         </Text>
       )}
+
+      {cancellable > 0 && (
+        <Checkbox
+          className="mt-3!"
+          checked={cancelSubs}
+          onChange={(event) => setCancelSubs(event.target.checked)}
+        >
+          {messages.requestDetail.subRequests.cancelToo(cancellable)}
+        </Checkbox>
+      )}
     </>
   );
 
@@ -171,7 +210,7 @@ export function ReasonDialog({
         footer={
           <div className="flex gap-2">
             <Button block onClick={cancel}>
-              {messages.org.confirmCancel}
+              {dismiss}
             </Button>
             <Button
               block
@@ -195,7 +234,7 @@ export function ReasonDialog({
       open={Boolean(action)}
       title={title}
       okText={title}
-      cancelText={messages.org.confirmCancel}
+      cancelText={dismiss}
       confirmLoading={busy}
       okButtonProps={{ disabled: !ready }}
       onCancel={cancel}

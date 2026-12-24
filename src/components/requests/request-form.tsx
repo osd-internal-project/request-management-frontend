@@ -196,6 +196,7 @@ export function RequestForm({
   units,
   parentRequestId,
   initialRef,
+  refHint,
   initialTypeCode,
   initialValues,
   requesterName,
@@ -210,6 +211,8 @@ export function RequestForm({
   /** REQ-06 / C360-06 — raised from an entity page (เช่น หน้า 360° ลูกค้า):
    * the ref arrives prefilled and typed, ไม่ต้องพิมพ์ซ้ำ. */
   initialRef?: { type: string; id: string } | null;
+  /** Where a prefilled ref came from, when it was the main request's. */
+  refHint?: string;
   /** Preselect a type (เช่น ปุ่ม "ยื่น KYC" ส่ง type=KYC) — ผู้ใช้เปลี่ยนได้. */
   initialTypeCode?: string;
   /**
@@ -785,6 +788,7 @@ export function RequestForm({
             <Field width="half"
               label={messages.requestForm.refLabel}
               required={refRequired}
+              hint={refHint}
             >
               <Input
                 value={refId}
