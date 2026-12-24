@@ -2445,7 +2445,7 @@ export const messages = {
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
-    treeNote: "ตัวหนาคือคำขอย่อยที่ยังไม่จบ — ปิดคำขอแม่ได้โดยไม่ต้องรอ",
+    treeNote: "ตัวหนาคือคำขอย่อยที่ยังไม่ปิด — ปิดคำขอแม่ได้โดยไม่ต้องรอ",
     /* The type's sub-request checklist, shown above the title. */
     subRequestsMissing: (count: number) =>
       `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ ${count} รายการ`,
@@ -2459,11 +2459,11 @@ export const messages = {
     subRequests: {
       /** Beside a button that itself says ยกเลิก or ปิด. */
       back: "กลับ",
-      loadFailed: "โหลดรายการคำขอย่อยไม่ได้ — อาจมีใบที่ยังไม่จบอยู่",
-      stillOpen: (count: number) => `คำขอย่อยยังไม่จบ ${count} รายการ`,
+      loadFailed: "โหลดรายการคำขอย่อยไม่ได้ — อาจมีใบที่ยังไม่ปิดอยู่",
+      stillOpen: (count: number) => `คำขอย่อยยังไม่ปิด ${count} รายการ`,
       notRaised: (names: string) => `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ: ${names}`,
       carryOn: "คำขอย่อยทำต่อได้ตามปกติ",
-      cancelAsk: (count: number) => `คำขอย่อยยังไม่จบ ${count} รายการ — เลือกก่อนยกเลิก`,
+      cancelAsk: (count: number) => `คำขอย่อยยังไม่ปิด ${count} รายการ — เลือกก่อนยกเลิก`,
       cancelAll: (count: number) => `ยกเลิกคำขอย่อยด้วย (${count} รายการ)`,
       cancelKeep: "ยกเลิกเฉพาะคำขอนี้ ให้คำขอย่อยทำต่อ",
       cancelBlocked: (reason: string) => `ไม่ถูกยกเลิก: ${reason}`,
