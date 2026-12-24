@@ -1,97 +1,29 @@
 "use client";
 
-import { Alert, App } from "antd";
+import { App } from "antd";
 import Text from "antd/es/typography/Text";
-import type { ReactNode } from "react";
 import { getSubRequestSummary } from "@/lib/api/client-requests";
-import type { OpenSubRequest, SubRequestSummary } from "@/lib/api/types";
+import type { SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 
 const t = messages.requestDetail.subRequests;
 
-/** The number people know it by; a draft has none yet, only its type. */
-export function subRequestName(sub: OpenSubRequest): string {
-  return [sub.requestNo, sub.typeName].filter(Boolean).join(" · ");
-}
-
-/** One open sub-request: which it is, where it stands, who has it. */
-export function SubRequestLine({
-  sub,
-  note,
-}: {
-  readonly sub: OpenSubRequest;
-  /** Said in place of the person — why this one is treated differently. */
-  readonly note?: string | null;
-}) {
-  const person =
-    sub.status === "draft"
-      ? sub.requester && messages.requestDetail.treeCreatedBy(sub.requester.displayName)
-      : sub.holder?.displayName;
-
-  return (
-    <span className="block min-w-0 text-sm">
-      <span className="block break-words">{subRequestName(sub)}</span>
-      <Text type="secondary" className="block text-xs">
-        {[messages.myWork.status[sub.status] ?? sub.status, note ?? person]
-          .filter(Boolean)
-          .join(" · ")}
-      </Text>
-    </span>
-  );
-}
-
-/** A list long enough to need scrolling must not push the buttons off a phone. */
-export function SubRequestList({ children }: { readonly children: ReactNode }) {
-  return (
-    <ul className="m-0 mt-1 max-h-52 list-none space-y-2 overflow-y-auto p-0">{children}</ul>
-  );
-}
-
 /**
- * What finishing or closing a main request leaves behind (24 ธ.ค. 2569). A
- * warning only: the sub-requests carry on by themselves.
+ * What finishing or closing a main request leaves behind (24 ธ.ค. 2569): one
+ * line with the counts. Which ones they are is on the page underneath.
  *
  * `null` is a list that failed to load — said, not hidden, and no reason to
  * stop somebody whose own work is done.
  */
 export function SubRequestNotice({ summary }: { readonly summary: SubRequestSummary | null }) {
-  if (!summary) return <Alert type="warning" showIcon title={t.loadFailed} />;
+  const lines = summary
+    ? [
+        summary.open.length ? t.stillOpen(summary.open.length) : null,
+        summary.missing.length ? t.notRaised(summary.missing.length) : null,
+      ].filter(Boolean)
+    : [t.loadFailed];
 
-  const { open, missing } = summary;
-  if (!open.length && !missing.length) return null;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {open.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          title={t.stillOpen(open.length)}
-          description={
-            <SubRequestList>
-              {open.map((sub) => (
-                <li key={sub.id}>
-                  <SubRequestLine sub={sub} />
-                </li>
-              ))}
-            </SubRequestList>
-          }
-        />
-      )}
-      {missing.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          title={t.notRaised(missing.map((item) => item.name).join(", "))}
-        />
-      )}
-      {open.length > 0 && (
-        <Text type="secondary" className="text-xs">
-          {t.carryOn}
-        </Text>
-      )}
-    </div>
-  );
+  return lines.length ? <Text type="secondary">{lines.join(" · ")}</Text> : null;
 }
 
 /** Only what belongs to one step of the main request's flow. */

@@ -25,6 +25,7 @@ import {
   fieldOrder,
   fieldWidthOf,
   isMultilineField,
+  unraisedSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
@@ -35,7 +36,6 @@ import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
 import { RequestTimeline } from "@/components/requests/request-timeline";
 import { RequestTreePanel } from "@/components/requests/request-tree";
-import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import { RequestStepper } from "@/components/requests/request-stepper";
 import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
@@ -444,6 +444,23 @@ export default async function RequestDetailPage({
   const canAddChild = offeredActions(request.available_actions, session).has(
     "create_child",
   );
+  // The type's list and the current step's, one entry per type; a step counts
+  // only what was raised in it.
+  const suggested = canAddChild
+    ? [
+        ...new Map(
+          [
+            ...unraisedSubRequests(checklist, directChildren),
+            ...unraisedSubRequests(
+              showStepCard ? (flowMoves?.checklist ?? []) : [],
+              directChildren.filter(
+                (child) => child.parentStepCode === request.currentStepCode,
+              ),
+            ),
+          ].map((item) => [item.code, item]),
+        ).values(),
+      ]
+    : [];
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -620,15 +637,6 @@ export default async function RequestDetailPage({
         />
       )}
 
-      {checklist.length > 0 && (
-        <SubRequestChecklist
-          requestId={request.id}
-          items={checklist}
-          childRequests={directChildren}
-          canCreate={canAddChild}
-        />
-      )}
-
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Title level={4} className="mb-0!">
           {request.requestNo ?? messages.myWork.status.draft} ·{" "}
@@ -730,14 +738,9 @@ export default async function RequestDetailPage({
                 stepName={currentFlowStep.name}
                 formSchema={currentFlowStep.formSchema}
                 initial={request.stepFormData?.[currentFlowStep.code] ?? {}}
-                checklist={flowMoves.checklist}
-                childRequests={directChildren.filter(
-                  (child) => child.parentStepCode === currentFlowStep.code,
-                )}
                 requiresApproval={flowMoves.requires_approval}
                 isLast={flowMoves.is_last}
                 canEdit={holdsStep}
-                canAddChild={canAddChild}
                 requiredDocs={currentFlowStep.requiredDocs}
                 attachments={attachments}
               />
@@ -900,7 +903,11 @@ export default async function RequestDetailPage({
           </div>
           <div>
             <Card title={messages.requestDetail.treeTitle} size="small">
-              <RequestTreePanel requestId={request.id} tree={tree} />
+              <RequestTreePanel
+                requestId={request.id}
+                tree={tree}
+                suggested={suggested}
+              />
             </Card>
           </div>
           <div>

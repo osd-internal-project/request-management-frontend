@@ -551,23 +551,20 @@ export interface NamedSubRequestType extends SubRequestTypeRule {
   name: string;
 }
 
-/** Codes to warn about with no child other than a cancelled or rejected one — mirrors the server. */
-export function missingRequiredSubRequests(
-  items: readonly SubRequestTypeRule[],
+/** Checklist types with no child other than a cancelled or rejected one. */
+export function unraisedSubRequests<T extends SubRequestTypeRule>(
+  items: readonly T[],
   children: readonly { typeCode: string; status: string }[],
-): string[] {
-  return items
-    .filter((item) => item.required)
-    .filter(
-      (item) =>
-        !children.some(
-          (child) =>
-            child.typeCode === item.code &&
-            child.status !== "cancelled" &&
-            child.status !== "rejected",
-        ),
-    )
-    .map((item) => item.code);
+): T[] {
+  return items.filter(
+    (item) =>
+      !children.some(
+        (child) =>
+          child.typeCode === item.code &&
+          child.status !== "cancelled" &&
+          child.status !== "rejected",
+      ),
+  );
 }
 
 /**

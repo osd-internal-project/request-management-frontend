@@ -5,7 +5,7 @@ import { Tag } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import Text from "antd/es/typography/Text";
 import { STATUS_COLOR } from "@/components/requests/status";
-import type { RequestTree, RequestTreeNode } from "@/lib/api/types";
+import type { NamedSubRequestType, RequestTree, RequestTreeNode } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 
@@ -35,13 +35,19 @@ const OPEN = new Set([
  * The parent appears as a breadcrumb above, and only as a number: a child shows
  * *who it came from*, not that request's contents, which belong to whoever is
  * working on it.
+ *
+ * What the type suggests raising is offered here, and only until it is raised
+ * (24 ธ.ค. 2569): a banner of its own repeated the rows above it.
  */
 export function RequestTreePanel({
   requestId,
   tree,
+  suggested = [],
 }: {
   readonly requestId: string;
   readonly tree: RequestTree;
+  /** Suggested and not raised yet; empty for somebody who may not raise one. */
+  readonly suggested?: readonly NamedSubRequestType[];
 }) {
   const byParent = new Map<string, RequestTreeNode[]>();
   for (const node of tree.descendants) {
@@ -108,6 +114,22 @@ export function RequestTreePanel({
         <Text type="secondary" className="text-sm">
           {messages.requestDetail.treeEmpty}
         </Text>
+      )}
+
+      {suggested.length > 0 && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <Text type="secondary" className="text-xs">
+            {messages.requestDetail.subRequestsSuggested}
+          </Text>
+          {suggested.map((item) => (
+            <Link
+              key={item.code}
+              href={`${ROUTES.newRequest}?parent=${requestId}&type=${encodeURIComponent(item.code)}`}
+            >
+              {messages.requestDetail.subRequestCreate(item.name)}
+            </Link>
+          ))}
+        </div>
       )}
     </div>
   );

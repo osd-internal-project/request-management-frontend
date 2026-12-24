@@ -1,16 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Drawer, Grid, Input, Modal, Radio } from "antd";
+import { Button, Checkbox, Drawer, Grid, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
 import type { CodedLabel, SubRequestChoice, SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
-import {
-  SubRequestLine,
-  SubRequestList,
-  SubRequestNotice,
-} from "@/components/requests/sub-request-notice";
+import { SubRequestNotice } from "@/components/requests/sub-request-notice";
 
 /**
  * The confirm dialog every state-changing move goes through.
@@ -101,7 +97,7 @@ export function ReasonDialog({
   const screens = Grid.useBreakpoint();
   const [note, setNote] = useState("");
   const [reasonCode, setReasonCode] = useState<string | undefined>();
-  const [subChoice, setSubChoice] = useState<SubRequestChoice | undefined>();
+  const [cancelSubs, setCancelSubs] = useState(true);
 
   const optional = action
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
@@ -115,19 +111,19 @@ export function ReasonDialog({
     asks only for the remark.
   */
   const needsReason = action === "return" && returnToRequester && reasons.length > 0;
-  const open = subRequests?.open ?? [];
-  const cancellable = open.filter((sub) => !sub.cancelBlocked).length;
-  // Never pre-selected: cancelling other people's work is somebody's decision.
-  const needsSubChoice = action === "cancel" && cancellable > 0;
+  // Finished ones and those another module holds stay whatever is chosen.
+  const cancellable =
+    action === "cancel"
+      ? (subRequests?.open ?? []).filter((sub) => !sub.cancelBlocked).length
+      : 0;
   const ready =
     (optional || note.trim().length > 0) &&
-    (!needsReason || Boolean(reasonCode)) &&
-    (!needsSubChoice || Boolean(subChoice));
+    (!needsReason || Boolean(reasonCode));
 
   function reset() {
     setNote("");
     setReasonCode(undefined);
-    setSubChoice(undefined);
+    setCancelSubs(true);
   }
 
   const title =
@@ -139,7 +135,8 @@ export function ReasonDialog({
   }
 
   async function confirm() {
-    if (await onConfirm(note, reasonCode, needsSubChoice ? subChoice : undefined)) reset();
+    const choice = cancelSubs ? "cancel" : "keep";
+    if (await onConfirm(note, reasonCode, cancellable ? choice : undefined)) reset();
   }
 
   // "ยกเลิก" beside "ยกเลิกคำขอ" reads as the same button twice.
@@ -188,41 +185,14 @@ export function ReasonDialog({
         </Text>
       )}
 
-      {needsSubChoice && (
-        <div className="mt-4 flex flex-col gap-3">
-          <Alert
-            type="warning"
-            showIcon
-            title={messages.requestDetail.subRequests.cancelAsk(open.length)}
-            description={
-              <SubRequestList>
-                {open.map((sub) => (
-                  <li key={sub.id}>
-                    <SubRequestLine
-                      sub={sub}
-                      note={
-                        sub.cancelBlocked &&
-                        messages.requestDetail.subRequests.cancelBlocked(sub.cancelBlocked)
-                      }
-                    />
-                  </li>
-                ))}
-              </SubRequestList>
-            }
-          />
-          <Radio.Group
-            className="flex! flex-col gap-2"
-            value={subChoice}
-            onChange={(event) => setSubChoice(event.target.value as SubRequestChoice)}
-            options={[
-              {
-                value: "cancel",
-                label: messages.requestDetail.subRequests.cancelAll(cancellable),
-              },
-              { value: "keep", label: messages.requestDetail.subRequests.cancelKeep },
-            ]}
-          />
-        </div>
+      {cancellable > 0 && (
+        <Checkbox
+          className="mt-3!"
+          checked={cancelSubs}
+          onChange={(event) => setCancelSubs(event.target.checked)}
+        >
+          {messages.requestDetail.subRequests.cancelToo(cancellable)}
+        </Checkbox>
       )}
     </>
   );

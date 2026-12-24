@@ -2446,27 +2446,17 @@ export const messages = {
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
     treeNote: "ตัวหนาคือคำขอย่อยที่ยังไม่ปิด — ปิดคำขอแม่ได้โดยไม่ต้องรอ",
-    /* The type's sub-request checklist, shown above the title. */
-    subRequestsMissing: (count: number) =>
-      `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ ${count} รายการ`,
-    subRequestsDone: "สร้างคำขอย่อยที่แนะนำครบแล้ว",
-    subRequestRequired: "แนะนำให้สร้าง",
-    subRequestOptional: "สร้างเมื่อจำเป็น",
-    subRequestNotYet: "ยังไม่ได้สร้าง",
-    subRequestCreate: "สร้าง",
-    subRequestCreateAnother: "+ สร้างอีกใบ",
+    /* What the type suggests raising, in the sub-request card until it is raised. */
+    subRequestsSuggested: "แนะนำให้สร้าง",
+    subRequestCreate: (name: string) => `+ ${name}`,
     /* 24 ธ.ค. 2569 — what a main request leaves behind, asks about, or takes along. */
     subRequests: {
       /** Beside a button that itself says ยกเลิก or ปิด. */
       back: "กลับ",
       loadFailed: "โหลดรายการคำขอย่อยไม่ได้ — อาจมีใบที่ยังไม่ปิดอยู่",
-      stillOpen: (count: number) => `คำขอย่อยยังไม่ปิด ${count} รายการ`,
-      notRaised: (names: string) => `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ: ${names}`,
-      carryOn: "คำขอย่อยทำต่อได้ตามปกติ",
-      cancelAsk: (count: number) => `คำขอย่อยยังไม่ปิด ${count} รายการ — เลือกก่อนยกเลิก`,
-      cancelAll: (count: number) => `ยกเลิกคำขอย่อยด้วย (${count} รายการ)`,
-      cancelKeep: "ยกเลิกเฉพาะคำขอนี้ ให้คำขอย่อยทำต่อ",
-      cancelBlocked: (reason: string) => `ไม่ถูกยกเลิก: ${reason}`,
+      stillOpen: (count: number) => `มีคำขอย่อยยังไม่ปิด ${count} รายการ`,
+      notRaised: (count: number) => `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ ${count} รายการ`,
+      cancelToo: (count: number) => `ยกเลิกคำขอย่อยด้วย (${count} รายการ)`,
       cancelLoadFailed: "โหลดรายการคำขอย่อยไม่ได้ จึงยังยกเลิกไม่ได้ — ลองใหม่อีกครั้ง",
       cancelledWith: (cancelled: number, skipped: number) =>
         [
@@ -2476,13 +2466,9 @@ export const messages = {
         ]
           .filter(Boolean)
           .join(" · "),
-      moveTitle: (name: string | null) =>
-        name ? `โอนคำขอย่อยที่ ${name} สร้างไปด้วย` : "โอนคำขอย่อยที่ผู้รับผิดชอบเดิมสร้างไปด้วย",
-      moveHint: "คนใหม่จะเป็นผู้ขอของใบที่เลือก และเป็นคนปิด ใบที่ไม่เลือกยังเป็นของคนเดิม",
-      moveDisbursement: "มีใบเบิกแล้ว ผูกกับผู้ขอเดิม",
-      moveWorker: "คนที่เลือกเป็นคนทำใบนี้อยู่",
-      moveApprover: "คนที่เลือกเป็นผู้อนุมัติใบนี้",
-      moveBlocked: (reason: string) => `โอนไม่ได้: ${reason}`,
+      /** Some may have to stay: the chosen person is doing or approving them. */
+      moveToo: (able: number, all: number) =>
+        `โอนคำขอย่อยไปด้วย (${able === all ? all : `${able} จาก ${all}`} รายการ)`,
     },
     /* The type's step flow on the detail page. */
     flow: {

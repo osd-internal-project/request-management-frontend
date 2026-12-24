@@ -42,11 +42,7 @@ import {
   ReceiverPicker,
   type PickablePerson,
 } from "@/components/requests/receiver-picker";
-import {
-  SubRequestLine,
-  SubRequestList,
-  useSubRequestCheck,
-} from "@/components/requests/sub-request-notice";
+import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import { ROUTES } from "@/lib/routes";
 import type { Session } from "@/lib/session-shape";
 import { offeredActions } from "@/components/requests/action-permissions";
@@ -656,13 +652,10 @@ export function RequestActions({
 
 const EMPTY_SUMMARY: SubRequestSummary = { open: [], missing: [] };
 
-/** Why a sub-request cannot go to `person` — mirrors `moveRefusal` on the server. */
-function moveBlock(sub: OpenSubRequest, person: string | undefined): string | null {
-  const t = messages.requestDetail.subRequests;
-  if (sub.hasDisbursement) return t.moveDisbursement;
-  if (person && sub.workerIds.includes(person)) return t.moveWorker;
-  if (person && sub.approverIds.includes(person)) return t.moveApprover;
-  return null;
+/** Whether a sub-request may go to `person` — mirrors `moveRefusal` on the server. */
+function mayMoveTo(sub: OpenSubRequest, person: string | undefined): boolean {
+  if (sub.hasDisbursement) return false;
+  return !person || ![...sub.workerIds, ...sub.approverIds].includes(person);
 }
 
 /**
@@ -723,16 +716,15 @@ export function HandOnDialog({
   /*
     The sub-requests the holder raised go along unless unticked (24 ธ.ค. 2569):
     left behind, only the person who just gave the work away could close them.
-    Kept as what was *un*ticked, so choosing another person re-reads the rest.
+    One answer for all of them; what cannot go to the chosen person stays.
   */
-  const [leftBehind, setLeftBehind] = useState<ReadonlySet<string>>(new Set());
+  const [takeAlong, setTakeAlong] = useState(true);
   const movable =
     mode === "change_receiver"
       ? []
       : (subRequests?.open ?? []).filter((sub) => sub.movable);
-  const moving = movable
-    .filter((sub) => !leftBehind.has(sub.id) && !moveBlock(sub, person))
-    .map((sub) => sub.id);
+  const able = movable.filter((sub) => mayMoveTo(sub, person));
+  const moving = takeAlong ? able.map((sub) => sub.id) : [];
 
   // The requester may name a team alone, as when raising it.
   const ready = Boolean(person || (mode === "change_receiver" && team));
@@ -741,7 +733,7 @@ export function HandOnDialog({
     setPerson(undefined);
     setNote("");
     setError(null);
-    setLeftBehind(new Set());
+    setTakeAlong(true);
     onClose();
   }
 
@@ -852,45 +844,14 @@ export function HandOnDialog({
         />
       )}
       {movable.length > 0 && (
-        <fieldset className="mt-4 min-w-0">
-          <legend className="font-medium">
-            {messages.requestDetail.subRequests.moveTitle(
-              movable[0].requester?.displayName ?? null,
-            )}
-          </legend>
-          <p className="mb-2 text-xs text-gray-500">
-            {messages.requestDetail.subRequests.moveHint}
-          </p>
-          <SubRequestList>
-            {movable.map((sub) => {
-              const block = moveBlock(sub, person);
-              return (
-                <li key={sub.id}>
-                  <Checkbox
-                    checked={!block && !leftBehind.has(sub.id)}
-                    disabled={Boolean(block)}
-                    onChange={(event) =>
-                      setLeftBehind((current) => {
-                        const next = new Set(current);
-                        if (event.target.checked) next.delete(sub.id);
-                        else next.add(sub.id);
-                        return next;
-                      })
-                    }
-                  >
-                    <SubRequestLine
-                      sub={sub}
-                      note={
-                        block &&
-                        messages.requestDetail.subRequests.moveBlocked(block)
-                      }
-                    />
-                  </Checkbox>
-                </li>
-              );
-            })}
-          </SubRequestList>
-        </fieldset>
+        <Checkbox
+          className="mt-3!"
+          checked={takeAlong && able.length > 0}
+          disabled={!able.length}
+          onChange={(event) => setTakeAlong(event.target.checked)}
+        >
+          {messages.requestDetail.subRequests.moveToo(able.length, movable.length)}
+        </Checkbox>
       )}
 
       <Input.TextArea
