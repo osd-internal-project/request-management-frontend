@@ -12,15 +12,12 @@ import {
 } from "@/lib/api/client-requests";
 import { FIELD_GRID } from "@/components/requests/field-grid";
 import { FilePickButton, SchemaField } from "@/components/requests/request-form";
-import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import {
   fieldOrder,
   isRequiredDoc,
   type FormSchema,
   type RequestAttachment,
   type RequiredDoc,
-  type NamedSubRequestType,
-  type RequestTreeNode,
 } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { FilePreviewLink } from "@/components/ui/file-preview";
@@ -28,18 +25,15 @@ import { FileNo } from "@/components/ui/file-no";
 
 const t = messages.requestDetail.flow;
 
-/** The work of the current flow step: its form (saved as a draft) and its sub-request checklist. */
+/** The work of the current flow step: its form (saved as a draft) and the documents it asks for. */
 export function CurrentStepCard({
   requestId,
   stepName,
   formSchema,
   initial,
-  checklist,
-  childRequests,
   requiresApproval,
   isLast,
   canEdit,
-  canAddChild,
   requiredDocs = [],
   attachments = [],
 }: {
@@ -47,15 +41,10 @@ export function CurrentStepCard({
   readonly stepName: string;
   readonly formSchema: FormSchema | null;
   readonly initial: Record<string, unknown>;
-  readonly checklist: readonly NamedSubRequestType[];
-  /** Children raised in this step only. */
-  readonly childRequests: readonly RequestTreeNode[];
   readonly requiresApproval: boolean;
   readonly isLast: boolean;
   /** Only whoever holds the step. */
   readonly canEdit: boolean;
-  /** The requester adds sub-requests too, without touching the step's form. */
-  readonly canAddChild: boolean;
   /** v2 requester steps: documents to attach before leaving the step. */
   readonly requiredDocs?: readonly RequiredDoc[];
   readonly attachments?: readonly RequestAttachment[];
@@ -106,15 +95,6 @@ export function CurrentStepCard({
         {requiresApproval && <Alert type="info" showIcon title={t.needsApproval} />}
         {isLast && <Alert type="info" showIcon title={t.lastStep} />}
         {error && <Alert type="error" showIcon title={error} />}
-
-        {checklist.length > 0 && (
-          <SubRequestChecklist
-            requestId={requestId}
-            items={checklist}
-            childRequests={childRequests}
-            canCreate={canEdit || canAddChild}
-          />
-        )}
 
         {requiredDocs.length > 0 && (
           <ul className="m-0 list-none space-y-2 p-0">
