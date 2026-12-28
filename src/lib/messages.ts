@@ -4575,7 +4575,7 @@ export const messages = {
     slaStartsAt: "เริ่มนับ",
     slaStart: {
       SUBMIT: "ตอนยื่นคำขอ",
-      RECEIVE: "ตอนรับเรื่อง / โอนหรือมอบหมายครั้งแรก",
+      RECEIVE: "ตอนรับเรื่อง / หัวหน้ามอบหมายครั้งแรก",
     } as Record<string, string>,
     /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
     receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
