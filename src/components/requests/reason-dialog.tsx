@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Checkbox, Drawer, Grid, Input, Modal } from "antd";
+import { Button, Checkbox, DatePicker, Drawer, Grid, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
+import dayjs from "dayjs";
 import type { CodedLabel, SubRequestChoice, SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -23,6 +24,7 @@ export type ReasonAction =
   | "reject"
   | "return"
   | "hold"
+  | "decline"
   | "cancel"
   | "close"
   | "reopen";
@@ -35,6 +37,7 @@ const ACTION_TITLE: Record<ReasonAction, string> = {
   reject: messages.requestDetail.reject,
   return: messages.requestDetail.returnToRequester,
   hold: messages.requestDetail.hold,
+  decline: messages.requestDetail.decline,
   cancel: messages.requestDetail.cancel,
   close: messages.requestDetail.close,
   reopen: messages.requestDetail.reopen,
@@ -92,12 +95,15 @@ export function ReasonDialog({
     note: string,
     reasonCode?: string,
     subRequests?: SubRequestChoice,
+    /** `hold` only: วันติดตาม, `YYYY-MM-DD`. */
+    followUpDate?: string,
   ) => boolean | Promise<boolean>;
 }) {
   const screens = Grid.useBreakpoint();
   const [note, setNote] = useState("");
   const [reasonCode, setReasonCode] = useState<string | undefined>();
   const [cancelSubs, setCancelSubs] = useState(true);
+  const [followUp, setFollowUp] = useState<string | undefined>();
 
   const optional = action
     ? OPTIONAL_NOTE.has(action) || (action === "approve" && approveNoteOptional)
@@ -111,6 +117,8 @@ export function ReasonDialog({
     asks only for the remark.
   */
   const needsReason = action === "return" && returnToRequester && reasons.length > 0;
+  // A hold names the day it is looked at again (28 ธ.ค. 2569).
+  const needsFollowUp = action === "hold";
   // Finished ones and those another module holds stay whatever is chosen.
   const cancellable =
     action === "cancel"
@@ -118,12 +126,14 @@ export function ReasonDialog({
       : 0;
   const ready =
     (optional || note.trim().length > 0) &&
-    (!needsReason || Boolean(reasonCode));
+    (!needsReason || Boolean(reasonCode)) &&
+    (!needsFollowUp || Boolean(followUp));
 
   function reset() {
     setNote("");
     setReasonCode(undefined);
     setCancelSubs(true);
+    setFollowUp(undefined);
   }
 
   const title =
@@ -136,7 +146,16 @@ export function ReasonDialog({
 
   async function confirm() {
     const choice = cancelSubs ? "cancel" : "keep";
-    if (await onConfirm(note, reasonCode, cancellable ? choice : undefined)) reset();
+    if (
+      await onConfirm(
+        note,
+        reasonCode,
+        cancellable ? choice : undefined,
+        needsFollowUp ? followUp : undefined,
+      )
+    ) {
+      reset();
+    }
   }
 
   // "ยกเลิก" beside "ยกเลิกคำขอ" reads as the same button twice.
@@ -165,6 +184,27 @@ export function ReasonDialog({
               label: reason.name || reason.code,
             }))}
           />
+        </div>
+      )}
+
+      {needsFollowUp && (
+        <div className="mb-2">
+          <Text strong className="mb-1 block">
+            {messages.requestDetail.followUpDate} <Text type="danger">*</Text>
+          </Text>
+          <DatePicker
+            className="w-full"
+            format="DD/MM/YYYY"
+            aria-label={messages.requestDetail.followUpDate}
+            value={followUp ? dayjs(followUp) : null}
+            disabledDate={(day) => day.isBefore(dayjs(), "day")}
+            onChange={(next) =>
+              setFollowUp(next ? next.format("YYYY-MM-DD") : undefined)
+            }
+          />
+          <Text type="secondary" className="mt-1 block text-xs">
+            {messages.requestDetail.followUpHint}
+          </Text>
         </div>
       )}
 

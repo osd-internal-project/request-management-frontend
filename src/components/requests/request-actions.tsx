@@ -13,6 +13,7 @@ import {
   advanceRequest,
   completeRequest,
   decideCase,
+  declineRequest,
   getSubRequestSummary,
   holdRequest,
   receiveRequest,
@@ -24,6 +25,7 @@ import {
   submitRequest,
 } from "@/lib/api/client-requests";
 import { failureText } from "@/lib/api/client";
+import { splitNeededByFailure } from "@/components/requests/needed-by";
 import type {
   CodedLabel,
   FlowMoves,
@@ -142,6 +144,7 @@ export function RequestActions({
     name: string,
     action: () => Promise<{
       ok: boolean;
+      code?: string;
       message?: string;
       details?: { field: string; reason: string }[];
     }>,
@@ -160,7 +163,10 @@ export function RequestActions({
     } else {
       // `REQ_FIELD_MISSING` names each missing field in `details`; without them
       // the requester reads "ไม่ครบ" and cannot tell which one.
-      const text = failureText(result);
+      const failure = splitNeededByFailure(result);
+      const text = [failure.neededBy, failure.rest]
+        .filter((part) => part !== null)
+        .join(" · ");
       setError(text);
       // A toast too: the inline alert sits behind an open dialog.
       void message.error(text);
@@ -263,6 +269,15 @@ export function RequestActions({
         onClick={() => void run("receive", () => receiveRequest(request.id))}
       >
         {messages.requestDetail.receive}
+      </Button>,
+    );
+  }
+
+  // Beside รับเรื่อง: work handed to this person mid-way may also be refused.
+  if (offered.has("decline")) {
+    actions.push(
+      <Button key="decline" onClick={() => setAsking("decline")}>
+        {messages.requestDetail.decline}
       </Button>,
     );
   }
@@ -575,6 +590,7 @@ export function RequestActions({
         mode={handingOn}
         queued={request.status === "submitted"}
         returned={request.status === "returned"}
+        working={["in_progress", "on_hold"].includes(request.status)}
         choices={request.handOnChoices ?? []}
         directory={request.directory ?? null}
         currentTeamId={request.pickerTeamId}
@@ -602,7 +618,7 @@ export function RequestActions({
         approveNoteOptional={request.approveNoteOptional}
         subRequests={subRequests}
         onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode, subChoice) => {
+        onConfirm={async (note, reasonCode, subChoice, followUpDate) => {
           const action = asking;
           if (!action) return false;
 
@@ -634,7 +650,13 @@ export function RequestActions({
                       note,
                     });
               case "hold":
-                return holdRequest(request.id, { reason: note });
+                return holdRequest(request.id, {
+                  reason: note,
+                  // The dialog does not confirm a hold without it.
+                  follow_up_date: followUpDate ?? "",
+                });
+              case "decline":
+                return declineRequest(request.id, { reason: note });
               case "close":
                 return closeRequest(request.id, note || undefined);
               case "reopen":
@@ -671,14 +693,15 @@ type HandOnMode = "transfer" | "assign" | "change_receiver";
  * nobody has accepted it or once it came back (23 ธ.ค. 2569). Of the others, `transfer` is a head choosing who in the team holds
  * its work; `assign` is the holder passing it on, to anybody in the company —
  * picked by team and person as in the new-request form. Before anyone has received it
- * the chosen person becomes the receiver and accepts it themselves; after, the
- * assignee — the hint says which, so nobody expects work to have started.
+ * the chosen person becomes the receiver; after, the assignee. Either way they
+ * press "รับเรื่อง" before working on it (28 ธ.ค. 2569), and the hint says so.
  */
 export function HandOnDialog({
   requestId,
   mode,
   queued,
   returned,
+  working,
   choices,
   directory,
   currentTeamId,
@@ -693,6 +716,8 @@ export function HandOnDialog({
   readonly queued: boolean;
   /** Back with the requester: choosing does not send it, "ยื่นใหม่" does. */
   readonly returned: boolean;
+  /** Being worked on or on hold: the chosen person has to accept it first. */
+  readonly working: boolean;
   /** `transfer`: the receiving team. */
   readonly choices: readonly { id: string; label: string }[];
   /** `assign`: the whole company. */
@@ -784,7 +809,9 @@ export function HandOnDialog({
         : messages.requestDetail.transferHintWorking
       : queued
         ? messages.requestDetail.assignHintQueued
-        : messages.requestDetail.assignHintWorking;
+        : working
+          ? messages.requestDetail.assignHintWorking
+          : messages.requestDetail.assignHintStep;
 
   return (
     <Modal

@@ -8,6 +8,7 @@ import {
   closeRequest,
   completeRequest,
   decideCase,
+  declineRequest,
   getReturnReasons,
   getSubRequestSummary,
   receiveRequest,
@@ -37,6 +38,7 @@ import { messages } from "@/lib/messages";
  */
 const ROW_ACTIONS = [
   "receive",
+  "decline",
   "complete",
   "resume",
   "approve",
@@ -52,6 +54,7 @@ type RowAction = (typeof ROW_ACTIONS)[number];
 
 const LABEL_FOR: Record<RowAction, string> = {
   receive: messages.requestDetail.receive,
+  decline: messages.requestDetail.decline,
   complete: messages.requestDetail.complete,
   resume: messages.requestDetail.resume,
   approve: messages.requestDetail.approve,
@@ -129,6 +132,8 @@ export function RequestRowActions({
     switch (action) {
       case "receive":
         return run(action, () => receiveRequest(row.id));
+      case "decline":
+        return run(action, () => declineRequest(row.id, { reason: note }));
       case "complete":
         return run(action, () => completeRequest(row.id));
       case "resume":
@@ -283,6 +288,7 @@ export function RequestRowActions({
 
 /** The dialog knows one `return`; the row distinguishes two. */
 const DIALOG_ACTION: Partial<Record<RowAction, ReasonAction>> = {
+  decline: "decline",
   approve: "approve",
   reject: "reject",
   send_back: "return",

@@ -410,7 +410,7 @@ export interface RequestType {
   slaStartsAt?: SlaStart;
   /** A request sent to the team alone: queue it (POOL) or pick a member (AUTO). */
   receiveMode?: ReceiveMode;
-  /** Hours before the deadline the holder is warned; null = 4. */
+  /** Hours before the deadline the holder is warned; null = at 75% of the time used. */
   slaWarnHours?: number | null;
   /**
    * Groups allowed to raise this type, each covering its subtree.
@@ -943,6 +943,16 @@ export interface RequestRow {
   refId: string | null;
   status: string;
   dueAt: string | null;
+  /** วันที่ต้องการ (28 ธ.ค. 2569). Read through `neededByOf`: old rows may still hold it in the form. */
+  neededByDate?: string | null;
+  /** Null = submitted before the 28 ธ.ค. 2569 SLA rules, or still a draft. */
+  slaRules?: number | null;
+  /** Set while the person it was handed to has not pressed รับเรื่อง. */
+  handoverAt?: string | null;
+  handoverFromUserId?: string | null;
+  handoverByUserId?: string | null;
+  /** วันติดตาม of the current hold. */
+  holdUntil?: string | null;
   /** When the work was done — the badge measures a finished request here, never today. */
   completedAt?: string | null;
   createdAt: string;
@@ -955,6 +965,8 @@ export interface RequestRow {
     state: string;
     dueAt: string | null;
     breachedAt?: string | null;
+    /** The deadline is วันที่ต้องการ: no pause moves it. */
+    dueFixed?: boolean | null;
     /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
     overrunMs?: number | null;
     /** Set for a `paused` clock with an hour budget; `remainingMs` < 0 once past it. */

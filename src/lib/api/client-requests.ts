@@ -35,6 +35,8 @@ export function createDraft(input: {
   parent_request_id?: string;
   /** CD-67 — required at submit when the type is a case type. */
   severity?: RequestSeverity;
+  /** วันที่ต้องการ, `YYYY-MM-DD`. */
+  needed_by_date?: string | null;
 }): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>("requests", {
     method: "POST",
@@ -51,6 +53,8 @@ export function saveDraft(
     receiver_user_id?: string | null;
     receiver_org_unit_id?: string;
     severity?: RequestSeverity | null;
+    /** วันที่ต้องการ, `YYYY-MM-DD`; a draft or returned request only. */
+    needed_by_date?: string | null;
     /** The `updatedAt` this edit started from; stale → `REQ_STALE`. */
     expected_updated_at?: string;
   },
@@ -144,7 +148,8 @@ export function cancelRequest(
 
 export function holdRequest(
   id: string,
-  input: { reason: string },
+  /** `follow_up_date` is `YYYY-MM-DD`, today or later. */
+  input: { reason: string; follow_up_date: string },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/hold`, {
     method: "POST",
@@ -267,9 +272,23 @@ export function acknowledgeEdits(
   });
 }
 
-/** The named receiver accepts the ticket — the working clock starts here. */
+/**
+ * The named receiver accepts the ticket — the working clock starts here. Also
+ * how somebody accepts work handed to them mid-way, which moves no clock.
+ */
 export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/receive`, { method: "POST" });
+}
+
+/** The person it was handed to does not take it; it goes back to whoever held it. */
+export function declineRequest(
+  id: string,
+  input: { reason: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/decline`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 /** Hands the work on — `ASSIGNED` the first time, `HANDOVER` afterwards. */
@@ -440,6 +459,7 @@ export function createRequestType(input: {
   return_reason_codes?: { code: string; name: string }[];
   sla_hours?: number;
   sla_coverage?: string;
+  sla_starts_at?: string;
   active?: boolean;
 }): Promise<ClientResult<RequestType>> {
   return adminApi<RequestType>("request-types", {

@@ -48,7 +48,7 @@ import {
   isRequiredDoc,
   isSensitiveField,
 } from "@/lib/api/types";
-import { failureText, type ClientResult } from "@/lib/api/client";
+import type { ClientResult } from "@/lib/api/client";
 import type {
   ChainPreview,
   DirectoryUser,
@@ -63,6 +63,13 @@ import type {
 import { REQUEST_SEVERITIES } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { FIELD_GRID, FIELD_SPAN } from "./field-grid";
+import {
+  isNeededByRequired,
+  isSlaByNeededDate,
+  neededByDueText,
+  splitNeededByFailure,
+  withoutNeededBy,
+} from "./needed-by";
 import { personPickLabel } from "@/lib/person-label";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
 import { buildUnitTree, subtreeIds } from "@/lib/org/org-tree";
@@ -266,6 +273,9 @@ export function RequestForm({
       Object.entries(initialValues ?? {}).filter(([key]) => key in known),
     );
   });
+  /** วันที่ต้องการ, `YYYY-MM-DD`; asked of every type, so it survives a change of type. */
+  const [neededBy, setNeededBy] = useState<string | null>(null);
+  const [neededByError, setNeededByError] = useState<string | null>(null);
   const [refId, setRefId] = useState(initialRef?.id ?? "");
   const [draftId, setDraftId] = useState<string | null>(null);
 
@@ -377,6 +387,17 @@ export function RequestForm({
   const refRequired = type?.refRequired ?? false;
   const severityTargets = type?.severityTargets ?? null;
   const sentSeverity = severityTargets ? severity : undefined;
+  const neededByRequired = isNeededByRequired(schema);
+  const slaByNeededDate = type !== null && isSlaByNeededDate(type);
+
+  /** A refusal of the date is shown under the date; the rest above the form. */
+  function showFailure(result: Parameters<typeof splitNeededByFailure>[0]) {
+    const failure = splitNeededByFailure(result);
+    setNeededByError(failure.neededBy);
+    setError(failure.rest);
+    // The field is out of sight from the button at the end of a long form.
+    if (failure.neededBy) void message.error(failure.neededBy);
+  }
 
   /** The draft row must exist before a document can hang off it. */
   async function ensureDraft(): Promise<string | null> {
@@ -393,12 +414,13 @@ export function RequestForm({
       ref_id: refId || undefined,
       receiver_user_id: receiverId,
       receiver_org_unit_id: receiverOrgUnitId,
+      needed_by_date: neededBy,
       ...(sentSeverity ? { severity: sentSeverity } : {}),
       ...(parentRequestId ? { parent_request_id: parentRequestId } : {}),
     });
 
     if (!created.ok) {
-      setError(failureText(created));
+      showFailure(created);
       return null;
     }
 
@@ -523,6 +545,7 @@ export function RequestForm({
   async function onSaveDraft() {
     setBusy(true);
     setError(null);
+    setNeededByError(null);
 
     const id = await ensureDraft();
 
@@ -533,6 +556,7 @@ export function RequestForm({
         ref_id: refId || null,
         receiver_user_id: receiverId ?? null,
         receiver_org_unit_id: receiverOrgUnitId,
+        needed_by_date: neededBy,
         ...(sentSeverity ? { severity: sentSeverity } : {}),
       });
 
@@ -544,7 +568,7 @@ export function RequestForm({
             minute: "2-digit",
           }),
         );
-      } else setError(failureText(saved));
+      } else showFailure(saved);
     }
 
     setBusy(false);
@@ -594,8 +618,15 @@ export function RequestForm({
       return;
     }
 
+    if (neededByRequired && !neededBy) {
+      setNeededByError(messages.requestForm.neededByRequired);
+      void message.error(messages.requestForm.neededByRequired);
+      return;
+    }
+
     setBusy(true);
     setError(null);
+    setNeededByError(null);
 
     const id = await ensureDraft();
 
@@ -613,6 +644,7 @@ export function RequestForm({
         ref_id: refId || null,
         receiver_user_id: receiverId ?? null,
         receiver_org_unit_id: receiverOrgUnitId,
+        needed_by_date: neededBy,
         ...(sentSeverity ? { severity: sentSeverity } : {}),
       });
 
@@ -624,7 +656,7 @@ export function RequestForm({
         return;
       }
 
-      setError(failureText(sent));
+      showFailure(sent);
     }
 
     setBusy(false);
@@ -632,7 +664,7 @@ export function RequestForm({
 
   // Explicit, because `jsonb` returns the properties sorted by key length —
   // see `fieldOrder`. Sorting a copy keeps the schema object untouched.
-  const fields = Object.entries(schema?.properties ?? {}).sort(
+  const fields = Object.entries(withoutNeededBy(schema?.properties ?? {})).sort(
     ([, a], [, b]) => fieldOrder(a) - fieldOrder(b),
   );
   // CD-80 — computed fields worked out live from what is typed.
@@ -752,6 +784,17 @@ export function RequestForm({
                 }
               />
             </Field>
+
+            <NeededByField
+              value={neededBy}
+              onChange={(next) => {
+                setNeededBy(next);
+                setNeededByError(null);
+              }}
+              required={neededByRequired}
+              setsDeadline={slaByNeededDate}
+              error={neededByError}
+            />
 
             {severityTargets && (
               <Field width="half"
@@ -993,24 +1036,64 @@ export function RequestForm({
         />
 
         <Card title={messages.requestForm.slaTitle} size="small">
-          {type?.slaHours ? (
-            <>
-              <div className="flex items-center gap-2">
-                <ClockCircleOutlined className="text-base text-blue-600" />
-                <Text strong className="text-base">
-                  {messages.requestForm.slaHours(type.slaHours)}
-                </Text>
-              </div>
-              <Paragraph type="secondary" className="mt-2! mb-0! text-xs">
-                {messages.requestForm.slaNote}
-              </Paragraph>
-            </>
-          ) : (
-            <Text type="secondary">{messages.requestForm.slaNone}</Text>
-          )}
+          <SlaPreview
+            type={type}
+            severity={severity}
+            neededBy={slaByNeededDate ? neededBy : null}
+          />
         </Card>
       </div>
     </div>
+  );
+}
+
+/**
+ * When the request falls due: on the date asked for, else by what the type is
+ * set to. A case counts from ยื่น whatever its type says, by the chosen level.
+ */
+function SlaPreview({
+  type,
+  severity,
+  neededBy,
+}: {
+  readonly type: RequestType | null;
+  readonly severity?: RequestSeverity;
+  /** Null when blank, or when this type's SLA does not follow the date. */
+  readonly neededBy: string | null;
+}) {
+  const m = messages.requestForm;
+  const coverage = type?.slaCoverage ?? "H24X7";
+  const targets = type?.severityTargets;
+
+  if (targets && !severity) {
+    return <Text type="secondary">{messages.severity.hint}</Text>;
+  }
+  const hours =
+    targets && severity ? targets[severity].resolutionHours : type?.slaHours;
+
+  if (!neededBy && !hours) return <Text type="secondary">{m.slaNone}</Text>;
+
+  const start = neededBy || targets ? "SUBMIT" : (type?.slaStartsAt ?? "RECEIVE");
+  const notes = [
+    m.slaStart[start],
+    ...(neededBy ? [m.slaDueFixed] : [m.slaCounts[coverage], m.slaPause]),
+    m.slaOverdue,
+  ];
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <ClockCircleOutlined className="text-base text-blue-600" />
+        <Text strong className="text-base">
+          {neededBy
+            ? m.slaDue(neededByDueText(neededBy, coverage))
+            : m.slaHours(hours ?? 0, coverage === "H24X7")}
+        </Text>
+      </div>
+      <Paragraph type="secondary" className="mt-2! mb-0! text-xs">
+        {notes.join(" · ")}
+      </Paragraph>
+    </>
   );
 }
 
@@ -1352,6 +1435,46 @@ export function Field({
         </Text>
       )}
     </label>
+  );
+}
+
+/** วันที่ต้องการ — the same field on the new-request form and in the edit dialog. */
+export function NeededByField({
+  value,
+  onChange,
+  required,
+  setsDeadline,
+  error,
+}: {
+  /** `YYYY-MM-DD`. */
+  readonly value: string | null;
+  readonly onChange: (next: string | null) => void;
+  readonly required: boolean;
+  /** Whether the SLA follows this date, which the line under it says. */
+  readonly setsDeadline: boolean;
+  readonly error?: string | null;
+}) {
+  return (
+    <Field
+      width="half"
+      label={messages.requestForm.neededBy}
+      required={required}
+      hint={setsDeadline ? messages.requestForm.neededByHint : undefined}
+    >
+      <DatePicker
+        className="w-full"
+        format="DD/MM/YYYY"
+        value={value ? dayjs(value) : null}
+        disabledDate={(day) => day.isBefore(dayjs(), "day")}
+        status={error ? "error" : undefined}
+        onChange={(next) => onChange(next ? next.format("YYYY-MM-DD") : null)}
+      />
+      {error && (
+        <Text type="danger" className="mt-1 block text-xs">
+          {error}
+        </Text>
+      )}
+    </Field>
   );
 }
 

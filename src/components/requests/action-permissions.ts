@@ -12,6 +12,7 @@ export const ACTION_PERMISSION: Readonly<Record<string, string>> = {
   reopen: "request.create",
   create_child: "request.create",
   receive: "request.work",
+  decline: "request.work",
   assign: "request.work",
   transfer: "request.transfer",
   change_receiver: "request.create",

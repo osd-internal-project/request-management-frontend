@@ -39,6 +39,14 @@ import { RequestTreePanel } from "@/components/requests/request-tree";
 import { RequestStepper } from "@/components/requests/request-stepper";
 import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
+import { HandoverTag } from "@/components/requests/handover-tag";
+import {
+  dayText,
+  isNeededByRequired,
+  isSlaByNeededDate,
+  neededByOf,
+  withoutNeededBy,
+} from "@/components/requests/needed-by";
 import { ResponseClock, SeverityTag } from "@/components/requests/severity";
 import { can, getSession, type Session } from "@/lib/session";
 import {
@@ -392,9 +400,14 @@ export default async function RequestDetailPage({
     request.requestType?.returnReasonCodes ??
     [];
 
+  // Handed on mid-work: nobody works on it until the new person accepts.
+  const awaitsAcceptance = Boolean(request.handoverAt);
+
   /** Only the person carrying the request fills it in, and only while open. */
   const showReceiverForm =
-    request.status === "in_progress" && holderUserIdOf(request) === viewerId;
+    request.status === "in_progress" &&
+    !awaitsAcceptance &&
+    holderUserIdOf(request) === viewerId;
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
@@ -412,7 +425,7 @@ export default async function RequestDetailPage({
   const isFlowV2 = flowMoves?.schema_version === 2;
   // v2: the step's holder acts on it; a requester step after the first is shown here too.
   const holdsStep = isFlowV2
-    ? flowMoves?.holder_user_id === viewerId
+    ? !awaitsAcceptance && flowMoves?.holder_user_id === viewerId
     : showReceiverForm;
   const showStepCard =
     ["in_progress", "pending_approval"].includes(request.status) ||
@@ -475,7 +488,8 @@ export default async function RequestDetailPage({
     editRules?.requester_can_edit ??
     (["draft", "returned"].includes(request.status) &&
       request.requesterId === viewerId);
-  const receiverCanEdit = editRules?.receiver_can_edit ?? false;
+  const receiverCanEdit =
+    !awaitsAcceptance && (editRules?.receiver_can_edit ?? false);
   const requesterLive =
     requesterCanEdit && REQUESTER_LIVE.includes(request.status);
   const requesterRemovable = requesterCanEdit
@@ -519,6 +533,9 @@ export default async function RequestDetailPage({
     messages.chat.context.status(
       messages.myWork.status[request.status] ?? request.status,
     ),
+    awaitsAcceptance && request.assignee
+      ? messages.myWork.awaitingAcceptance(request.assignee.displayName)
+      : null,
     currentStep
       ? messages.chat.context.currentStep(
           currentStep.stepNo,
@@ -654,6 +671,7 @@ export default async function RequestDetailPage({
           <Tag color={STATUS_COLOR[request.status]}>
             {messages.myWork.status[request.status] ?? request.status}
           </Tag>
+          <HandoverTag row={request} />
           {/*
             §16 หน้าที่ 4 puts `เกินกำหนด 3 ชม.` in this header. The same
             component the list column uses, so the row a reader clicked and the
@@ -778,6 +796,17 @@ export default async function RequestDetailPage({
                         ? messages.requestDetail.edit.requestLiveHint
                         : messages.requestDetail.edit.requestDraftHint
                     }
+                    neededBy={{
+                      value: neededByOf(request),
+                      required: isNeededByRequired(
+                        request.requestType.formSchema,
+                      ),
+                      // One sent before the 28 ธ.ค. 2569 rules keeps the SLA it had.
+                      setsDeadline:
+                        isSlaByNeededDate(request.requestType) &&
+                        (!request.requestNo || Boolean(request.slaRules)),
+                      editable: !requesterLive,
+                    }}
                   />
                 ) : requesterLock ? (
                   <Text type="secondary" className="text-xs">
@@ -1310,8 +1339,14 @@ function RequestFacts({
   withheldSet: ReadonlySet<string> | null;
   originals?: ReadonlyMap<string, FieldChange>;
 }) {
-  const properties = request.requestType?.formSchema?.properties ?? {};
+  const properties = withoutNeededBy(
+    request.requestType?.formSchema?.properties ?? {},
+  );
   const formData = request.formData ?? {};
+  const neededBy = neededByOf(request);
+  // Edits made while the date was still an answer in the type's form.
+  const neededByOriginal =
+    originals?.get("needed_by_date") ?? originals?.get("needed_by");
 
   return (
     <div className={FIELD_GRID}>
@@ -1339,6 +1374,21 @@ function RequestFacts({
           {request.refId ? `${request.refType ?? "ref"} ${request.refId}` : "—"}
         </p>
       </div>
+      <div className={FIELD_SPAN.third}>
+        <p className="text-sm font-medium text-gray-500">
+          {messages.requestForm.neededBy}
+          {neededByOriginal && <EditedTag original={neededByOriginal} />}
+        </p>
+        <p className="text-sm">{neededBy ? dayText(neededBy) : "—"}</p>
+      </div>
+      {request.status === "on_hold" && request.holdUntil && (
+        <div className={FIELD_SPAN.third}>
+          <p className="text-sm font-medium text-gray-500">
+            {messages.requestDetail.followUpDate}
+          </p>
+          <p className="text-sm">{dayText(request.holdUntil)}</p>
+        </div>
+      )}
       {/*
         Only on a cancelled request, because REQ-05 requires the reason and
         nothing else on this page carried it — a cancelled request explained
