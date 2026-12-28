@@ -1594,7 +1594,7 @@ export const messages = {
      * decide it.
      */
     permissions: {
-      "request.complete": "รับงาน · โอนงาน · ปิดงาน",
+      "request.work": "ดำเนินการคำขอ (รับ · โอน · ทำเสร็จ)",
       "request.hold": "พักงาน · ทำต่อ",
       "request.return": "ตีกลับ",
       "request.cancel.any": "ยกเลิก",
@@ -1838,7 +1838,7 @@ export const messages = {
       "request.return": "ตีกลับ",
       "request.cancel.own": "ยกเลิกของตน",
       "request.cancel.any": "ยกเลิกแทน",
-      "request.complete": "ปิดงาน",
+      "request.work": "ดำเนินการคำขอ (รับ · โอน · ทำเสร็จ)",
       "request.transfer": "มอบหมายงานในทีม (หัวหน้า)",
       "request.hold": "พักงาน",
       "request.sensitive.read": "เห็น margin",
@@ -1952,7 +1952,7 @@ export const messages = {
 
       "integration.request.create": "ยื่นคำขอแทนผู้ใช้",
       "integration.request.read": "อ่านคำขอแทนผู้ใช้",
-      "integration.request.complete": "รับ/โอน/ปิดงานคำขอแทนผู้ใช้",
+      "integration.request.work": "ดำเนินการคำขอแทนผู้ใช้ (รับ · โอน · ทำเสร็จ)",
       "integration.request.transfer": "มอบหมายงานในทีมแทนหัวหน้าทีม",
       "integration.request.hold": "พัก/ทำต่อคำขอแทนผู้ใช้",
       "integration.request.return": "ส่งคืนคำขอแทนผู้ใช้",
