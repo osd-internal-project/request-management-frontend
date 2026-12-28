@@ -3,13 +3,13 @@
 #
 # The deploy half runs on a self-hosted runner on that VM. Preparing the machine
 # is a one-time job documented in the backend repo's docs/labs-server-setup.md.
-# `deploys/cloudpond` carries a separate Helm pipeline against a k8s cluster —
+# `deploy/cloudpond` carries a separate Helm pipeline against a k8s cluster —
 # that one is not touched by this workflow.
 name: Labs deploy
 
 on:
   push:
-    branches: [deploys/labs]
+    branches: [deploys/labs, deploy/labs] # old name kept until the GitHub rename is done
   workflow_dispatch:
 
 env:
