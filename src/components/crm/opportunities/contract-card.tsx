@@ -8,6 +8,7 @@ import type { RequestRow } from "@/lib/api/types";
 import type { DealPresalesRequest, DealSolution } from "@/lib/api/presales";
 import { PRESALES_STATUS_COLOR } from "@/components/presales/presales-status-card";
 import { APPROVAL_COLOR } from "@/components/presales/solution-workspace";
+import { HandoverTag } from "@/components/requests/handover-tag";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 
@@ -161,15 +162,21 @@ export function ContractCard({
                 const presales = briefs?.[row.id]?.status;
                 if (presales) {
                   return (
-                    <Tag color={PRESALES_STATUS_COLOR[presales]}>
-                      {messages.presales.status.names[presales] ?? presales}
-                    </Tag>
+                    <>
+                      <Tag color={PRESALES_STATUS_COLOR[presales]}>
+                        {messages.presales.status.names[presales] ?? presales}
+                      </Tag>
+                      <HandoverTag row={row} />
+                    </>
                   );
                 }
                 return (
-                  <Tag color={STAGE[status]?.color}>
-                    {m.stages[status] ?? status}
-                  </Tag>
+                  <>
+                    <Tag color={STAGE[status]?.color}>
+                      {m.stages[status] ?? status}
+                    </Tag>
+                    <HandoverTag row={row} />
+                  </>
                 );
               },
             },

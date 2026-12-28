@@ -1,18 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Modal } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import { EditOutlined, LockOutlined } from "@ant-design/icons";
 import { saveDraft, saveReceiverForm } from "@/lib/api/client-requests";
-import { failureText } from "@/lib/api/client";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
-import { SchemaField } from "@/components/requests/request-form";
+import {
+  splitNeededByFailure,
+  withoutNeededBy,
+} from "@/components/requests/needed-by";
+import { NeededByField, SchemaField } from "@/components/requests/request-form";
 import {
   fieldWidthOf,
   fieldOrder,
   type EditSide,
+  type FieldWidth,
   type FormSchema,
   type LockReason,
 } from "@/lib/api/types";
@@ -31,6 +35,7 @@ export function RequestEditButton({
   lockedFields,
   updatedAt,
   hint,
+  neededBy,
 }: {
   readonly requestId: string;
   readonly side: EditSide;
@@ -40,24 +45,40 @@ export function RequestEditButton({
   /** Where this edit started; the server answers `REQ_STALE` if it moved since. */
   readonly updatedAt?: string;
   readonly hint: string;
+  /** The requester's side only: วันที่ต้องการ is a column of the request, not an answer. */
+  readonly neededBy?: {
+    readonly value: string | null;
+    readonly required: boolean;
+    readonly setsDeadline: boolean;
+    /** Once sent, the date changes only after the request comes back. */
+    readonly editable: boolean;
+  };
 }) {
   const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>(values);
+  const [day, setDay] = useState(neededBy?.value ?? null);
+  const [dayError, setDayError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; stale: boolean } | null>(
+  const [error, setError] = useState<{ text: string | null; stale: boolean } | null>(
     null,
   );
   const m = messages.requestDetail.edit;
 
   const required = new Set(schema.required ?? []);
-  const fields = Object.entries(schema.properties ?? {}).sort(
+  const fields = Object.entries(
+    neededBy
+      ? withoutNeededBy(schema.properties ?? {})
+      : (schema.properties ?? {}),
+  ).sort(
     ([, a], [, b]) => fieldOrder(a) - fieldOrder(b),
   );
 
   function start() {
     setDraft(values);
+    setDay(neededBy?.value ?? null);
+    setDayError(null);
     setError(null);
     setOpen(true);
   }
@@ -65,10 +86,12 @@ export function RequestEditButton({
   async function save() {
     setBusy(true);
     setError(null);
+    setDayError(null);
     const result =
       side === "requester"
         ? await saveDraft(requestId, {
-            form_data: draft,
+            form_data: withoutNeededBy(draft),
+            ...(neededBy?.editable ? { needed_by_date: day } : {}),
             expected_updated_at: updatedAt,
           })
         : await saveReceiverForm(requestId, draft, updatedAt);
@@ -76,7 +99,9 @@ export function RequestEditButton({
 
     if (!result.ok) {
       const stale = result.code === "REQ_STALE";
-      setError({ text: stale ? m.stale : failureText(result), stale });
+      const failure = splitNeededByFailure(result);
+      setDayError(failure.neededBy);
+      setError({ text: stale ? m.stale : failure.rest, stale });
       return;
     }
     setOpen(false);
@@ -109,7 +134,7 @@ export function RequestEditButton({
           <Paragraph type="secondary" className="mb-0! text-xs">
             {hint}
           </Paragraph>
-          {error && (
+          {error?.text && (
             <Alert
               type="error"
               showIcon
@@ -124,6 +149,23 @@ export function RequestEditButton({
             />
           )}
           <div className={FIELD_GRID}>
+            {neededBy && (
+              <LockedField
+                width="half"
+                reason={neededBy.editable ? null : messages.requestForm.neededByLocked}
+              >
+                <NeededByField
+                  value={day}
+                  onChange={(next) => {
+                    setDay(next);
+                    setDayError(null);
+                  }}
+                  required={neededBy.required}
+                  setsDeadline={neededBy.setsDeadline}
+                  error={dayError}
+                />
+              </LockedField>
+            )}
             {fields.map(([name, property]) => {
               const field = (
                 <SchemaField
@@ -138,25 +180,43 @@ export function RequestEditButton({
                 />
               );
               const reason = lockedFields[name];
-              if (!reason) return field;
               return (
-                <div
+                <LockedField
                   key={name}
-                  className={`rounded-lg bg-[var(--app-surface-sunken)] p-2 ${
-                    FIELD_SPAN[fieldWidthOf(property, "half")]
-                  }`}
+                  width={fieldWidthOf(property, "half")}
+                  reason={reason ? (m.lockReason[reason] ?? reason) : null}
                 >
-                  <div inert>{field}</div>
-                  <p className="mt-1 mb-0 flex items-center gap-1 text-xs text-[var(--app-text-muted)]">
-                    <LockOutlined aria-hidden />
-                    {m.lockReason[reason] ?? reason}
-                  </p>
-                </div>
+                  {field}
+                </LockedField>
               );
             })}
           </div>
         </div>
       </Modal>
     </>
+  );
+}
+
+/** A field that keeps its value, inert and with why; without a reason, just the field. */
+function LockedField({
+  width,
+  reason,
+  children,
+}: {
+  readonly width: FieldWidth;
+  readonly reason: string | null;
+  readonly children: ReactNode;
+}) {
+  if (!reason) return <>{children}</>;
+  return (
+    <div
+      className={`rounded-lg bg-[var(--app-surface-sunken)] p-2 ${FIELD_SPAN[width]}`}
+    >
+      <div inert>{children}</div>
+      <p className="mt-1 mb-0 flex items-center gap-1 text-xs text-[var(--app-text-muted)]">
+        <LockOutlined aria-hidden />
+        {reason}
+      </p>
+    </div>
   );
 }

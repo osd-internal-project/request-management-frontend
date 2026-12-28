@@ -45,7 +45,9 @@ export default async function DisbursementPage({
       viewer={{
         viewerId,
         isRequester: view.requesterId === viewerId,
+        // Handed to this person and not accepted yet: the check waits for รับเรื่อง.
         holdsTicket:
+          !request?.handoverAt &&
           holderUserIdOf({
             assigneeUserId: view.ticket?.assigneeUserId,
             receiverUserId: request?.receiverUserId,

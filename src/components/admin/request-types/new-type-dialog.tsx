@@ -6,6 +6,7 @@ import Text from "antd/es/typography/Text";
 import { createRequestType } from "@/lib/api/client-requests";
 import type { RequestType } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { NEW_TYPE_COVERAGE, NEW_TYPE_SLA_START } from "./type-draft";
 
 /**
  * A new type starts **inactive** — the API's default — so it is not offered on
@@ -37,6 +38,8 @@ export function NewTypeDialog({
       code: code.trim().toUpperCase(),
       name: name.trim(),
       company_ids: [companyId],
+      sla_coverage: NEW_TYPE_COVERAGE,
+      sla_starts_at: NEW_TYPE_SLA_START,
       // One placeholder field so the schema is usable from the start; the
       // API rejects a schema with no properties at all.
       form_schema: {
