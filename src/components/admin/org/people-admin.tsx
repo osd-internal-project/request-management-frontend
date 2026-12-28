@@ -7,6 +7,7 @@ import type { DirectoryUser, OrgUnitNode, RoleRow } from "@/lib/api/types";
 import { adminApi } from "@/lib/api/client";
 import { grantRole, revokeRole } from "@/lib/api/client-roles";
 import { messages } from "@/lib/messages";
+import { subtreeIds } from "@/lib/org/org-tree";
 import { permissionsOfRoles } from "@/lib/org/role-preview";
 import { PermissionOverridesSection } from "./permission-overrides-section";
 import { RolePreviewPanel, WhyNotSeen } from "./role-preview-panel";
@@ -66,6 +67,14 @@ export function PeopleAdmin({
     () => new Map(units.map((unit) => [unit.id, unit.name])),
     [units],
   );
+  // Picking a unit means everyone under it, as the chart's branch totals count.
+  const unitsInFilter = useMemo(
+    () =>
+      unitFilter && unitFilter !== NO_UNIT
+        ? subtreeIds(units, unitFilter)
+        : null,
+    [units, unitFilter],
+  );
   const rolesOf = (userId: string) =>
     roles.filter((role) => holders[role.id]?.includes(userId));
 
@@ -79,11 +88,7 @@ export function PeopleAdmin({
     )
       return false;
     if (unitFilter === NO_UNIT && unitOf[person.id]) return false;
-    if (
-      unitFilter &&
-      unitFilter !== NO_UNIT &&
-      unitOf[person.id] !== unitFilter
-    )
+    if (unitsInFilter && !unitsInFilter.has(unitOf[person.id] ?? ""))
       return false;
     if (roleFilter && !holders[roleFilter]?.includes(person.id)) return false;
     return true;
