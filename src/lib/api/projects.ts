@@ -28,7 +28,10 @@ export interface ProjectRow {
   currency: string;
   openedAt: string;
   missing: string[];
-  contract: ContractRef;
+  /** null = โครงการที่ย้ายมาจากระบบเดิมโดยไม่ผูกสัญญา (14 ธ.ค. 2569). */
+  contract: ContractRef | null;
+  /** ลูกค้าของโครงการ — จากสัญญา หรือจากโครงการเองเมื่อไม่มีสัญญา. */
+  customer: { id: string; customerCode: string; nameTh: string } | null;
   _count: { members: number };
 }
 
@@ -102,7 +105,7 @@ export interface ProjectBaseline {
 }
 
 export interface ProjectDetail extends Omit<ProjectRow, "contract"> {
-  contractId: string;
+  contractId: string | null;
   customerId: string | null;
   opportunityId: string | null;
   solutionVersionId: string | null;
@@ -111,10 +114,12 @@ export interface ProjectDetail extends Omit<ProjectRow, "contract"> {
   openedBy: string;
   openedByName: string | null;
   updatedAt: string;
-  contract: ContractRef & {
-    signedOn: string | null;
-    signedVia: "esign" | "manual" | null;
-  };
+  contract:
+    | (ContractRef & {
+        signedOn: string | null;
+        signedVia: "esign" | "manual" | null;
+      })
+    | null;
   members: {
     userId: string;
     role: string | null;
@@ -214,7 +219,11 @@ export interface ProjectMilestone {
   penalty: MilestonePenalty | null;
   achievedByName: string | null;
   evidenceNote: string | null;
-  evidenceFile: { name: string; size: number | null } | null;
+  evidenceFile: {
+    name: string;
+    size: number | null;
+    fileNo: string | null;
+  } | null;
 }
 
 export interface ProjectMilestonesView {
@@ -368,6 +377,7 @@ export interface TaskWorkView {
     id: string;
     updateId: string | null;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
     uploadedByName: string;
@@ -720,6 +730,7 @@ export interface CloseDocumentView {
   title: string;
   note: string | null;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedAt: string;
@@ -879,6 +890,7 @@ export interface TestItemView {
     result: "pass" | "fail";
     note: string | null;
     evidenceName: string | null;
+    evidenceFileNo: string | null;
     issue: { id: string; label: string | null } | null;
     testedByName: string;
     testedAt: string;
@@ -988,6 +1000,7 @@ export interface AsBuiltDocumentView {
   title: string;
   note: string | null;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedAt: string;
@@ -1043,6 +1056,7 @@ export interface AcceptanceRoundView {
   decidedOn: string | null;
   outcomeNote: string | null;
   certificateName: string | null;
+  certificateFileNo: string | null;
   decidedByName: string | null;
   followUp: { open: number; overdue: number; closed: boolean };
   items: {
@@ -1128,7 +1142,9 @@ export interface InstallationPointView {
   installedOn: string | null;
   installedByName: string | null;
   beforeName: string | null;
+  beforeFileNo: string | null;
   afterName: string | null;
+  afterFileNo: string | null;
   mayRemove: boolean;
 }
 
@@ -1176,6 +1192,7 @@ export interface DesignVersionView {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     sizeBytes: number;
     uploadedAt: string;
     uploadedByName: string | null;
@@ -1252,6 +1269,7 @@ export interface SurveyPhotoView {
   longitude: number | null;
   takenAt: string | null;
   fileName: string;
+  fileNo: string | null;
   sizeBytes: number;
 }
 
@@ -1461,6 +1479,7 @@ export interface SoftwareDocumentRow {
   title: string;
   note: string | null;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -1662,6 +1681,7 @@ export interface ProjectCostEntry {
   incurredOn: string;
   vendorName: string | null;
   evidenceName: string | null;
+  evidenceFileNo: string | null;
   createdByName: string | null;
 }
 

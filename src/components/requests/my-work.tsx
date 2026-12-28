@@ -413,7 +413,7 @@ export function MyWork({
           },
           /*
             17 ธ.ค. 2569 — a team's queue. Opening a row offers "รับเรื่อง" to
-            any member and "โอนงาน" to the head.
+            any member and "มอบหมายงาน" to the head.
           */
           {
             key: "team_pool",

@@ -25,17 +25,17 @@ import {
   fieldOrder,
   fieldWidthOf,
   isMultilineField,
-  missingRequiredSubRequests,
+  unraisedSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { PersonName } from "@/components/requests/person-name";
 import { RequestActions } from "@/components/requests/request-actions";
+import { offeredActions } from "@/components/requests/action-permissions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
 import { RequestTimeline } from "@/components/requests/request-timeline";
 import { RequestTreePanel } from "@/components/requests/request-tree";
-import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import { RequestStepper } from "@/components/requests/request-stepper";
 import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
@@ -76,6 +76,7 @@ import {
   pendingEdits,
   summarize,
   valueText,
+  holderUserIdOf,
   viewerSideOf,
 } from "@/components/requests/request-edits";
 
@@ -298,21 +299,42 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
-  /*
-    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
-    transfer and the holder's assign both pick from the receiving team.
-  */
-  const handsOn = (request.available_actions ?? []).some(
-    (action) => action === "transfer" || action === "assign",
+  // 17 ธ.ค. 2569 — the same list answers who a head may transfer the work to.
+  const handsOn = (request.available_actions ?? []).includes("transfer");
+  // The holder's assign and the requester's choices pick from the whole company.
+  const picksAnyone = (request.available_actions ?? []).some(
+    (action) => action === "assign" || action === "change_receiver",
   );
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
     Boolean(request.receiverOrgUnitId);
   const [people, units] = await Promise.all([
-    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
-    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+    needsReceiver || handsOn || picksAnyone ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued || picksAnyone
+      ? getOrgUnitShapes()
+      : null,
   ]);
+  const directory = picksAnyone
+    ? {
+        units: units?.ok ? units.data : [],
+        people: (people?.ok ? people.data : []).map((person) => ({
+          id: person.id,
+          label: personPickLabel(person),
+          orgUnitId: person.orgUnitId,
+        })),
+      }
+    : null;
+  /*
+    The picker opens on the team the request is already with (user decision
+    23 ธ.ค. 2569). One sent to a person with no team named opens on that
+    person's own unit.
+  */
+  const holderId = holderUserIdOf(request);
+  const teamNow =
+    request.receiverOrgUnitId ??
+    directory?.people.find((person) => person.id === holderId)?.orgUnitId;
+  const pickerTeamId = directory?.units.find((unit) => unit.id === teamNow)?.id;
   const teamChoices =
     needsReceiver || handsOn
       ? (() => {
@@ -372,9 +394,7 @@ export default async function RequestDetailPage({
 
   /** Only the person carrying the request fills it in, and only while open. */
   const showReceiverForm =
-    request.status === "in_progress" &&
-    (request.assigneeUserId === viewerId ||
-      request.receiverUserId === viewerId);
+    request.status === "in_progress" && holderUserIdOf(request) === viewerId;
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
@@ -404,10 +424,6 @@ export default async function RequestDetailPage({
   const directChildren = tree.descendants.filter(
     (node) => node.parentRequestId === request.id,
   );
-  const missingSubRequests = missingRequiredSubRequests(
-    checklist,
-    directChildren,
-  ).length;
 
   const involved =
     request.requesterId === viewerId ||
@@ -424,6 +440,27 @@ export default async function RequestDetailPage({
   */
   const editRules = request.edit_rules;
   const viewerSide = viewerSideOf(request, viewerId);
+  // Who may split the work, and until when, is the server's answer alone.
+  const canAddChild = offeredActions(request.available_actions, session).has(
+    "create_child",
+  );
+  // The type's list and the current step's, one entry per type; a step counts
+  // only what was raised in it.
+  const suggested = canAddChild
+    ? [
+        ...new Map(
+          [
+            ...unraisedSubRequests(checklist, directChildren),
+            ...unraisedSubRequests(
+              showStepCard ? (flowMoves?.checklist ?? []) : [],
+              directChildren.filter(
+                (child) => child.parentStepCode === request.currentStepCode,
+              ),
+            ),
+          ].map((item) => [item.code, item]),
+        ).values(),
+      ]
+    : [];
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -535,11 +572,18 @@ export default async function RequestDetailPage({
           // how a request gets completed with the form still blank.
           hasReceiverForm: Boolean(receiverSchema),
           returnReasons,
-          missingSubRequests,
           flowMoves,
           stepNames,
           receiverChoices,
           handOnChoices,
+          directory,
+          // On a v2 step of the requester's own, nobody's work is being handed on.
+          holderUserId: ["submitted", "returned", "in_progress", "on_hold"].includes(
+            request.status,
+          )
+            ? holderUserIdOf(request)
+            : null,
+          pickerTeamId,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}
@@ -590,15 +634,6 @@ export default async function RequestDetailPage({
           requestId={id}
           view={draftResult.data}
           canManage={can(session, "legal.contract.manage")}
-        />
-      )}
-
-      {checklist.length > 0 && (
-        <SubRequestChecklist
-          requestId={request.id}
-          items={checklist}
-          childRequests={directChildren}
-          canCreate={showReceiverForm}
         />
       )}
 
@@ -703,10 +738,6 @@ export default async function RequestDetailPage({
                 stepName={currentFlowStep.name}
                 formSchema={currentFlowStep.formSchema}
                 initial={request.stepFormData?.[currentFlowStep.code] ?? {}}
-                checklist={flowMoves.checklist}
-                childRequests={directChildren.filter(
-                  (child) => child.parentStepCode === currentFlowStep.code,
-                )}
                 requiresApproval={flowMoves.requires_approval}
                 isLast={flowMoves.is_last}
                 canEdit={holdsStep}
@@ -865,7 +896,6 @@ export default async function RequestDetailPage({
                   requestId={request.id}
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
-                  blocked={missingSubRequests > 0}
                   updatedAt={request.updatedAt}
                   unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />
@@ -873,7 +903,11 @@ export default async function RequestDetailPage({
           </div>
           <div>
             <Card title={messages.requestDetail.treeTitle} size="small">
-              <RequestTreePanel requestId={request.id} tree={tree} />
+              <RequestTreePanel
+                requestId={request.id}
+                tree={tree}
+                suggested={suggested}
+              />
             </Card>
           </div>
           <div>

@@ -45,6 +45,17 @@ export function editDataOf(event: RequestEventRow): RequestEditData | null {
   };
 }
 
+/**
+ * The one person responsible for the work — `holderUserIdOf` on the backend.
+ * A receiver who handed it on is history, not a second holder.
+ */
+export function holderUserIdOf(request: {
+  receiverUserId?: string | null;
+  assigneeUserId?: string | null;
+}): string | null {
+  return request.assigneeUserId ?? request.receiverUserId ?? null;
+}
+
 /** Which side the viewer edits from, or null for someone who is neither. */
 export function viewerSideOf(
   request: {
@@ -56,12 +67,7 @@ export function viewerSideOf(
 ): EditSide | null {
   if (!viewerId) return null;
   if (request.requesterId === viewerId) return "requester";
-  if (
-    request.receiverUserId === viewerId ||
-    request.assigneeUserId === viewerId
-  ) {
-    return "receiver";
-  }
+  if (holderUserIdOf(request) === viewerId) return "receiver";
   return null;
 }
 

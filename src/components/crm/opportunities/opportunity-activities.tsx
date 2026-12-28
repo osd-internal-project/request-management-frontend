@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Collapse, Space } from "antd";
+import { Alert, App, Button, Card, Collapse, Space, Tag } from "antd";
 import Text from "antd/es/typography/Text";
 import {
   ACTIVITY_ICON,
@@ -60,20 +60,45 @@ export function OpportunityActivitiesCard({
 
   // CD-75 — photos under each activity; a desktop picks files, a phone
   // opens its camera.
-  const photosOf = (activity: SalesActivity) => (
-    <ActivityPhotos
-      opportunityId={opportunity.id}
-      activityId={activity.id}
-      photos={(activity as OpportunityActivity).photos ?? []}
-      editable={editable}
-      currentUserId={currentUserId}
-    />
+  // นัดที่ลงไว้บน Lead ที่ดีลนี้แปลงมา ยังเป็นแถวของ Lead — ไม่มีรูปแนบ
+  // และติ๊กเสร็จผ่านเส้นของ Lead.
+  const leadIdOf = (activity: SalesActivity) => {
+    const row = activity as OpportunityActivity;
+    return row.source === "lead" ? (row.leadId ?? null) : null;
+  };
+
+  const photosOf = (activity: SalesActivity) =>
+    leadIdOf(activity) ? (
+      <Tag className="mt-1!">{md.fromLeadActivity}</Tag>
+    ) : (
+      <ActivityPhotos
+        opportunityId={opportunity.id}
+        activityId={activity.id}
+        photos={(activity as OpportunityActivity).photos ?? []}
+        editable={editable}
+        currentUserId={currentUserId}
+      />
+    );
+
+  // สองค่านี้บนแถวดีลนับเฉพาะกิจกรรมของดีลเอง — หัวการ์ดต้องตรงกับรายการข้างล่าง
+  // ซึ่งรวมของ Lead ด้วย.
+  const latest = (a: string | null, b: string | null) =>
+    a && b ? (a > b ? a : b) : (a ?? b);
+  const lastActivityAt = done.reduce<string | null>(
+    (found, activity) => latest(found, activity.completedAt),
+    opportunity.lastActivityAt,
   );
+  const nextFollowUpAt =
+    pending.find((activity) => activity.dueAt)?.dueAt ??
+    opportunity.nextFollowUpAt;
 
   async function toggle(activity: SalesActivity, completed: boolean) {
     setError(null);
+    const leadId = leadIdOf(activity);
     const result = await appApi(
-      `opportunities/${opportunity.id}/activities/${activity.id}`,
+      leadId
+        ? `leads/${leadId}/activities/${activity.id}`
+        : `opportunities/${opportunity.id}/activities/${activity.id}`,
       { method: "PATCH", body: JSON.stringify({ completed }) },
     );
     if (!result.ok) {
@@ -127,15 +152,11 @@ export function OpportunityActivitiesCard({
       <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-500">
         <span>
           {md.lastActivity}:{" "}
-          {opportunity.lastActivityAt
-            ? formatWhen(opportunity.lastActivityAt)
-            : md.neverActive}
+          {lastActivityAt ? formatWhen(lastActivityAt) : md.neverActive}
         </span>
         <span>
           {md.nextFollowUp}:{" "}
-          {opportunity.nextFollowUpAt
-            ? formatWhen(opportunity.nextFollowUpAt)
-            : "—"}
+          {nextFollowUpAt ? formatWhen(nextFollowUpAt) : "—"}
         </span>
       </div>
 

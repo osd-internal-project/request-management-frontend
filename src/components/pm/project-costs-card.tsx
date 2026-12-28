@@ -26,6 +26,7 @@ import type {
   ProjectCostsView,
 } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.costs;
 
@@ -256,33 +257,36 @@ export function ProjectCostsCard({
           },
           {
             title: "",
-            width: 170,
+            width: 260,
             render: (_: unknown, row) => (
-              <Space size={0}>
-                <Tag>{m.source[row.source]}</Tag>
-                {row.evidenceName && (
-                  <a
-                    href={`/api/app/${base}/${row.id}/file`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs"
-                  >
-                    {m.evidence}
-                  </a>
-                )}
-                {view.canEdit && row.source === "manual" && (
-                  <Popconfirm
-                    title={m.removeConfirm}
-                    onConfirm={() =>
-                      void call(`${base}/${row.id}`, { method: "DELETE" })
-                    }
-                  >
-                    <Button size="small" type="link" danger>
-                      {m.remove}
-                    </Button>
-                  </Popconfirm>
-                )}
-              </Space>
+              <>
+                <Space size={0}>
+                  <Tag>{m.source[row.source]}</Tag>
+                  {row.evidenceName && (
+                    <a
+                      href={`/api/app/${base}/${row.id}/file`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs"
+                    >
+                      {m.evidence}
+                    </a>
+                  )}
+                  {view.canEdit && row.source === "manual" && (
+                    <Popconfirm
+                      title={m.removeConfirm}
+                      onConfirm={() =>
+                        void call(`${base}/${row.id}`, { method: "DELETE" })
+                      }
+                    >
+                      <Button size="small" type="link" danger>
+                        {m.remove}
+                      </Button>
+                    </Popconfirm>
+                  )}
+                </Space>
+                <FileNo value={row.evidenceFileNo} />
+              </>
             ),
           },
         ]}

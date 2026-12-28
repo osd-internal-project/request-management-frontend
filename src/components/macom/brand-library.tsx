@@ -32,6 +32,7 @@ import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { RunNo } from "@/components/ui/run-no";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.brand;
 
@@ -48,6 +49,7 @@ interface VersionView {
   id: string;
   version_no: number;
   file_name: string;
+  file_no: string | null;
   mime_type: string;
   size_bytes: number;
   approved_at: string | null;
@@ -470,6 +472,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
                           {row.file_name}
                         </a>{" "}
                         <Text type="secondary">{size(row.size_bytes)}</Text>
+                        <FileNo value={row.file_no} />
                         {row.note && <div>{row.note}</div>}
                         <div className="text-black/50">
                           {[

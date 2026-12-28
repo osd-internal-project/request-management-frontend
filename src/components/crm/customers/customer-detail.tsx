@@ -38,6 +38,7 @@ import { CustomerVersionsTab } from "@/components/crm/customers/customer-version
 import { AssetRegister } from "@/components/service/asset-register";
 import { Entitlements } from "@/components/service/entitlements";
 import { formatAmount } from "@/components/crm/opportunities/opportunity-list";
+import { OpportunityStageTag } from "@/components/crm/opportunities/opportunity-stages";
 import { QuotationStatusTags } from "@/components/crm/quotations/quotation-list";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
@@ -1340,7 +1341,7 @@ function CustomerOpportunitiesTab({ rows }: { rows: OpportunityRow[] }) {
           dataIndex: "stage",
           width: 110,
           render: (stage: string) => (
-            <Tag color={ms.stageColor[stage]}>{ms.stage[stage] ?? stage}</Tag>
+            <OpportunityStageTag stage={stage} />
           ),
         },
         {

@@ -28,6 +28,7 @@ import { appApi } from "@/lib/api/client";
 import type { Paginated } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { RunNo } from "@/components/ui/run-no";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.companyDocuments;
 const PAGE_SIZE = 20;
@@ -42,6 +43,7 @@ interface DocumentView {
   description: string | null;
   issue_date: string | null;
   file_name: string;
+  file_no: string | null;
   mime_type: string;
   size_bytes: number;
   uploaded_by: { id: string; name: string | null };
@@ -214,12 +216,15 @@ export function CompanyDocuments() {
       title: m.columns.file,
       key: "file",
       render: (_: unknown, row: DocumentView) => (
-        <a href={fileUrl(row.id)} target="_blank" rel="noreferrer">
-          <DownloadOutlined /> {row.file_name}
-          <Text type="secondary" className="ml-1 text-xs">
-            ({fileSize(row.size_bytes)})
-          </Text>
-        </a>
+        <>
+          <a href={fileUrl(row.id)} target="_blank" rel="noreferrer">
+            <DownloadOutlined /> {row.file_name}
+            <Text type="secondary" className="ml-1 text-xs">
+              ({fileSize(row.size_bytes)})
+            </Text>
+          </a>
+          <FileNo value={row.file_no} />
+        </>
       ),
     },
     {

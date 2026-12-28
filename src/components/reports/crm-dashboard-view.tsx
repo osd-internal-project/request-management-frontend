@@ -4,13 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, Empty, Segmented, Table, Tag } from "antd";
 import Text from "antd/es/typography/Text";
+import { OpportunityStageTag } from "@/components/crm/opportunities/opportunity-stages";
 import type { CrmDashboard } from "@/lib/api/reports";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 
 const m = messages.crmDashboard;
-const stageLabel = messages.sales.opportunities.stage;
-const stageColor = messages.sales.opportunities.stageColor;
 
 const baht = (value: number) =>
   value.toLocaleString("th-TH", { maximumFractionDigits: 2 });
@@ -162,9 +161,7 @@ export function CrmDashboardView({ dashboard }: { dashboard: CrmDashboard }) {
                 title: m.stageColumns.stage,
                 dataIndex: "stage",
                 render: (stage: string) => (
-                  <Tag color={stageColor[stage]}>
-                    {stageLabel[stage] ?? stage}
-                  </Tag>
+                  <OpportunityStageTag stage={stage} />
                 ),
               },
               {

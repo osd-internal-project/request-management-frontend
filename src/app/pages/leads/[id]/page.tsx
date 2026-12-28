@@ -50,8 +50,10 @@ export default async function LeadDetailPage({
       page: 1,
       page_size: 10,
     }),
-    // why the sales workflow stopped — same `crm.lead.read` as this page
-    getLeadSalesAutomation(id),
+    // why the sales workflow stopped — its own permission (23 ธ.ค. 2569); gate ก่อน fetch
+    can(session, "crm.salesautomation.read")
+      ? getLeadSalesAutomation(id)
+      : Promise.resolve(null),
   ]);
 
   // SCOPE-03: outside the caller's reach the backend answers 404 — render the same.
@@ -60,7 +62,7 @@ export default async function LeadDetailPage({
   return (
     <div className="flex flex-col gap-4">
       <SalesAutomationCard
-        status={automationResult.ok ? automationResult.data : null}
+        status={automationResult?.ok ? automationResult.data : null}
         target={{ kind: "leads", id }}
         canStart={canManage}
       />

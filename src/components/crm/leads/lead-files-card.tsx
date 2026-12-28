@@ -14,6 +14,7 @@ import { appApi } from "@/lib/api/client";
 import type { LeadFile } from "@/lib/api/sales";
 import { messages } from "@/lib/messages";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const mf = messages.sales.leads.detail.files;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -131,6 +132,7 @@ export function LeadFilesCard({
                 <FilePreviewLink
                   href={`/api/app/leads/${leadId}/files/${file.id}`}
                   fileName={file.file_name}
+                  fileNo={file.file_no}
                   mimeType={file.mime_type}
                   sizeBytes={file.size_bytes}
                   className="block truncate text-sm"
@@ -138,6 +140,7 @@ export function LeadFilesCard({
                   <EyeOutlined className="mr-1" />
                   {file.file_name}
                 </FilePreviewLink>
+                <FileNo value={file.file_no} />
                 <div className="flex flex-wrap items-center gap-1">
                   <Tag
                     color={file.kind === "proposal" ? "blue" : undefined}
@@ -163,6 +166,7 @@ export function LeadFilesCard({
               {canManage && (
                 <Popconfirm
                   title={mf.removeConfirm}
+                  description={<FileLabel name={file.file_name} value={file.file_no} />}
                   onConfirm={() => void remove(file.id)}
                 >
                   <Button

@@ -57,6 +57,7 @@ export interface LeadFile {
   lead_id: string;
   kind: "proposal" | "other";
   file_name: string;
+  file_no: string | null;
   mime_type: string;
   size_bytes: number;
   /** user = คนวางเอง · agent = AI (Vuvagent) วางผ่าน API */

@@ -47,6 +47,7 @@ import type {
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { RunNo } from "@/components/ui/run-no";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.contracts;
 const md = m.detail;
@@ -442,6 +443,7 @@ export function ContractDetailView({
                     {sizeOf(doc.sizeBytes)} · {doc.uploadedByName} ·{" "}
                     {dayjs(doc.uploadedAt).format("D MMM YY HH:mm")}
                   </Text>
+                  <FileNo value={doc.fileNo} />
                 </div>
                 <Space size={4}>
                   <Tag color={md.textStatusColor[doc.textStatus]}>
@@ -450,6 +452,7 @@ export function ContractDetailView({
                   {canManage && (
                     <Popconfirm
                       title={md.removeConfirm}
+                      description={<FileLabel name={doc.fileName} value={doc.fileNo} />}
                       onConfirm={() => void remove(doc.id)}
                     >
                       <Button

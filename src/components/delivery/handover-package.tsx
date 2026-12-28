@@ -5,6 +5,7 @@ import Text from "antd/es/typography/Text";
 import { messages } from "@/lib/messages";
 import { TechSnapshotView, type TechSnapshot } from "./tech-package";
 import { thaiDate } from "./delivery-types";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.delivery.handover;
 
@@ -26,7 +27,12 @@ export interface HandoverPackage {
     coverage: string | null;
     reportEvery: string | null;
   } | null;
-  documents: { id: string; title: string; fileName: string }[];
+  documents: {
+    id: string;
+    title: string;
+    fileName: string;
+    fileNo: string | null;
+  }[];
   certificate: { id: string; certificateNo: string; source: string } | null;
   contacts: {
     id: string;
@@ -163,7 +169,12 @@ export function HandoverPackageView({ pack }: { pack: HandoverPackage }) {
           label={fill(m.documents, { n: pack.documents.length })}
         >
           {pack.documents.length
-            ? pack.documents.map((d) => <div key={d.id}>{d.title}</div>)
+            ? pack.documents.map((d) => (
+                <div key={d.id}>
+                  {d.title}
+                  <FileNo value={d.fileNo} />
+                </div>
+              ))
             : m.empty}
         </Descriptions.Item>
         <Descriptions.Item label={m.certificate}>

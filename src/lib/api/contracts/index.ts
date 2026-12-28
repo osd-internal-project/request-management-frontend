@@ -35,6 +35,7 @@ export interface ContractRow {
 export interface ContractDocument {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   textStatus: "extracted" | "empty" | "failed" | "not_pdf";

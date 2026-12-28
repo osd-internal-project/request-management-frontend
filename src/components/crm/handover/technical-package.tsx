@@ -7,6 +7,7 @@ import type { HandoverTechnicalPackage } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import { FilePreviewLink } from "@/components/ui/file-preview";
+import { FileNo } from "@/components/ui/file-no";
 
 const mt = messages.handover.technical;
 const mp = messages.presales;
@@ -367,6 +368,7 @@ export function TechnicalPackage({
                             <FilePreviewLink
                               href={`/api/app/handovers/${handoverId}/solution-files/${file.id}`}
                               fileName={file.fileName}
+                              fileNo={file.fileNo}
                               mimeType={file.mimeType}
                               sizeBytes={file.sizeBytes}
                             />
@@ -376,6 +378,7 @@ export function TechnicalPackage({
                           <Text type="secondary" className="text-xs">
                             {fileSize(file.sizeBytes)}
                           </Text>
+                          <FileNo value={file.fileNo} />
                         </li>
                       ))}
                     </ul>

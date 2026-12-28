@@ -18,6 +18,8 @@ import type {
   RequestRow,
   RequestSeverity,
   RequestType,
+  SubRequestChoice,
+  SubRequestSummary,
 } from "./types";
 
 export function createDraft(input: {
@@ -80,7 +82,10 @@ export function saveDraft(
  */
 export function returnRequest(
   id: string,
-  input: { reason_code?: string; note: string },
+  input: {
+    reason_code?: string;
+    note: string;
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/return`, {
     method: "POST",
@@ -112,11 +117,26 @@ export async function getReturnReasons(
   };
 }
 
+/** What is open under a request, for the dialogs that finish, close, cancel or hand it on. */
+export function getSubRequestSummary(id: string): Promise<ClientResult<SubRequestSummary>> {
+  return appApi<SubRequestSummary>(`requests/${id}/sub-requests/summary`);
+}
+
+/** `sub_requests` is required once a sub-request that could be cancelled is open. */
 export function cancelRequest(
   id: string,
-  input: { reason: string },
-): Promise<ClientResult<RequestRow>> {
-  return appApi<RequestRow>(`requests/${id}/cancel`, {
+  input: { reason: string; sub_requests?: SubRequestChoice },
+): Promise<
+  ClientResult<
+    RequestRow & {
+      sub_requests: {
+        cancelled: string[];
+        skipped: { request: string; reason: string }[];
+      };
+    }
+  >
+> {
+  return appApi(`requests/${id}/cancel`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -255,7 +275,14 @@ export function receiveRequest(id: string): Promise<ClientResult<RequestRow>> {
 /** Hands the work on — `ASSIGNED` the first time, `HANDOVER` afterwards. */
 export function assignRequest(
   id: string,
-  input: { assignee_user_id: string; note?: string },
+  input: {
+    assignee_user_id: string;
+    /** The team they were picked from; the request's receiving team follows. */
+    receiver_org_unit_id?: string;
+    note?: string;
+    /** Sub-requests that go along; the new person becomes their requester. */
+    sub_request_ids?: string[];
+  },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/assign`, {
     method: "POST",
@@ -269,9 +296,27 @@ export function assignRequest(
  */
 export function transferRequest(
   id: string,
-  input: { assignee_user_id: string; note?: string },
+  input: { assignee_user_id: string; note?: string; sub_request_ids?: string[] },
 ): Promise<ClientResult<RequestRow>> {
   return appApi<RequestRow>(`requests/${id}/transfer`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * The requester sends it to somebody else (23 ธ.ค. 2569): while nobody has
+ * accepted it, or after it came back. A team alone queues it there.
+ */
+export function changeReceiver(
+  id: string,
+  input: {
+    receiver_user_id?: string;
+    receiver_org_unit_id?: string;
+    note?: string;
+  },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/receiver`, {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -305,6 +350,17 @@ export function closeRequest(
   return appApi<RequestRow>(`requests/${id}/close`, {
     method: "POST",
     body: JSON.stringify(note ? { note } : {}),
+  });
+}
+
+/** The requester sends finished work back to whoever did it (23 ธ.ค. 2569). */
+export function reopenRequest(
+  id: string,
+  body: { reason: string },
+): Promise<ClientResult<RequestRow>> {
+  return appApi<RequestRow>(`requests/${id}/reopen`, {
+    method: "POST",
+    body: JSON.stringify(body),
   });
 }
 
