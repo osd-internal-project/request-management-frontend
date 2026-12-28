@@ -56,7 +56,14 @@ export async function GET(request: NextRequest) {
 
   const authorization = (await backendResponse.json()) as AuthorizationResponse;
 
-  const response = NextResponse.redirect(authorization.authorize_url);
+  // The provider's own session survives a login that failed on our side, so a
+  // plain retry is waved through without a form and fails the same way.
+  const authorizeUrl = new URL(authorization.authorize_url);
+  if (request.nextUrl.searchParams.get("prompt") === "login") {
+    authorizeUrl.searchParams.set("prompt", "login");
+  }
+
+  const response = NextResponse.redirect(authorizeUrl);
   response.cookies.set(
     PKCE_VERIFIER_COOKIE,
     authorization.code_verifier,

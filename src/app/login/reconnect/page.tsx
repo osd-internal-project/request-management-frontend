@@ -1,5 +1,6 @@
 import { Alert } from "antd";
 import { Info, RefreshCw } from "lucide-react";
+import { UNREACHABLE } from "@/lib/auth/auth-redirects";
 import { loginErrorMessage, messages } from "@/lib/messages";
 import {
   ACCOUNT_ERROR_REASON,
@@ -42,8 +43,14 @@ export default async function ReconnectPage({
     blocked || error === ACCOUNT_ERROR_REASON ? null : loginErrorMessage(error);
   const copy = blocked ?? retryable;
 
-  const retryHref = from
-    ? `${AUTH_LOGIN_PATH}?from=${encodeURIComponent(from)}`
+  const retryParams = new URLSearchParams();
+  if (from) retryParams.set("from", from);
+  // Ask for the password again, or the retry repeats the login that just
+  // failed. An unreachable backend says nothing about the account.
+  if (error !== UNREACHABLE) retryParams.set("prompt", "login");
+  const retryQuery = retryParams.toString();
+  const retryHref = retryQuery
+    ? `${AUTH_LOGIN_PATH}?${retryQuery}`
     : AUTH_LOGIN_PATH;
 
   return (
