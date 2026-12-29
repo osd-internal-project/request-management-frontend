@@ -54,6 +54,7 @@ export type MenuIconKey =
   | "notificationTemplate"
   | "biSettings"
   | "crmSettings"
+  | "callLog"
   | "apiKey"
   | "erpSync"
   | "migration"
@@ -229,6 +230,14 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     icon: "decisionLog",
     permissions: ["approval.history.read"],
     group: messages.nav.biGroup,
+  },
+
+  {
+    label: messages.nav.callLogs,
+    href: ROUTES.callLogs,
+    icon: "callLog",
+    permissions: ["calllog.read"],
+    group: messages.nav.coordinationGroup,
   },
 
   /** CD-73 — ภาพรวมลูกค้า Lead โอกาสการขาย กิจกรรม (ตามขอบเขตที่เห็น). */
@@ -1161,6 +1170,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
 export const GROUP_ICONS: Readonly<Record<string, MenuIconKey>> = {
   [messages.nav.requestGroup]: "inbox",
   [messages.nav.biGroup]: "dashboard",
+  [messages.nav.coordinationGroup]: "callLog",
   [messages.nav.crmGroup]: "customer",
   [messages.nav.macomGroup]: "campaign",
   [messages.nav.presalesGroup]: "opportunity",

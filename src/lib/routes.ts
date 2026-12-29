@@ -205,6 +205,9 @@ export const ROUTES = {
   adminProductGroups: `${HOME_PATH}/admin/product-groups`,
   /** ขั้น (สถานะ) ของโอกาสการขาย. */
   adminOpportunityStatuses: `${HOME_PATH}/admin/opportunity-statuses`,
+  callLogs: `${HOME_PATH}/call-logs`,
+  callLogNew: `${HOME_PATH}/call-logs/new`,
+  callLogDetail: (id: string) => `${HOME_PATH}/call-logs/${id}`,
   /** ตัวเลือก เวลา และทีมของ Call log และ Ticket. */
   adminCoordination: `${HOME_PATH}/admin/coordination`,
 

@@ -53,6 +53,9 @@ export function notificationHref(notification: AppNotification): string | null {
     // CD-283 — a customer waits for a person
     case "care_conversation":
       return `${ROUTES.careConversations}?id=${notification.resourceId}`;
+    // ใกล้ถึงวันติดตาม
+    case "call_log":
+      return ROUTES.callLogDetail(notification.resourceId);
     case "sales_handover":
       return `${ROUTES.handovers}?id=${notification.resourceId}`;
     default:

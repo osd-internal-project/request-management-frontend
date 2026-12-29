@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { CoordinationAdmin } from "@/components/admin/coordination/coordination-admin";
 import { toSettingList } from "@/components/admin/coordination/setting-lists";
-import { SettingsLoadError } from "@/components/admin/coordination/settings-load-error";
 import { PageHeader } from "@/components/admin/page-header";
+import { LoadError } from "@/components/coordination/load-error";
 import { getCoordinationSettings } from "@/lib/api/coordination";
 import { getAllDirectoryUsers } from "@/lib/api/users";
 import { messages } from "@/lib/messages";
@@ -46,7 +46,10 @@ export default async function CoordinationSettingsPage({
           canOpenOrg={can(session, "admin.org.manage")}
         />
       ) : (
-        <SettingsLoadError detail={settings.error.message} />
+        <LoadError
+          title={messages.coordinationSettings.loadFailed}
+          detail={settings.error.message}
+        />
       )}
     </div>
   );

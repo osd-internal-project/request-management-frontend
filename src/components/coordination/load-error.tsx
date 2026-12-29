@@ -5,14 +5,21 @@ import { useRouter } from "next/navigation";
 import { Alert, Button } from "antd";
 import { messages } from "@/lib/messages";
 
-export function SettingsLoadError({ detail }: { readonly detail: string }) {
+/** A page whose data could not be read, with a way to try again. */
+export function LoadError({
+  title,
+  detail,
+}: {
+  readonly title: string;
+  readonly detail?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
     <Alert
       type="error"
       showIcon
-      title={messages.coordinationSettings.loadFailed}
+      title={title}
       description={detail}
       action={
         <Button
