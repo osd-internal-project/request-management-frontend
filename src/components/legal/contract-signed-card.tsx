@@ -11,6 +11,7 @@ import { appApi } from "@/lib/api/client";
 import type { ContractDetail } from "@/lib/api/contracts";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.contracts.signed;
 
@@ -83,14 +84,17 @@ export function ContractSignedCard({
               {m.via[contract.signedVia ?? ""] ?? ""}
             </Text>
             {signedFile && (
-              <a
-                href={fileUrl(contract.id, signedFile.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm"
-              >
-                {m.signedFile}: {signedFile.fileName}
-              </a>
+              <div>
+                <a
+                  href={fileUrl(contract.id, signedFile.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm"
+                >
+                  {m.signedFile}: {signedFile.fileName}
+                </a>
+                <FileNo value={signedFile.fileNo} />
+              </div>
             )}
           </div>
         ) : (

@@ -16,6 +16,10 @@ export const DEFAULT_COVERAGE: SlaCoverage = "H24X7";
 /** A type without a start counts from the first receive, as the backend does. */
 export const DEFAULT_SLA_START: SlaStart = "RECEIVE";
 
+/** What a type starts with when it is made here (28 ธ.ค. 2569); existing types keep theirs. */
+export const NEW_TYPE_COVERAGE: SlaCoverage = "H8X5";
+export const NEW_TYPE_SLA_START: SlaStart = "SUBMIT";
+
 /** A type without a mode queues a team-only request, as the backend does for a new type. */
 export const DEFAULT_RECEIVE_MODE: ReceiveMode = "POOL";
 
@@ -26,7 +30,7 @@ export interface TypeDraft {
   readonly slaHours: number | null;
   readonly coverage: SlaCoverage;
   readonly slaStart: SlaStart;
-  /** null = the system default of 4 hours. */
+  /** null = warned once 75% of the time is used. */
   readonly slaWarnHours: number | null;
   /** CD-67 — set = a case type in the company being edited. */
   readonly severityTargets: SeverityTargets | null;
@@ -49,8 +53,8 @@ export function draftFrom(type: RequestType | undefined): TypeDraft {
     name: type?.name ?? "",
     description: type?.description ?? "",
     slaHours: type?.slaHours ?? null,
-    coverage: type?.slaCoverage ?? DEFAULT_COVERAGE,
-    slaStart: type?.slaStartsAt ?? DEFAULT_SLA_START,
+    coverage: type ? (type.slaCoverage ?? DEFAULT_COVERAGE) : NEW_TYPE_COVERAGE,
+    slaStart: type ? (type.slaStartsAt ?? DEFAULT_SLA_START) : NEW_TYPE_SLA_START,
     slaWarnHours: type?.slaWarnHours ?? null,
     severityTargets: type?.severityTargets ?? null,
     receiver: type?.receiverOrgUnitId ?? null,

@@ -31,6 +31,8 @@ import dayjs from "dayjs";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { RunNo } from "@/components/ui/run-no";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.brand;
 
@@ -47,12 +49,14 @@ interface VersionView {
   id: string;
   version_no: number;
   file_name: string;
+  file_no: string | null;
   mime_type: string;
   size_bytes: number;
   approved_at: string | null;
 }
 
 interface AssetView {
+  run_no: string | null;
   id: string;
   category: string;
   name: string;
@@ -272,6 +276,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
                     <Text strong className="block truncate">
                       {row.name}
                     </Text>
+                    <RunNo value={row.run_no} />
                     <div className="text-xs">
                       <Tag>{m.categories[row.category] ?? row.category}</Tag>
                       {row.retired && <Tag color="default">{m.retiredTag}</Tag>}
@@ -397,6 +402,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
       >
         {detail && (
           <div className="space-y-4">
+            <RunNo value={detail.run_no} />
             {detail.retired && (
               <Alert
                 type="warning"
@@ -466,6 +472,7 @@ export function BrandLibrary({ canManage }: { canManage: boolean }) {
                           {row.file_name}
                         </a>{" "}
                         <Text type="secondary">{size(row.size_bytes)}</Text>
+                        <FileNo value={row.file_no} />
                         {row.note && <div>{row.note}</div>}
                         <div className="text-black/50">
                           {[

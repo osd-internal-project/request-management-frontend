@@ -7,9 +7,10 @@ import { MoreOutlined } from "@ant-design/icons";
 import Text from "antd/es/typography/Text";
 import dayjs from "dayjs";
 import {
-  OPEN_OPPORTUNITY_STAGES,
   isOpportunityOpen,
-} from "@/components/crm/opportunities/opportunity-actions";
+  opportunityStageView,
+  useOpportunityStages,
+} from "@/components/crm/opportunities/opportunity-stages";
 import {
   FollowUpTags,
   formatAmount,
@@ -25,8 +26,14 @@ import type { OpportunityRow } from "@/lib/api/types";
 const m = messages.sales.opportunities;
 const mb = m.board;
 
-/** ลำดับคอลัมน์ — ขั้นระหว่างทางตามลำดับ แล้วต่อด้วยทางออก ชนะ / แพ้. */
-const BOARD_COLUMNS: string[] = [...OPEN_OPPORTUNITY_STAGES, "won", "lost"];
+/** คอลัมน์ก่อนรายการขั้นของบริษัทจะโหลดเสร็จ — ชุดระบบเดิม. */
+const FALLBACK_COLUMNS: string[] = [
+  "qualifying",
+  "proposing",
+  "negotiating",
+  "won",
+  "lost",
+];
 
 /**
  * มุมมองการ์ดของทะเบียนโอกาสการขาย — หนึ่งคอลัมน์ต่อหนึ่งขั้น ลากการ์ดข้าม
@@ -61,12 +68,39 @@ export function OpportunityBoard({
   const [dragging, setDragging] = useState<OpportunityRow | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const stages = useOpportunityStages();
+
+  // คอลัมน์ตามลำดับที่บริษัทตั้ง — ขั้นที่ปิดใช้งานยังแสดงถ้ามีการ์ดค้างอยู่ และ
+  // รหัสที่ไม่อยู่ในรายการแล้วต่อท้าย เพื่อไม่ให้การ์ดหายจากกระดาน
+  const held = (code: string) =>
+    rows.some((row) => row.stage === code) ||
+    (stageSummary?.find((entry) => entry.stage === code)?.count ?? 0) > 0;
+  const listed =
+    stages.length > 0
+      ? stages
+          .filter((stage) => stage.active || held(stage.code))
+          .map((stage) => stage.code)
+      : FALLBACK_COLUMNS;
+  const columns = [
+    ...listed,
+    ...[...new Set(rows.map((row) => row.stage))].filter(
+      (code) => !listed.includes(code),
+    ),
+  ];
+  // วางการ์ดลงขั้นที่ปิดใช้งานไม่ได้ — backend ปฏิเสธอยู่แล้ว
+  const droppable = (code: string) =>
+    stages.find((stage) => stage.code === code)?.active !== false;
 
   const draggable = (row: OpportunityRow) =>
     canManage && isOpportunityOpen(row.stage);
 
   function accepts(stage: string): boolean {
-    return dragging !== null && draggable(dragging) && dragging.stage !== stage;
+    return (
+      dragging !== null &&
+      draggable(dragging) &&
+      dragging.stage !== stage &&
+      droppable(stage)
+    );
   }
 
   async function move(row: OpportunityRow, stage: string) {
@@ -107,7 +141,8 @@ export function OpportunityBoard({
       )}
 
       <div className="flex gap-3 overflow-x-auto pb-2">
-        {BOARD_COLUMNS.map((stage) => {
+        {columns.map((stage) => {
+          const view = opportunityStageView(stages, stage);
           const cards = rows.filter((row) => row.stage === stage);
           const active = accepts(stage);
           const server = stageSummary?.find((entry) => entry.stage === stage);
@@ -138,8 +173,8 @@ export function OpportunityBoard({
               }}
             >
               <div className="mb-2 flex items-center justify-between px-1">
-                <Tag color={m.stageColor[stage]} className="m-0!">
-                  {m.stage[stage] ?? stage}
+                <Tag color={view.color} className="m-0!">
+                  {view.label}
                 </Tag>
                 <Text type="secondary" className="text-right text-xs">
                   {mb.count(count)}

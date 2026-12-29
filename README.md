@@ -130,7 +130,7 @@ Two of these cost real debugging time:
 
 `.github/workflows/deploy-labs.yml` builds the image, pushes it to
 `swr.ap-southeast-2.myhuaweicloud.com`, and restarts the labs stack — on every push to
-`deploys/labs`. It needs two **repository** secrets (Settings → Secrets and variables →
+`deploy/labs`. It needs two **repository** secrets (Settings → Secrets and variables →
 Actions), set on this repo rather than at the organisation level:
 
 | Secret | Value |

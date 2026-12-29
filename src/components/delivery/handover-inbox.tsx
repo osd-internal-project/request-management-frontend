@@ -26,6 +26,7 @@ import {
   type HandoverPackage,
   type HandoverState,
 } from "./handover-package";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.delivery.handover;
 
@@ -131,9 +132,12 @@ export function HandoverInbox() {
               key: "project",
               render: (_, row) =>
                 row.project ? (
-                  <Link href={`${ROUTES.projects}/${row.project.id}`}>
-                    {row.project.label}
-                  </Link>
+                  <>
+                    <Link href={`${ROUTES.projects}/${row.project.id}`}>
+                      {row.project.label}
+                    </Link>
+                    <RunNo value={row.runNo} />
+                  </>
                 ) : (
                   "—"
                 ),

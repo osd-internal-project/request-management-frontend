@@ -5,14 +5,8 @@
 
 import { adminApi, type ClientResult } from "../client";
 
-export type RunNumberDocType =
-  | "REQUEST"
-  | "CUSTOMER"
-  | "LEAD"
-  | "OPPORTUNITY"
-  | "SALE_ORDER"
-  | "QUOTATION"
-  | "PROJECT";
+/** รายชื่อและชื่อไทยมาจาก backend (`RUN_NUMBER_GROUPS`) — หน้าจอไม่เขียนซ้ำ. */
+export type RunNumberDocType = string;
 
 export type RunNumberReset = "none" | "yearly" | "monthly" | "daily";
 
@@ -27,6 +21,46 @@ export interface RunNumberSetting {
   startNumber: number;
   resetPeriod: RunNumberReset;
   active: boolean;
+}
+
+export interface RunNumberFormat {
+  pattern: string;
+  seqPadding: number;
+  startNumber: number;
+  resetPeriod: RunNumberReset;
+  /** `setting` = มีคนตั้งไว้ · `default` = ค่าเริ่มต้นของระบบ */
+  source: "setting" | "default";
+}
+
+export interface RunNumberCatalogRow {
+  docType: RunNumberDocType;
+  scopeKey: string;
+  /** `null` = ยังไม่มีแถว บันทึกครั้งแรกคือสร้าง */
+  settingId: string | null;
+  /** `null` = ยังไม่ตั้ง (เลขไฟล์เท่านั้น) */
+  format: RunNumberFormat | null;
+  issuedThisPeriod: boolean;
+}
+
+export interface RunNumberCatalogEntry extends RunNumberCatalogRow {
+  label: string;
+  overrides: RunNumberCatalogRow[];
+}
+
+export interface RunNumberCatalogGroup {
+  code: string;
+  label: string;
+  entries: RunNumberCatalogEntry[];
+}
+
+/** `GET /admin/run-numbers/catalog` — ทุกกลุ่มที่ใช้เลขรัน. */
+export interface RunNumberCatalog {
+  /** แท็บบนหน้าตั้งค่า */
+  areas: { code: string; label: string; groups: RunNumberCatalogGroup[] }[];
+  /** เลข default ที่ออกตอนระบบเลขรันล่มใน 7 วันล่าสุด */
+  outage: { count: number; latest: { number: string; at: string }[] };
+  /** แถวที่บันทึกไว้แต่ไม่มีจุดไหนใช้ */
+  unused: RunNumberSetting[];
 }
 
 export interface RunNumberToken {

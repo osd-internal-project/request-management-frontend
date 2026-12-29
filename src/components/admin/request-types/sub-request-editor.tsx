@@ -8,7 +8,7 @@ import type { RequestType, SubRequestTypeRule } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
 
-/** `คำขอย่อยที่ต้องสร้าง` — the child types a receiver raises under this type. */
+/** `คำขอย่อยที่แนะนำให้สร้าง` — the child types a receiver raises under this type. */
 export function SubRequestEditor({
   ownCode,
   entries,
@@ -55,7 +55,7 @@ export function SubRequestEditor({
                   onChange={(checked) => setRequired(index, checked)}
                 />
                 <Text type={entry.required ? undefined : "secondary"}>
-                  {messages.requestTypes.docRequired}
+                  {messages.requestTypes.subRequestWarn}
                 </Text>
               </label>
               <Button

@@ -28,6 +28,11 @@ import Title from "antd/es/typography/Title";
 import dayjs from "dayjs";
 import { SearchSelect } from "@/components/ui/search-select";
 import { LoseOpportunityModal } from "@/components/crm/opportunities/opportunity-actions";
+import {
+  isOpportunityOpen,
+  OpportunityStageTag,
+  useOpportunityStages,
+} from "@/components/crm/opportunities/opportunity-stages";
 import { OpportunityActivitiesCard } from "@/components/crm/opportunities/opportunity-activities";
 import {
   formatAmount,
@@ -147,7 +152,16 @@ export function OpportunityDetailView({
   const [losing, setLosing] = useState(false);
 
   const customer = opportunity.customer;
-  const closed = opportunity.stage === "won" || opportunity.stage === "lost";
+  const closed = !isOpportunityOpen(opportunity.stage);
+  // ขั้นเปิดที่ใช้งานอยู่ของบริษัท + ขั้นปัจจุบันของดีล (แม้ถูกปิดใช้งานไปแล้ว)
+  const stages = useOpportunityStages();
+  const stageOptions = stages
+    .filter(
+      (stage) =>
+        isOpportunityOpen(stage.code) &&
+        (stage.active || stage.code === opportunity.stage),
+    )
+    .map((stage) => ({ value: stage.code, label: stage.label }));
   const editable = canManage && !closed;
   const autoOpen = openSaleOrderOnLoad && editable;
 
@@ -378,9 +392,7 @@ export function OpportunityDetailView({
             {opportunity.opportunityCode} · {opportunity.title}
           </Title>
           <Space size={6} wrap>
-            <Tag color={m.stageColor[opportunity.stage]}>
-              {m.stage[opportunity.stage] ?? opportunity.stage}
-            </Tag>
+            <OpportunityStageTag stage={opportunity.stage} />
             {opportunity.dealType &&
               opportunity.dealType !== "new_business" && (
                 <Tag color={m.dealTypeColor[opportunity.dealType]}>
@@ -400,9 +412,7 @@ export function OpportunityDetailView({
               className="min-w-36"
               value={opportunity.stage}
               onChange={(value) => void setStage(value as string)}
-              options={["qualifying", "proposing", "negotiating"].map(
-                (stage) => ({ value: stage, label: m.stage[stage] }),
-              )}
+              options={stageOptions}
             />
             <Button
               type="primary"

@@ -252,12 +252,12 @@ export function ProjectDetailView({
   }
 
   const contract = project.contract;
-  const party = contract.customer ? (
-    <Link href={ROUTES.customerDetail(contract.customer.id)}>
-      {contract.customer.customerCode} · {contract.customer.nameTh}
+  const party = project.customer ? (
+    <Link href={ROUTES.customerDetail(project.customer.id)}>
+      {project.customer.customerCode} · {project.customer.nameTh}
     </Link>
   ) : (
-    contract.counterpartyName
+    (contract?.counterpartyName ?? "—")
   );
   const baseline = project.baseline;
 
@@ -322,10 +322,12 @@ export function ProjectDetailView({
             {
               key: "contract",
               label: md.contract,
-              children: (
+              children: contract ? (
                 <Link href={ROUTES.contractDetail(contract.id)}>
                   {contract.contractNo} · {contract.title}
                 </Link>
+              ) : (
+                "—"
               ),
             },
             { key: "party", label: md.party, children: party },
@@ -351,7 +353,7 @@ export function ProjectDetailView({
             {
               key: "signed",
               label: md.signedOn,
-              children: contract.signedOn
+              children: contract?.signedOn
                 ? `${dayjs(contract.signedOn).format("D MMM YYYY")} · ${
                     messages.contracts.signed.via[contract.signedVia ?? ""] ??
                     ""

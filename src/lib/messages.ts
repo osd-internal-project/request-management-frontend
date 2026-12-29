@@ -1069,7 +1069,7 @@ export const messages = {
           `นำเข้าได้ ${create} · ข้าม (ซ้ำ) ${skip} · ผิดพลาด ${error}`,
         done: "นำเข้าเสร็จแล้ว",
         row: "แถว",
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         reasons: "เหตุผล",
         actions: {
           create: "นำเข้า",
@@ -1276,12 +1276,14 @@ export const messages = {
     esignAuthorities: "ทะเบียนผู้มีอำนาจลงนาม",
     adminCrm: "ตั้งค่า CRM",
     adminProductGroups: "ตั้งค่า Product Group",
+    adminOpportunityStatuses: "ตั้งค่าสถานะโอกาสการขาย",
     adminIntegrations: "ระบบภายนอก",
     adminWorkflowTriggers: "เริ่ม Workflow อัตโนมัติ",
     adminMailSettings: "อีเมลงานขาย",
     adminLineSettings: "LINE ของบริษัท",
     myProfile: "โปรไฟล์ของฉัน",
     adminErpSync: "คิวส่ง SAP",
+    adminMigration: "นำเข้าข้อมูลเดิม",
     adminLlm: "LLM Gateway",
     adminAiAudit: "บันทึกการใช้ AI",
     adminChatWidget: "ผู้ช่วย AI (LibreChat)",
@@ -1592,7 +1594,7 @@ export const messages = {
      * decide it.
      */
     permissions: {
-      "request.complete": "รับงาน · มอบหมาย · ปิดงาน",
+      "request.work": "ดำเนินการคำขอ (รับ · โอน · ทำเสร็จ)",
       "request.hold": "พักงาน · ทำต่อ",
       "request.return": "ตีกลับ",
       "request.cancel.any": "ยกเลิก",
@@ -1836,8 +1838,8 @@ export const messages = {
       "request.return": "ตีกลับ",
       "request.cancel.own": "ยกเลิกของตน",
       "request.cancel.any": "ยกเลิกแทน",
-      "request.complete": "ปิดงาน",
-      "request.transfer": "โอนงานในทีม (หัวหน้า)",
+      "request.work": "ดำเนินการคำขอ (รับ · โอน · ทำเสร็จ)",
+      "request.transfer": "มอบหมายงานในทีม (หัวหน้า)",
       "request.hold": "พักงาน",
       "request.sensitive.read": "เห็น margin",
       "approval.decide": "อนุมัติ",
@@ -1886,6 +1888,9 @@ export const messages = {
       "crm.sales.manage": "สร้าง/แก้/ปิดดีล",
       "crm.deal.read": "ดูโอกาสการขาย",
       "crm.deal.manage": "สร้าง/แก้/ปิดโอกาสการขาย",
+      "crm.phonenumber.read": "เห็นการ์ดเลขหมายที่จอง ในหน้าโอกาสการขาย",
+      "crm.salesautomation.read":
+        "เห็นการ์ดงานขายอัตโนมัติ (debug workflow) ในหน้า Lead และหน้าโอกาสการขาย",
       "crm.quotation.read": "ดูใบเสนอราคา",
       "crm.quotation.manage": "สร้าง/แก้ใบเสนอราคา",
       "crm.order.read": "ดูใบสั่งขาย",
@@ -1947,8 +1952,8 @@ export const messages = {
 
       "integration.request.create": "ยื่นคำขอแทนผู้ใช้",
       "integration.request.read": "อ่านคำขอแทนผู้ใช้",
-      "integration.request.complete": "รับ/มอบหมาย/ปิดงานคำขอแทนผู้ใช้",
-      "integration.request.transfer": "โอนงานในทีมแทนหัวหน้าทีม",
+      "integration.request.work": "ดำเนินการคำขอแทนผู้ใช้ (รับ · โอน · ทำเสร็จ)",
+      "integration.request.transfer": "มอบหมายงานในทีมแทนหัวหน้าทีม",
       "integration.request.hold": "พัก/ทำต่อคำขอแทนผู้ใช้",
       "integration.request.return": "ส่งคืนคำขอแทนผู้ใช้",
       "integration.request.cancel.own": "ยกเลิกคำขอของผู้ใช้เอง",
@@ -2253,10 +2258,22 @@ export const messages = {
     /* A2 — the per-type editor. */
     caseToggle: "ประเภทนี้เป็นเคส/ข้อร้องเรียน — ผู้ยื่นต้องเลือกระดับความรุนแรง",
     caseHint:
-      "เวลาตอบกลับ = ผู้รับเรื่องต้องรับเรื่อง มอบหมาย หรือตอบความเห็นแรกภายในเวลานี้ · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
+      "เวลาตอบกลับ = ผู้รับเรื่องต้องกดรับเรื่อง หรือตอบความเห็นแรกภายในเวลานี้ (โอนงานหรือมอบหมายงานไม่นับ) · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
     columnLevel: "ระดับ",
     columnResponse: "ตอบกลับ (ชม.)",
     columnResolution: "แก้ไข (ชม.)",
+  },
+
+  /** A refusal said at the field it is about, and once as a message (29 ธ.ค. 2569). */
+  fieldErrors: {
+    fill: (title: string) => `กรอก${title}`,
+    attach: (name: string) => `แนบ${name}`,
+    row: (row: number, text: string) => `แถว ${row}: ${text}`,
+    /** The backend's own sentence for a table with too many rows. */
+    isTableRule: (reason: string) => /^เกิน \d+ แถว$/.test(reason),
+    /** `elsewhere`: what is wrong with fields this screen does not show. */
+    several: (message: string, count: number, elsewhere: string) =>
+      `${message} มี ${count} จุดที่ต้องแก้${elsewhere ? `: ${elsewhere}` : ""}`,
   },
 
   requestForm: {
@@ -2272,6 +2289,12 @@ export const messages = {
     receiverOrTeamRequired: "ระบุทีมผู้รับหรือผู้รับเรื่องอย่างน้อยหนึ่งอย่าง",
     receiverOptionalHint:
       "ไม่ระบุก็ได้ — คำขอจะเข้าคิวของทีม ให้คนในทีมกดรับ (ทีมระดับฝ่ายขึ้นไปต้องระบุผู้รับ)",
+    /* 28 ธ.ค. 2569 — one date for every type; it is the deadline where the type's SLA allows it. */
+    neededBy: "วันที่ต้องการ",
+    neededByHint: "หากกรอก จะนับ SLA ตามวันที่ต้องการ",
+    neededByRequired: "กรอกวันที่ต้องการก่อนยื่น",
+    neededByPast: "วันที่ต้องการผ่านไปแล้ว เลือกวันใหม่",
+    neededByLocked: "แก้วันที่ต้องการได้เฉพาะตอนคำขอถูกส่งกลับ",
     title: "ยื่นคำขอ",
     /** §16 หน้าที่ 3 — the page heading and the left-menu entry agree. */
     pageTitle: "ยื่นคำขอใหม่",
@@ -2282,6 +2305,9 @@ export const messages = {
     computedPending: "กรอกมูลค่า ส่วนลด และต้นทุน เพื่อคำนวณ",
     computedHint: "ระบบคำนวณให้ — คำนวณซ้ำอีกครั้งเมื่อบันทึก",
     refLabel: "รหัสอ้างอิง/เลขที่คำขอในไฟล์ต้นทาง",
+    /* 24 ธ.ค. 2569 — a sub-request says which request it goes under. */
+    subRequestOf: (parent: string) => `คำขอย่อยของ ${parent}`,
+    refFromParent: (requestNo: string) => `ดึงจาก ${requestNo} แก้ได้`,
     refRequired: "กรอกรหัสอ้างอิงก่อนยื่น",
     requiredDocsTitle: "เอกสารบังคับตามประเภทคำขอ",
     autosaveAt: (time: string) => `บันทึกร่างอัตโนมัติล่าสุด ${time} น.`,
@@ -2301,6 +2327,8 @@ export const messages = {
     docRequired: "บังคับ",
     docOptional: "ไม่บังคับ",
     attachFile: "แนบไฟล์",
+    /* A required document already sent: a newer file first, then the old one may go. */
+    attachReplacement: "แนบไฟล์ใหม่",
     uploading: "กำลังอัปโหลด…",
     saveDraft: "บันทึกร่าง",
     submit: "ยื่นคำขอ",
@@ -2346,15 +2374,30 @@ export const messages = {
     flowAfterWorkHint:
       "คำนวณจากผังของผู้รับที่เลือกไว้ · ถ้างานถูกส่งต่อ ระบบจะใช้ผังของคนที่ทำจริงตอนปิดงาน",
     slaTitle: "กำหนดเวลา (SLA)",
-    slaHours: (hours: number) => `${hours} ชั่วโมงทำการ`,
-    slaNote:
-      "นาฬิกาเริ่มเดินเมื่อยื่น หยุดเมื่อถูกตีกลับให้แก้ · เกินกำหนดระบบเร่งงานถึงผู้บังคับบัญชาอัตโนมัติ",
+    slaHours: (hours: number, roundTheClock: boolean) =>
+      roundTheClock ? `${hours} ชั่วโมง` : `${hours} ชั่วโมงทำการ`,
+    slaDue: (at: string) => `ครบกำหนด ${at}`,
+    /** What the type is set to: when its clock starts and which hours it counts. */
+    slaStart: {
+      SUBMIT: "นาฬิกาเริ่มเดินเมื่อยื่น",
+      RECEIVE: "นาฬิกาเริ่มเดินเมื่อผู้รับกด “รับเรื่อง”",
+    } as Record<string, string>,
+    slaCounts: {
+      H24X7: "นับตลอด 24 ชั่วโมงทุกวัน",
+      H8X7: "นับเฉพาะเวลาทำการ ทุกวัน",
+      H8X5: "นับเฉพาะเวลาทำการ วันทำงาน",
+    } as Record<string, string>,
+    slaPause: "หยุดเมื่อถูกตีกลับให้แก้",
+    slaDueFixed: "วันครบกำหนดไม่เลื่อนเมื่อพักงานหรือถูกตีกลับ",
+    slaOverdue: "เกินกำหนดระบบเร่งงานถึงผู้บังคับบัญชาอัตโนมัติ",
     slaNone: "ประเภทนี้ไม่ได้กำหนด SLA",
     stepReasonFirst: "ตรวจสิทธิ์การยื่นและความสมเหตุสมผล",
   },
 
   requestDetail: {
     receive: "รับเรื่อง",
+    /* 28 ธ.ค. 2569 — the new person's other answer to work handed to them mid-way. */
+    decline: "ไม่รับ",
     /* A draft another screen raised (PRA, SOLA…) and a returned request are sent from here. */
     submit: "ยื่นคำขอ",
     resubmit: "ยื่นใหม่",
@@ -2377,6 +2420,9 @@ export const messages = {
     sendBackToTeam: "ส่งกลับให้ทีมแก้งาน",
     hold: "พักไว้",
     resume: "ทำต่อ",
+    /* 28 ธ.ค. 2569 — a hold names the day it is looked at again. */
+    followUpDate: "วันติดตาม",
+    followUpHint: "ถึงวันนี้ระบบจะเตือนผู้รับผิดชอบ",
     reasonLabel: "เหตุผล",
     reasonRequired: "ต้องระบุเหตุผล",
     noteLabel: "คำอธิบาย",
@@ -2400,43 +2446,71 @@ export const messages = {
     /* Written when the panel was first planned; it exists now. */
     treeOpenedFrom: (requestNo: string) => `เปิดจาก ${requestNo}`,
     treeEmpty: "ไม่มีคำขอย่อย",
-    treeOpenBold: "คำขอที่ยังไม่ปิด — คำขอแม่จะปิดไม่ได้จนกว่าจะปิดครบ",
+    treeCreatedBy: (name: string) => `สร้างโดย ${name}`,
     /* H2.2 ข้อ 4 — who a waiting step is waiting on. */
     waitingOn: (names: string) => `รออนุมัติจาก ${names}`,
     anyOf: (count: number) => `${count} คน ใครอนุมัติก็ผ่าน`,
     complete: "ทำเสร็จแล้ว",
     close: "ปิดคำขอ",
-    assign: "มอบหมายงาน",
+    /* 23 ธ.ค. 2569 — finished work that is not finished, back to whoever did it. */
+    reopen: "ส่งกลับให้แก้งาน",
+    /* 23 ธ.ค. 2569 — the names on screen: `assign` is "โอนงาน", a head's `transfer` is "มอบหมายงาน". */
+    assign: "โอนงาน",
     assignPlaceholder: "เลือกผู้รับผิดชอบ",
     /* 17 ธ.ค. 2569 — a head hands the team's request to one of the team. */
-    transfer: "โอนงาน",
-    transferTitle: "โอนงานให้คนในทีม",
+    transfer: "มอบหมายงาน",
+    transferTitle: "มอบหมายงานให้คนในทีม",
     transferHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่อง และต้องกด “รับเรื่อง” เอง",
-    transferHintWorking: "คนที่เลือกจะเป็นผู้รับผิดชอบงานต่อจากนี้",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบ และต้องกด “รับเรื่อง” เอง",
+    transferHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคนเดิม และต้องกด “รับเรื่อง” ก่อนจึงทำงานต่อได้ ระหว่างนี้คนเดิมทำงานนี้ต่อไม่ได้",
     assignHintQueued:
-      "คนที่เลือกจะเป็นผู้รับเรื่องแทนคุณ และต้องกด “รับเรื่อง” เอง",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” เอง",
+    assignHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” ก่อนจึงทำงานต่อได้ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
+    /** A step of the requester's own: nobody has to accept it. */
+    assignHintStep:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
+    /* 23 ธ.ค. 2569 — the requester sends it to somebody else. */
+    changeReceiver: "เปลี่ยนผู้รับ",
+    changeReceiverHintQueued:
+      "ยังไม่มีใครรับเรื่อง — เลือกคนใหม่ได้ คำขอจะไปรอให้คนนั้นกด “รับเรื่อง”",
+    changeReceiverHintReturned:
+      "เลือกผู้รับคนใหม่ แล้วกด “ยื่นใหม่” เพื่อส่งคำขอ",
     handOnNote: "หมายเหตุ (ไม่บังคับ)",
-    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่โอนให้ได้",
+    handOnNoCandidates: "ไม่พบคนในทีมผู้รับที่มอบหมายให้ได้",
     /* A request waiting in a team's queue with nobody named. */
     teamQueue: (team: string) => `รอทีม ${team} รับเรื่อง`,
     teamQueueHint:
-      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมโอนงานให้คนในทีม",
+      "ยังไม่มีผู้รับเรื่อง — คนในทีมกด “รับเรื่อง” ได้ หรือหัวหน้าทีมมอบหมายงานให้คนในทีม",
     submitToTeam: "ยื่นเข้าคิวทีม",
     addChild: "+ สร้างคำขอย่อย",
     actionDone: "บันทึกแล้ว",
-    treeNote: "คำขอแม่จะกด “ทำเสร็จแล้ว” ไม่ได้จนกว่าคำขอย่อยทุกใบจะปิด",
-    /* The type's sub-request checklist, shown above the title. */
-    subRequestsMissing: (count: number) =>
-      `ต้องสร้างคำขอย่อยที่บังคับอีก ${count} รายการ ก่อนกด “ทำเสร็จแล้ว”`,
-    subRequestsDone:
-      "สร้างคำขอย่อยที่บังคับครบแล้ว — กด “ทำเสร็จแล้ว” ได้เมื่อคำขอย่อยทุกใบปิด",
-    subRequestRequired: "บังคับ",
-    subRequestOptional: "ไม่บังคับ",
-    subRequestNotYet: "ยังไม่ได้สร้าง",
-    subRequestCreate: "สร้าง",
-    subRequestCreateAnother: "+ สร้างอีกใบ",
-    completeBlockedBySubRequests: "ยังสร้างคำขอย่อยที่บังคับไม่ครบ",
+    treeNote: "ตัวหนาคือคำขอย่อยที่ยังไม่ปิด — ปิดคำขอแม่ได้โดยไม่ต้องรอ",
+    /* What the type suggests raising, in the sub-request card until it is raised. */
+    subRequestsSuggested: "แนะนำให้สร้าง",
+    subRequestCreate: (name: string) => `+ ${name}`,
+    /* 24 ธ.ค. 2569 — what a main request leaves behind, asks about, or takes along. */
+    subRequests: {
+      /** Beside a button that itself says ยกเลิก or ปิด. */
+      back: "กลับ",
+      loadFailed: "โหลดรายการคำขอย่อยไม่ได้ — อาจมีใบที่ยังไม่ปิดอยู่",
+      stillOpen: (count: number) => `มีคำขอย่อยยังไม่ปิด ${count} รายการ`,
+      notRaised: (count: number) => `ยังไม่ได้สร้างคำขอย่อยที่แนะนำ ${count} รายการ`,
+      cancelToo: (count: number) => `ยกเลิกคำขอย่อยด้วย (${count} รายการ)`,
+      cancelLoadFailed: "โหลดรายการคำขอย่อยไม่ได้ จึงยังยกเลิกไม่ได้ — ลองใหม่อีกครั้ง",
+      cancelledWith: (cancelled: number, skipped: number) =>
+        [
+          "ยกเลิกแล้ว",
+          cancelled ? `รวมคำขอย่อย ${cancelled} รายการ` : null,
+          skipped ? `คงไว้ ${skipped} รายการ` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      /** Some may have to stay: the chosen person is doing or approving them. */
+      moveToo: (able: number, all: number) =>
+        `โอนคำขอย่อยไปด้วย (${able === all ? all : `${able} จาก ${all}`} รายการ)`,
+    },
     /* The type's step flow on the detail page. */
     flow: {
       compact: (index: number, total: number, name: string) =>
@@ -2494,6 +2568,7 @@ export const messages = {
     eventReasons: {
       no_approval_matrix: "ประเภทคำขอนี้ไม่มีขั้นอนุมัติ ระบบรับมอบงานให้อัตโนมัติ",
       all_levels_skipped: "ทุกขั้นอนุมัติถูกข้าม ระบบอนุมัติให้อัตโนมัติ",
+      requester_silent: "งานเสร็จแล้วแต่ผู้ขอไม่ได้ปิดคำขอภายในเวลาที่กำหนด",
     } as Record<string, string>,
     system: "ระบบ",
     chainTitle: "เส้นทางอนุมัติ",
@@ -2510,7 +2585,7 @@ export const messages = {
     stepVotes: (approved: number, total: number) =>
       `อนุมัติแล้ว ${approved}/${total} คน`,
     stepClosed: "ปิดโดยไม่ได้ตัดสิน",
-    voidNote: "แก้ไขสาระสำคัญหลังอนุมัติจะทำให้การอนุมัติเป็นโมฆะและต้องเริ่มเส้นทางใหม่",
+    voidNote: "ถ้ามีการแก้ข้อมูลระหว่างรออนุมัติ ผู้ที่อนุมัติไปแล้วต้องอนุมัติใหม่ตั้งแต่ชั้นแรก",
     chainFrom: (amount: string, version: number) =>
       `เส้นทางคำนวณจากวงเงิน ${amount} บาท · ตารางอำนาจเวอร์ชัน ${version}`,
     /* A request's route does not depend on an amount, so there is none to name. */
@@ -2534,8 +2609,17 @@ export const messages = {
       "request.resubmitted": "ยื่นใหม่หลังแก้ไข",
       "request.receiver_auto_assigned": "ระบบเลือกผู้รับเรื่อง (งานค้างน้อยสุดในทีม)",
       RECEIVED: "รับเรื่อง",
-      ASSIGNED: "มอบหมายผู้ดำเนินการ",
-      HANDOVER: "ส่งต่อผู้ดำเนินการ",
+      ASSIGNED: "โอนงาน",
+      HANDOVER: "โอนงาน",
+      HANDOVER_ACCEPTED: "รับเรื่องที่โอนมา",
+      HANDOVER_DECLINED: "ไม่รับงานที่โอนมา",
+      TRANSFERRED: "มอบหมายงาน",
+      RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
+      "request.requester_changed": "เปลี่ยนผู้ขอ (โอนไปกับคำขอแม่)",
+      "request.receiver_changed": "ผู้ขอเปลี่ยนผู้รับ",
+      "request.claimed": "กดรับจากคิวทีม",
+      "request.assigned": "โอนงาน",
+      "request.transferred": "มอบหมายงาน",
       "request.completed": "แจ้งงานเสร็จ",
       "request.routed": "เข้าคิวผู้อนุมัติ",
       "request.review.step": "อนุมัติผ่านหนึ่งชั้น",
@@ -2544,6 +2628,8 @@ export const messages = {
       "request.review.return": "ส่งกลับให้แก้ไขงาน",
       "request.accepted": "รับมอบงาน",
       "request.closed": "ปิดคำขอ",
+      "request.auto_closed": "ระบบปิดคำขออัตโนมัติ",
+      "request.reopened": "ผู้ขอส่งกลับให้แก้งาน",
       "request.returned": "ตีกลับให้แก้ไข",
       "request.cancelled": "ยกเลิกคำขอ",
       "request.held": "พักงานไว้",
@@ -2567,6 +2653,12 @@ export const messages = {
     } as Record<string, string>,
     /** `เข้าขั้น: ดำเนินการ` — a step event names the step it moved through. */
     eventWithStep: (label: string, step: string) => `${label}: ${step}`,
+    eventTeamQueue: "คิวทีม",
+    eventTeamMoved: (from: string | null, to: string) =>
+      from ? `ทีมผู้รับ: ${from} → ${to}` : `ทีมผู้รับ: ${to}`,
+    /** `มอบหมายงาน: สมชาย → สมหญิง` — nobody before means it came from the team's queue. */
+    eventMoved: (label: string, from: string | null, to: string) =>
+      from ? `${label}: ${from} → ${to}` : `${label}: ให้ ${to}`,
     /* 14 ธ.ค. 2569 — each side edits its own data after submit; the other side is told. */
     edit: {
       /* §16 หน้าที่ 4 names this box "ข้อมูลคำขอ"; the suffix says who edits it. */
@@ -2581,6 +2673,13 @@ export const messages = {
       requestLiveHint:
         "ผู้รับงานจะได้รับแจ้ง และไทม์ไลน์เก็บค่าเดิมของทุกช่องที่แก้ไว้",
       workLiveHint: "งานแจ้งเสร็จแล้ว ผู้ขอจะได้รับแจ้งทุกครั้งที่แก้",
+      /* 29 ธ.ค. 2569 — edited while an approver is deciding; nobody submits again. */
+      pendingHint: "บันทึกแล้วผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน ไม่ต้องยื่นใหม่",
+      pendingRestartHint:
+        "มีผู้อนุมัติไปแล้ว ถ้าแก้ต้องอนุมัติใหม่ตั้งแต่ชั้นแรก ผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน",
+      approvalRestarted: "เริ่มอนุมัติใหม่ตั้งแต่ชั้นแรก",
+      requiredFileLocked:
+        "เอกสารบังคับ ลบไม่ได้ระหว่างรออนุมัติ แนบไฟล์ใหม่ก่อนแล้วค่อยลบไฟล์นี้",
       /* A draft another screen raised, or a returned request, is fixed here before sending. */
       requestDraftHint: "แก้แล้วกดบันทึก จากนั้นกดยื่นคำขอที่ด้านบนของหน้า",
       lockReason: {
@@ -2629,6 +2728,7 @@ export const messages = {
         ref_id: "เลขอ้างอิง",
         receiver_user_id: "ผู้รับเรื่อง",
         receiver_org_unit_id: "ทีมผู้รับ",
+        needed_by_date: "วันที่ต้องการ",
       } as Record<string, string>,
     },
   },
@@ -3899,7 +3999,7 @@ export const messages = {
       added: "ใหม่",
       duplicates: "ซ้ำ",
       rejected: "ใช้ไม่ได้",
-      result: "ผล",
+      result: "สร้าง / ข้าม / ผิดพลาด",
       score: "คะแนน",
       match: "เทียบกับ CRM",
     },
@@ -4490,9 +4590,10 @@ export const messages = {
     sectionReceiving: "การรับเรื่องและ SLA",
     sectionEligibility: "ผู้มีสิทธิ์ยื่น",
     sectionDocs: "เอกสารและเหตุผลตีกลับ",
-    sectionSubRequests: "คำขอย่อยที่ต้องสร้าง",
+    sectionSubRequests: "คำขอย่อยที่แนะนำให้สร้าง",
     subRequestsNote:
-      "ผู้รับงานจะเห็นรายการนี้ในหน้าคำขอ — กด “ทำเสร็จแล้ว” ได้เมื่อสร้างรายการที่บังคับครบ และคำขอย่อยทุกใบปิดแล้ว",
+      "ผู้รับงานจะเห็นรายการนี้ในหน้าคำขอ — รายการที่เปิดเตือนไว้จะเตือนตอนทำเสร็จหรือปิด แต่ไม่ห้าม",
+    subRequestWarn: "เตือนถ้ายังไม่สร้าง",
     subRequestsEmpty: "ยังไม่กำหนด — ผู้รับงานสร้างคำขอย่อยได้ตามต้องการ",
     subRequestAdd: "+ เพิ่มประเภทคำขอย่อย",
     subRequestUnknown: "(ไม่พบประเภทนี้ในบริษัท)",
@@ -4527,7 +4628,7 @@ export const messages = {
     slaStartsAt: "เริ่มนับ",
     slaStart: {
       SUBMIT: "ตอนยื่นคำขอ",
-      RECEIVE: "ตอนรับเรื่อง / มอบหมายครั้งแรก",
+      RECEIVE: "ตอนผู้รับกดรับเรื่อง",
     } as Record<string, string>,
     /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
     receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
@@ -4538,7 +4639,7 @@ export const messages = {
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
     slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
     slaWarnHoursHint:
-      "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
+      "เว้นว่าง = เตือนเมื่อใช้เวลาไป 75% · ใส่ตัวเลข = นับตามเวลาจริง ไม่ใช่เวลาทำการ · เตือนผู้รับผิดชอบคนละครั้ง",
     /* REQ-03 — `รหัสอ้างอิง` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
     tableEditColumn: "แก้ไข",
@@ -4704,6 +4805,8 @@ export const messages = {
     noNumber: "ยังไม่ออกเลข",
     /** Shown under the assignee when the ticket was handed on from someone else. */
     handedFrom: (name: string) => `รับเรื่องเดิม: ${name}`,
+    /** Beside the status while the person it was handed to has not accepted it. */
+    awaitingAcceptance: (name: string) => `รอ ${name} กดรับ`,
     step: (current: number, total: number) => `ขั้น ${current}/${total}`,
     status: {
       draft: "ร่าง",
@@ -5666,6 +5769,7 @@ export const messages = {
     moduleFinance: "การเงิน",
     modulePm: "โครงการ",
     moduleKb: "คลังความรู้",
+    moduleRequest: "คำขอ",
     enabled: "เปิดใช้",
     off: "ปิดอยู่",
     customTag: "ตั้งเอง",
@@ -5689,7 +5793,7 @@ export const messages = {
     updatedAt: (at: Date) => `แก้ล่าสุด ${at.toLocaleString("th-TH")}`,
     slaTitle: "เตือนใกล้ครบกำหนด / เกินกำหนดของคำขอ (SLA)",
     slaBody:
-      "ตั้งต่อประเภทคำขอ ในช่อง “เตือนก่อนครบกำหนด (ชม.)” ของแต่ละประเภท (เว้นว่าง = 4 ชั่วโมง) ระบบเตือนผู้ถืองานครั้งเดียว และแจ้งหัวหน้าเมื่อเกินกำหนด —",
+      "ตั้งต่อประเภทคำขอ ในช่อง “เตือนก่อนครบกำหนด (ชม.)” ของแต่ละประเภท (เว้นว่าง = เตือนเมื่อใช้เวลาไป 75%) ระบบเตือนผู้ถืองานคนละครั้ง และแจ้งหัวหน้าเมื่อเกินกำหนด —",
     slaLink: "ไปที่หน้าประเภทคำขอ",
   },
 
@@ -5882,6 +5986,147 @@ export const messages = {
   },
 
   /** หน้ากุญแจ API ของช่องทางภายนอก (`admin.integration.manage`). */
+  /** หน้า migrate ข้อมูลเดิม (14 ธ.ค. 2569) — หัวคอลัมน์ของแม่แบบเป็นชื่อคอลัมน์จาก backend ไม่แปล. */
+  migration: {
+    title: "นำเข้าข้อมูลเดิม",
+    subtitle:
+      "ย้ายข้อมูลจากระบบเดิมเข้าระบบ ทีละไฟล์ตามลำดับ — ตรวจก่อนทุกครั้ง แล้วจึงนำเข้าจริง ไฟล์ต่าง ๆ อ้างถึงกันด้วยรหัสจากระบบเดิม",
+    fallbackOwner: "ผู้รับแทน",
+    fallbackOwnerPlaceholder: "username หรืออีเมล",
+    fallbackOwnerHint:
+      "ใช้เมื่อจับคู่เจ้าของงานหรือผู้จัดการโครงการในไฟล์กับผู้ใช้ในระบบไม่ได้ เว้นว่างได้",
+    kindsTitle: "ไฟล์ที่นำเข้าได้ (เรียงตามลำดับที่ต้องนำเข้า)",
+    columns: {
+      order: "ลำดับ",
+      kind: "ไฟล์",
+      after: "ต้องนำเข้าหลัง",
+      latest: "งานล่าสุด",
+      file: "ชื่อไฟล์",
+      status: "สถานะ",
+      rows: "แถว",
+      result: "สร้าง / ข้าม / ผิดพลาด",
+      createdAt: "เมื่อ",
+      row: "แถวที่",
+      key: "ข้อมูล",
+      action: "ผลตรวจ",
+      detail: "รายละเอียด",
+    },
+    none: "—",
+    template: "แม่แบบ",
+    upload: "เลือกไฟล์",
+    open: "ดูผล",
+    templateSheetColumns: "คอลัมน์",
+    templateSheetNote: "คำอธิบาย",
+    templateRequired: "ต้องกรอก",
+    templateOptional: "ไม่บังคับ",
+    templateValues: (values: string) => `ค่าที่รับ: ${values}`,
+    templateTypes: {
+      text: "ข้อความ",
+      date: "วันที่ YYYY-MM-DD",
+      datetime: "วันเวลา YYYY-MM-DD HH:mm",
+      number: "ตัวเลข",
+      integer: "จำนวนเต็ม",
+      boolean: "yes / no",
+    } as Record<string, string>,
+    parsing: "กำลังอ่านไฟล์…",
+    uploading: (sent: number, total: number) =>
+      `กำลังส่งแถว ${sent.toLocaleString()} / ${total.toLocaleString()}`,
+    emptyFile: "ไฟล์ไม่มีแถวข้อมูล",
+    missingColumns: (columns: string) =>
+      `ไฟล์ขาดคอลัมน์ที่ต้องมี: ${columns} — ดาวน์โหลดแม่แบบแล้วใช้หัวคอลัมน์ตามนั้น`,
+    unknownColumns: (columns: string) =>
+      `คอลัมน์ที่ระบบไม่รู้จักและจะไม่ถูกอ่าน: ${columns}`,
+    jobTitle: (kind: string, file: string) => `${kind} · ${file}`,
+    progress: (done: number, total: number) =>
+      `${done.toLocaleString()} / ${total.toLocaleString()} แถว`,
+    modeLabel: { dry_run: "ตรวจไฟล์", commit: "นำเข้าจริง" } as Record<string, string>,
+    statusLabel: {
+      uploading: "กำลังรับไฟล์",
+      queued: "รอคิว",
+      running: "กำลังทำ",
+      checked: "ตรวจแล้ว รอยืนยัน",
+      committed: "นำเข้าแล้ว",
+      failed: "หยุดกลางทาง",
+      cancelled: "ยกเลิก",
+    } as Record<string, string>,
+    summary: {
+      create: "จะสร้าง",
+      created: "สร้างแล้ว",
+      skip: "ข้าม (มีอยู่แล้ว)",
+      error: "ผิดพลาด",
+      warning: "มีคำเตือน",
+    },
+    filterAll: "ทุกแถว",
+    actionLabel: {
+      create: "สร้าง",
+      skip_duplicate: "ข้าม",
+      error: "ผิดพลาด",
+    } as Record<string, string>,
+    confirm: "นำเข้าจริง",
+    confirmTitle: "นำเข้าจริงใช่ไหม",
+    confirmBody: (create: number, error: number) =>
+      `จะสร้าง ${create.toLocaleString()} รายการ` +
+      (error ? ` และข้าม ${error.toLocaleString()} แถวที่ผิดพลาด` : "") +
+      " — นำเข้าแล้วลบคืนจากหน้านี้ไม่ได้",
+    recheck: "ตรวจใหม่",
+    resume: "ทำต่อ",
+    cancel: "ยกเลิกงาน",
+    close: "ปิด",
+    downloadErrors: "ดาวน์โหลดแถวที่ผิดพลาด",
+    errorsFile: (kind: string) => `migration-errors-${kind}.xlsx`,
+    errorsColumn: "เหตุผล",
+    committedNote: (created: number) =>
+      `นำเข้าแล้ว ${created.toLocaleString()} รายการ`,
+    partialNote:
+      "งานนี้หยุดก่อนจบ แถวที่ทำไปแล้วถูกบันทึกแล้ว — กดทำต่อได้ แถวที่สร้างไปแล้วจะถูกข้าม",
+    historyTitle: "ประวัติงานนำเข้า",
+    kindLabel: {
+      customers: "ลูกค้า",
+      customer_contacts: "ผู้ติดต่อของลูกค้า",
+      customer_locations: "ที่อยู่ของลูกค้า",
+      contracts: "สัญญา",
+      opportunities: "โอกาสการขาย",
+      quotations: "ใบเสนอราคา",
+      quotation_lines: "รายการในใบเสนอราคา",
+      sale_orders: "ใบสั่งขาย",
+      sale_order_lines: "รายการในใบสั่งขาย",
+      projects: "โครงการ",
+      assets: "สินค้าที่ลูกค้าถือ",
+      leads: "Lead",
+      activities: "บันทึกกิจกรรม",
+    } as Record<string, string>,
+    /** ท้ายของรหัสเหตุผลจาก backend ("ชื่อคอลัมน์: รหัส") → คำอธิบาย. */
+    reasonLabel: {
+      required: "ต้องกรอก",
+      invalid: "รูปแบบไม่ถูกต้อง",
+      format: "รูปแบบไม่ถูกต้อง",
+      unknown: "ไม่มีค่านี้ในระบบ",
+      not_found: "ไม่พบในระบบ — นำเข้าไฟล์ที่ต้องมาก่อนหรือยัง",
+      taken: "เลขนี้ถูกใช้แล้ว",
+      taken_other_company: "เลขนี้ถูกใช้โดยบริษัทอื่นในระบบ",
+      before_start: "วันสิ้นสุดอยู่ก่อนวันเริ่ม",
+      duplicate_of_row: "ซ้ำกับแถวที่",
+      same_tax_branch: "เลขภาษีและสาขาเดียวกับลูกค้า",
+      same_tax_branch_as_row: "เลขภาษีและสาขาเดียวกับแถวที่",
+      already_exists: "มีอยู่ในระบบแล้ว",
+      unexpected: "ระบบบันทึกแถวนี้ไม่ได้",
+      already_imported: "นำเข้าไปแล้ว",
+      not_found_used_fallback: "ไม่พบผู้ใช้ ใช้ผู้รับแทน (หรือเว้นว่างถ้าไม่ได้ตั้ง)",
+      empty_used_fallback: "ไม่ได้ระบุ ใช้ผู้รับแทน",
+      not_found_used_importer: "ไม่พบผู้ใช้ ใช้ชื่อผู้นำเข้า",
+      empty_used_importer: "ไม่ได้ระบุ ใช้ชื่อผู้นำเข้า",
+      not_found_left_unlinked: "ไม่พบ จึงไม่ได้ผูก",
+      already_has_project_left_unlinked:
+        "สัญญานี้มีโครงการแล้ว โครงการนี้จึงเข้าโดยไม่ผูกสัญญา",
+      empty_deal_will_be_created: "ไม่มีดีล ระบบจะสร้างดีลรองรับให้",
+      invalid_not_stored: "ไม่ถูกต้อง จึงไม่ได้เก็บค่านี้",
+      duplicate_moved_to_note: "ซ้ำกับรายการอื่น ย้ายไปไว้ในหมายเหตุ",
+      missing_not_covered: "ไม่มีช่วงประกัน จึงไม่ได้สร้างสิทธิ์บริการ",
+      ignored_for_opportunity: "ไม่ใช้กับกิจกรรมของดีล",
+      header_total_mismatch: "ยอดรวมของรายการไม่ตรงกับยอดบนหัวเอกสาร",
+      cycle: "สำนักงานใหญ่อ้างถึงกันเป็นวง — แถวนี้จะนำเข้าไม่ได้ ต้องแก้ไฟล์",
+    } as Record<string, string>,
+  },
   erpSync: {
     catalog: {
       title: "รายการสินค้าจาก SAP",
@@ -6811,7 +7056,7 @@ export const messages = {
       phase: "เฟส",
       dueOn: "ครบกำหนด",
       acceptedOn: "รับมอบ",
-      result: "ผล",
+      result: "สร้าง / ข้าม / ผิดพลาด",
       results: {
         accepted: "ผ่าน",
         conditional: "ผ่านแบบมีเงื่อนไข",
@@ -8354,53 +8599,56 @@ export const messages = {
   },
   runNumbers: {
     title: "เลขรันเอกสาร",
-    subtitle: "รูปแบบเลขที่ของแต่ละชนิดเอกสาร แก้แล้วมีผลกับเอกสารที่ออกหลังจากนี้",
-    add: "เพิ่มรูปแบบ",
-    edit: "แก้ไข",
-    remove: "ลบ",
-    confirmRemove: "ลบรูปแบบนี้?",
+    subtitle: "กดที่รูปแบบเพื่อแก้ มีผลกับเลขที่ออกหลังจากนี้",
+    columnGroup: "กลุ่ม",
+    columnItem: "รายการ",
+    columnPattern: "รูปแบบ",
+    setUp: "ตั้งค่า",
+    editLabel: (label: string) => `แก้ไข ${label}`,
+    setUpLabel: (label: string) => `ตั้งค่า ${label}`,
+    revert: "ใช้ตามทุกประเภท",
+    confirmRevert: (code: string) =>
+      `ลบรูปแบบเฉพาะของ ${code} แล้วกลับไปใช้รูปแบบของทุกประเภท?`,
+    save: "บันทึก",
+    cancel: "ยกเลิก",
     saved: "บันทึกแล้ว",
+    reverted: "กลับไปใช้รูปแบบของทุกประเภทแล้ว",
+
+    formPattern: "รูปแบบ",
+    formPatternRequired: "ใส่รูปแบบ",
+    formPadding: "ความยาวลำดับ",
+    formStart: "เลขเริ่มต้น",
+    formStartIssued: "มีผลรอบถัดไป เพราะรอบนี้ออกเลขไปแล้ว",
+    formReset: "เริ่มนับใหม่",
+    preview: (example: string) => `จะได้เลข ${example}`,
+    previewEmpty: "กดเพื่อเติมลงในรูปแบบ",
+    previewFailed: "ดูตัวอย่างเลขไม่สำเร็จ",
+    moreTokens: "อื่น ๆ",
+    /** ชื่อสั้นของตัวแปรที่ใช้บ่อย ตัวอื่นใช้ชื่อเต็มจาก backend ใต้ "อื่น ๆ" */
+    tokenShort: {
+      COMPANY_PREFIX: "บริษัท",
+      TYPE: "ประเภท",
+      YY: "ปี ค.ศ.",
+      BYY: "ปี พ.ศ.",
+      MM: "เดือน",
+      DD: "วัน",
+      SEQ: "ลำดับ",
+    } as Record<string, string>,
+
+    outage: (count: number) =>
+      `ระบบออกเลขล่มใน 7 วันล่าสุด มีเอกสาร ${count} รายการได้เลข default`,
+    outageMore: "ดูเลขที่ออกไป",
+
+    unusedTitle: "รูปแบบที่ไม่มีจุดไหนใช้",
+    remove: "ลบ",
+    confirmRemove: "ลบรูปแบบนี้? เลขที่ออกไปแล้วไม่เปลี่ยน",
     removed: "ลบแล้ว",
 
-    columnDocType: "ชนิดเอกสาร",
-    columnScope: "ขอบเขต",
-    columnPattern: "รูปแบบ",
-    columnPadding: "ความยาวลำดับ",
-    columnReset: "รอบรีเซ็ต",
-    columnStart: "เลขเริ่มต้น",
-    columnActive: "สถานะ",
-
-    formDocType: "ชนิดเอกสาร",
-    formScope: "ขอบเขต",
-    formScopeHelp: "รหัสประเภทคำขอ เว้นว่าง = ใช้กับทุกประเภท",
-    formPattern: "รูปแบบ",
-    formPatternHelp: "คลิกตัวแปรด้านล่างเพื่อแทรก",
-    formPadding: "ความยาวลำดับ (หลัก)",
-    formStart: "เลขเริ่มต้น",
-    formReset: "รอบรีเซ็ตลำดับ",
-    formActive: "เปิดใช้งาน",
-
-    tokens: "ตัวแปรที่ใช้ได้",
-    preview: (example: string) => `ตัวอย่างเลขถัดไป: ${example}`,
-    previewFailed: "รูปแบบนี้ยังใช้ไม่ได้",
-    scopeAll: "ทุกประเภท",
-    active: "ใช้งาน",
-    inactive: "ปิดไว้",
-
-    docTypes: {
-      REQUEST: "คำขอ",
-      CUSTOMER: "ลูกค้า",
-      LEAD: "Lead",
-      OPPORTUNITY: "โอกาสการขาย",
-      SALE_ORDER: "ใบสั่งขาย",
-      QUOTATION: "ใบเสนอราคา",
-      PROJECT: "โครงการ",
-    },
     resets: {
-      none: "ไม่รีเซ็ต",
-      yearly: "รายปี",
-      monthly: "รายเดือน",
-      daily: "รายวัน",
+      none: "ไม่เริ่มใหม่",
+      yearly: "ทุกปี",
+      monthly: "ทุกเดือน",
+      daily: "ทุกวัน",
     },
   },
 
@@ -8423,6 +8671,9 @@ export const messages = {
 
   common: {
     loadError: "โหลดข้อมูลไม่สำเร็จ",
+    runNo: (no: string) => `เลขรัน ${no}`,
+    fileNo: (no: string) => `เลขไฟล์ ${no}`,
+    copyFileNo: ["คัดลอกเลขไฟล์", "คัดลอกแล้ว"],
     retry: "ลองใหม่",
     loading: "กำลังโหลด…",
     /** `<message> · <field>=<reason>` — ต่อรายละเอียดรายฟิลด์ท้าย error จาก backend. */
@@ -9021,15 +9272,25 @@ export const messages = {
         pageNote: (shown: number, total: number) =>
           `กระดานแสดง ${shown} รายการจากทั้งหมด ${total} รายการ — เปลี่ยนหน้าด้านล่างเพื่อดูที่เหลือ`,
       },
+      /**
+       * ชื่อชุดตั้งต้น — ใช้ระหว่างรอรายการของบริษัท (`GET /opportunities/stages`)
+       * เท่านั้น; ชื่อจริงตั้งที่หน้าตั้งค่าสถานะโอกาสการขาย.
+       */
       stage: {
-        qualifying: "คัดกรอง",
-        proposing: "เสนอราคา",
-        negotiating: "ต่อรอง",
-        won: "ชนะ",
-        lost: "แพ้",
+        new: "New",
+        qualifying: "Qualify",
+        assign_presales: "Assign to Presales",
+        value_proposition: "Value proposition",
+        proposing: "Convert to Quote",
+        negotiating: "Negotiation",
+        won: "Closed win",
+        lost: "Closed lost",
       } as Record<string, string>,
       stageColor: {
-        qualifying: "default",
+        new: "default",
+        qualifying: "cyan",
+        assign_presales: "purple",
+        value_proposition: "geekblue",
         proposing: "blue",
         negotiating: "gold",
         won: "green",
@@ -9363,6 +9624,7 @@ export const messages = {
         /** CD-65 กิจกรรมและการติดตาม */
         activitiesTitle: "กิจกรรมและการติดตาม",
         pendingTitle: "นัดติดตามที่ค้างอยู่",
+        fromLeadActivity: "ลงไว้บน Lead",
         doneTitle: (n: number) => `ทำแล้ว · ${n}`,
         noPending: "ไม่มีนัดติดตามค้าง — ใส่กำหนดตอนลงกิจกรรมเพื่อนัดครั้งถัดไป",
         noActivities: "ยังไม่มีกิจกรรม",
@@ -10239,6 +10501,39 @@ export const messages = {
         addSubPlaceholder: "เพิ่ม Sub Product เช่น SIP",
         pickGroup: "เลือก Product Group ทางซ้ายเพื่อดู Sub Product",
         noGroups: "ยังไม่มี Product Group",
+      },
+      opportunityStages: {
+        title: "ตั้งค่าสถานะโอกาสการขาย",
+        subtitle:
+          "สถานะ (ขั้น) ของโอกาสการขาย เรียงตามลำดับนี้ทั้งบนกระดานการ์ดและในตัวเลือก — โอกาสใหม่เริ่มที่สถานะเปิดตัวแรกที่เปิดใช้ · ปิดใช้ = เลิกให้เลือก แต่โอกาสเดิมยังแสดงชื่อนี้",
+        listTitle: "สถานะ",
+        count: (count: number) => `${count} สถานะ`,
+        name: "ชื่อสถานะ",
+        code: "รหัส",
+        color: "สี",
+        active: "เปิดใช้",
+        kindOpen: "เปิดอยู่",
+        kindWon: "ปิด — ชนะ",
+        kindLost: "ปิด — แพ้",
+        systemTag: "ระบบ",
+        systemHint:
+          "สถานะระบบ (ระบบงานขายอัตโนมัติ การเปิดใบสั่งขาย และการปิดแพ้ ใช้อยู่) เปลี่ยนชื่อ สี และลำดับได้ แต่ลบหรือปิดใช้ไม่ได้",
+        startTag: "เริ่มต้น",
+        inactiveTag: "ปิดใช้",
+        moveUp: "เลื่อนขึ้น",
+        moveDown: "เลื่อนลง",
+        remove: "ลบ",
+        add: "เพิ่ม",
+        addNamePlaceholder: "ชื่อสถานะใหม่ เช่น Demo / POC",
+        addCodePlaceholder: "รหัส เช่น demo_poc",
+        codeHint:
+          "รหัสคือค่าที่เก็บในโอกาสการขาย — a–z, 0–9, ขีดล่าง ขึ้นต้นด้วยตัวอักษร ตั้งแล้วแก้ไม่ได้",
+        codeInvalid: "รหัสต้องเป็น a–z, 0–9 หรือ _ และขึ้นต้นด้วยตัวอักษร",
+        codeTaken: "รหัสนี้มีอยู่แล้ว",
+        nameRequired: "ทุกสถานะต้องมีชื่อ",
+        save: "บันทึก",
+        saved: "บันทึกแล้ว",
+        unsaved: "มีการแก้ไขที่ยังไม่ได้บันทึก",
       },
       /* CD-79 */
       sectionTradeTerms: "เงื่อนไขการค้ามาตรฐาน",
@@ -11320,7 +11615,7 @@ export const messages = {
         customerPeople: "ผู้เข้าร่วมฝั่งลูกค้า",
         preparation: "เอกสาร/สิ่งที่เตรียมไป",
         recordTitle: (label: string) => `ผลตรวจรับ ${label}`,
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         decidedOn: "วันที่ตรวจรับ",
         note: "หมายเหตุ (ไม่ผ่านต้องระบุเหตุผล)",
         file: "ใบตรวจรับที่ลงนาม (ผ่านต้องแนบ — PDF รูป Word Excel)",
@@ -11475,7 +11770,7 @@ export const messages = {
         checkTitle: (text: string) => `ผลตรวจ: ${text}`,
         text: "รายการตรวจ (แก้ข้อความแล้วต้องตรวจใหม่)",
         inspector: "ผู้ตรวจ",
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         on: "วันที่ตรวจ",
         note: "หมายเหตุ (ไม่ผ่านต้องระบุ)",
         save: "บันทึก",
@@ -11527,7 +11822,7 @@ export const messages = {
       saved: "บันทึกแล้ว",
       form: {
         recordTitle: (label: string) => `บันทึกผลทดสอบ ${label}`,
-        result: "ผล",
+        result: "สร้าง / ข้าม / ผิดพลาด",
         pass: "ผ่าน",
         fail: "ไม่ผ่าน",
         note: "บันทึก (ไม่ผ่านต้องระบุอาการ)",

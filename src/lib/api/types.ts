@@ -410,7 +410,7 @@ export interface RequestType {
   slaStartsAt?: SlaStart;
   /** A request sent to the team alone: queue it (POOL) or pick a member (AUTO). */
   receiveMode?: ReceiveMode;
-  /** Hours before the deadline the holder is warned; null = 4. */
+  /** Hours before the deadline the holder is warned; null = at 75% of the time used. */
   slaWarnHours?: number | null;
   /**
    * Groups allowed to raise this type, each covering its subtree.
@@ -551,21 +551,20 @@ export interface NamedSubRequestType extends SubRequestTypeRule {
   name: string;
 }
 
-/** Required codes with no child other than a cancelled one — mirrors the server. */
-export function missingRequiredSubRequests(
-  items: readonly SubRequestTypeRule[],
+/** Checklist types with no child other than a cancelled or rejected one. */
+export function unraisedSubRequests<T extends SubRequestTypeRule>(
+  items: readonly T[],
   children: readonly { typeCode: string; status: string }[],
-): string[] {
-  return items
-    .filter((item) => item.required)
-    .filter(
-      (item) =>
-        !children.some(
-          (child) =>
-            child.typeCode === item.code && child.status !== "cancelled",
-        ),
-    )
-    .map((item) => item.code);
+): T[] {
+  return items.filter(
+    (item) =>
+      !children.some(
+        (child) =>
+          child.typeCode === item.code &&
+          child.status !== "cancelled" &&
+          child.status !== "rejected",
+      ),
+  );
 }
 
 /**
@@ -620,6 +619,13 @@ export interface RequestEventRow {
   createdAt: string;
   /** Joined so the timeline can print a name instead of an id. */
   actor?: { displayName: string; employeeId?: string | null } | null;
+  /** A move of the work: who had it (null = a team's queue) and who has it now. */
+  moved?: {
+    from: { displayName: string } | null;
+    to: { displayName: string } | null;
+    /** The receiving team, when it changed with the move. */
+    team?: { from: string | null; to: string };
+  };
 }
 
 /** One rung as หน้าที่ 4 draws it, with the decision already made or not. */
@@ -672,6 +678,38 @@ export interface RequestTreeNode {
   assignee: { displayName: string } | null;
   receiver: { displayName: string } | null;
 }
+
+/** A sub-request not finished yet, at any level under a main request. */
+export interface OpenSubRequest {
+  id: string;
+  requestNo: string | null;
+  typeCode: string;
+  typeName: string;
+  status: string;
+  parentRequestId: string | null;
+  parentStepCode: string | null;
+  /** 1 = raised directly under the main request. */
+  depth: number;
+  requester: { id: string; displayName: string } | null;
+  holder: { id: string; displayName: string } | null;
+  /** Why it stays when the main request is cancelled with everything under it. */
+  cancelBlocked: string | null;
+  /** Raised by whoever is responsible for the main request now: may go along with it. */
+  movable: boolean;
+  hasDisbursement: boolean;
+  workerIds: string[];
+  approverIds: string[];
+}
+
+/** What `GET /requests/:id/sub-requests/summary` answers. */
+export interface SubRequestSummary {
+  open: OpenSubRequest[];
+  /** On a checklist with its warning on, and never raised; `stepCode` when it is a step's. */
+  missing: { code: string; name: string; stepCode: string | null }[];
+}
+
+/** What becomes of the open sub-requests when their main request is cancelled. */
+export type SubRequestChoice = "cancel" | "keep";
 
 /** What `GET /requests/:id/tree` answers. */
 export interface RequestTree {
@@ -802,6 +840,8 @@ export interface RequestAttachment {
   /** `pending://…` marks a row saved before file storage; it has no file. */
   storageKey: string;
   fileName: string;
+  /** `null` = แนบก่อนตั้งรูปแบบเลขไฟล์ */
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   deletedAt: string | null;
@@ -817,6 +857,10 @@ export interface EditRules {
   receiver_can_edit: boolean;
   /** Filled only while the requester edits a request already sent. */
   locked_fields: Record<string, LockReason>;
+  /** The flow step whose form an approver is checking and its worker may still correct. */
+  judged_step_code?: string | null;
+  /** Somebody already approved: an edit now sends it back to the first level. */
+  edit_restarts_approval?: boolean;
 }
 
 /** Whose data an edit touched: the request's (form, documents) or the work's. */
@@ -839,6 +883,8 @@ export interface RequestEditData {
   fields?: FieldChange[];
   files_added?: string[];
   files_removed?: string[];
+  /** Somebody had approved, and is asked again from the first level. */
+  approval_restarted?: boolean;
 }
 
 /**
@@ -903,6 +949,16 @@ export interface RequestRow {
   refId: string | null;
   status: string;
   dueAt: string | null;
+  /** วันที่ต้องการ (28 ธ.ค. 2569). Read through `neededByOf`: old rows may still hold it in the form. */
+  neededByDate?: string | null;
+  /** Null = submitted before the 28 ธ.ค. 2569 SLA rules, or still a draft. */
+  slaRules?: number | null;
+  /** Set while the person it was handed to has not pressed รับเรื่อง. */
+  handoverAt?: string | null;
+  handoverFromUserId?: string | null;
+  handoverByUserId?: string | null;
+  /** วันติดตาม of the current hold. */
+  holdUntil?: string | null;
   /** When the work was done — the badge measures a finished request here, never today. */
   completedAt?: string | null;
   createdAt: string;
@@ -915,6 +971,8 @@ export interface RequestRow {
     state: string;
     dueAt: string | null;
     breachedAt?: string | null;
+    /** The deadline is วันที่ต้องการ: no pause moves it. */
+    dueFixed?: boolean | null;
     /** Working time past the SLA budget; set for a `breached` clock (Phase 3). */
     overrunMs?: number | null;
     /** Set for a `paused` clock with an hour budget; `remainingMs` < 0 once past it. */
@@ -1207,6 +1265,7 @@ export interface CustomerContact {
 /** `GET /customers/:id` — the detail page, and later the 360° header card. */
 /** CD-70 — one contract in the customer's register. */
 export interface CustomerContract {
+  runNo: string | null;
   id: string;
   contractNo: string;
   title: string;
@@ -1344,8 +1403,17 @@ export type ActivityOutcome =
   "reached" | "no_answer" | "interested" | "not_interested";
 /** CD-85 — สี่อย่างที่ต้องรู้ก่อนเปิดดีล. */
 export type DiscoveryItem = "need" | "budget" | "decision_maker" | "timeframe";
-export type OpportunityStage =
-  "qualifying" | "proposing" | "negotiating" | "won" | "lost";
+/** รหัสขั้นจากรายการของบริษัท (`GET /opportunities/stages`); `won` / `lost` = ปิดแล้ว. */
+export type OpportunityStage = string;
+
+/** One stage of the opportunity pipeline — `code` is what `stage` keeps (ตั้งค่าสถานะโอกาสการขาย). */
+export interface OpportunityStageOption {
+  code: string;
+  label: string;
+  /** antd Tag colour name. */
+  color: string;
+  active: boolean;
+}
 
 export interface LeadRow {
   id: string;
@@ -1430,6 +1498,7 @@ export interface LeadActivity extends SalesActivity {
 export interface ActivityPhoto {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -1439,6 +1508,12 @@ export interface ActivityPhoto {
 /** CD-65 — `GET /opportunities/:id/activities`, รูปเดียวกับกิจกรรมของ Lead. */
 export interface OpportunityActivity extends SalesActivity {
   opportunityId: string;
+  /**
+   * `lead` = ลงไว้บน Lead ที่ดีลนี้แปลงมา — แถวยังเป็นของ Lead จึงแก้ผ่าน
+   * `leads/<leadId>/activities/<id>` และไม่มีรูปแนบ.
+   */
+  source?: "opportunity" | "lead";
+  leadId?: string;
   /** CD-75 — photos taken at the visit. */
   photos?: ActivityPhoto[];
 }
@@ -2048,6 +2123,8 @@ export interface CrmConfig {
   leadSources?: LeadSourceOption[];
   /** Product Group / Sub Product ของ Lead ตามลำดับที่แสดง. */
   leadProductGroups?: LeadProductGroupOption[];
+  /** ขั้นของโอกาสการขายตามลำดับที่แสดง. */
+  opportunityStages?: OpportunityStageOption[];
   /** CD-65 — ไม่มีใครอ่านแล้ว: ย้ายไปเป็นกติกา `opportunity.stale` (CD-53). */
   staleOpportunityDays: number;
   /** หัวกระดาษใบเสนอราคา — null = ไม่ได้ตั้ง. */
@@ -2319,12 +2396,14 @@ export interface HandoverTechnicalPackage {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
   }[];
 }
 
 export interface SalesHandover {
+  runNo: string | null;
   id: string;
   opportunityId: string;
   status: SalesHandoverStatus;

@@ -18,6 +18,7 @@ import { CheckCircleFilled, StopOutlined } from "@ant-design/icons";
 import Text from "antd/es/typography/Text";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.delivery.billing;
 
@@ -33,6 +34,7 @@ interface Installment {
   blockers: string[];
   exceptionable: boolean;
   invoice: {
+    runNo: string | null;
     status: string;
     confirmedAt: string | null;
     cancelReason: string | null;
@@ -187,6 +189,7 @@ export function InstallmentBillingCard({ projectId }: { projectId: string }) {
                       ? ` · ${m.milestone}: ${inst.milestone.title}`
                       : ""}
                   </Text>
+                  <RunNo value={inst.invoice?.runNo} />
                 </Space>
               ),
             },

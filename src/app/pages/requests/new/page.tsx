@@ -3,7 +3,7 @@ import Link from "next/link";
 import Title from "antd/es/typography/Title";
 import Text from "antd/es/typography/Text";
 import { RequestForm } from "@/components/requests/request-form";
-import { getRequestTypes } from "@/lib/api/requests";
+import { getRequest, getRequestTypes } from "@/lib/api/requests";
 import { getAllDirectoryUsers } from "@/lib/api/users";
 import { getOrgUnitShapes } from "@/lib/api/org-units";
 import { messages } from "@/lib/messages";
@@ -39,7 +39,7 @@ export default async function NewRequestPage({
    * one — fetched here rather than on demand so the field is usable on first
    * paint like every other part of the form.
    */
-  const [typesResult, users, units, assumptions] = await Promise.all([
+  const [typesResult, users, units, assumptions, parentResult] = await Promise.all([
     getRequestTypes(parent),
     getAllDirectoryUsers(),
     // The chart, so ทีมผู้รับ can be a tree and the receiver list can follow a
@@ -53,6 +53,8 @@ export default async function NewRequestPage({
     can(session, "crm.deal.read")
       ? getContractAssumptions(ref_id)
       : Promise.resolve(null),
+    // The request this one goes under: named above the form, its ref carried over.
+    parent ? getRequest(parent) : Promise.resolve(null),
   ]);
   const initialValues =
     assumptions?.ok && assumptions.data.text
@@ -63,16 +65,32 @@ export default async function NewRequestPage({
     (company) => company.id === session.active_company_id,
   );
 
-  if (!typesResult.ok) {
+  // Under a parent the server refuses, the form could only be filled in for nothing.
+  const refused = !typesResult.ok
+    ? typesResult.error
+    : parentResult && !parentResult.ok
+      ? parentResult.error
+      : null;
+  if (!typesResult.ok || refused) {
     return (
       <Alert
         type="error"
         showIcon
         title={messages.common.loadError}
-        description={typesResult.error.message}
+        description={refused?.message}
       />
     );
   }
+
+  const main = parentResult?.ok ? parentResult.data : null;
+  const mainName = main
+    ? (main.requestNo ?? messages.myWork.status.draft)
+    : null;
+  // A ref named in the link wins over the main request's.
+  const fromMain =
+    main?.refType && main.refId && !(ref_type && ref_id)
+      ? { type: main.refType, id: main.refId }
+      : undefined;
 
   /*
     A failed read is said out loud, not folded into an empty list.
@@ -119,6 +137,21 @@ export default async function NewRequestPage({
         )}
       </div>
 
+      {main && (
+        <Alert
+          className="mb-4!"
+          type="info"
+          showIcon
+          title={
+            <Link href={ROUTES.requestDetail(main.id)}>
+              {messages.requestForm.subRequestOf(
+                `${mainName} · ${main.requestType?.name ?? main.typeCode}`,
+              )}
+            </Link>
+          }
+        />
+      )}
+
       {blocked.length > 0 && (
         <Alert
           type="warning"
@@ -134,7 +167,12 @@ export default async function NewRequestPage({
         units={units.ok ? units.data : []}
         parentRequestId={parent ?? null}
         initialRef={
-        ref_type && ref_id ? { type: ref_type, id: ref_id } : undefined
+        ref_type && ref_id ? { type: ref_type, id: ref_id } : fromMain
+      }
+      refHint={
+        fromMain && mainName
+          ? messages.requestForm.refFromParent(mainName)
+          : undefined
       }
       initialTypeCode={type}
       initialValues={initialValues}

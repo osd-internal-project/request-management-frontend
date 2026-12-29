@@ -22,6 +22,7 @@ import { appApi } from "@/lib/api/client";
 import type { TaskWorkView } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.work;
 
@@ -225,15 +226,16 @@ export function TaskWork({ view }: { readonly view: TaskWorkView }) {
                 {update.files.map((id) => {
                   const file = fileOf.get(id);
                   return file ? (
-                    <a
-                      key={id}
-                      className="mr-3 inline-block text-xs"
-                      href={fileUrl(project.id, task.id, id)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <PaperClipOutlined /> {file.fileName}
-                    </a>
+                    <div key={id} className="mr-4 inline-block align-top text-xs">
+                      <a
+                        href={fileUrl(project.id, task.id, id)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <PaperClipOutlined /> {file.fileName}
+                      </a>
+                      <FileNo value={file.fileNo} />
+                    </div>
                   ) : null;
                 })}
               </div>

@@ -32,6 +32,7 @@ export type SolutionVersionStatus = "draft" | "locked" | "superseded";
 export interface SolutionFile {
   id: string;
   fileName: string;
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;
@@ -294,10 +295,12 @@ export interface PartnerQuote {
   requestId: string | null;
   lines: { lineIndex: number; productCode: string; unitPrice: number }[];
   fileName: string | null;
+  fileNo: string | null;
   sizeBytes: number | null;
 }
 
 export interface SolutionDetail {
+  runNo: string | null;
   id: string;
   companyId: string;
   opportunityId: string;
@@ -576,6 +579,7 @@ export interface PartnerContact {
 }
 
 export interface PartnerListItem {
+  run_no: string | null;
   code: string;
   name: string;
   taxId: string | null;
@@ -612,6 +616,7 @@ export interface PartnerDetail {
   can_manage: boolean;
   profile: {
     exists: boolean;
+    run_no: string | null;
     summary: string;
     brands: (PartnerBrand & { expiry: ExpiryState })[];
     certifications: (PartnerCertification & { expiry: ExpiryState })[];
@@ -623,6 +628,7 @@ export interface PartnerDetail {
     id: string;
     category: PartnerFileCategory;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
     uploadedBy: string;

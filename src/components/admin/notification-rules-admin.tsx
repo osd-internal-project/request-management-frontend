@@ -29,6 +29,7 @@ const MODULE_LABEL: Record<NotificationRuleRow["module"], string> = {
   finance: m.moduleFinance,
   pm: m.modulePm,
   kb: m.moduleKb,
+  request: m.moduleRequest,
 };
 
 /**

@@ -23,6 +23,7 @@ import type {
   SoftwareDocumentRow,
 } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.softwareDocs;
 
@@ -196,6 +197,7 @@ export function ProjectSoftwareDocsCard({
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
+                <FileNo value={doc.fileNo} />
               </div>
               {view.canWrite && (
                 <span>
@@ -214,6 +216,7 @@ export function ProjectSoftwareDocsCard({
                   {doc.mayRemove && (
                     <Popconfirm
                       title={m.removeConfirm}
+                      description={<FileLabel name={doc.fileName} value={doc.fileNo} />}
                       onConfirm={() =>
                         void call(`${base}/${doc.id}`, { method: "DELETE" })
                       }

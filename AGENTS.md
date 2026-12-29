@@ -61,6 +61,20 @@ the task. The frontend check before calling a change done is
 `npx tsc --noEmit` plus `yarn build` — unless the user chose to skip the build; that choice stands through the deploy, so never re-run it on my own (14 Dec 2026, build started on "deploy" after the user had said skip, disk 2.3 GB → 627 MB) — and every page that calls an endpoint
 you changed, not only the page you were asked about.
 
+## Branch names
+
+`<type>/<topic>` in lowercase English words joined by `-`; a ticket number goes last (`-cd298`). Use the same name in both repos for the same work.
+
+| Type | For | Lifetime |
+|---|---|---|
+| `main` | the main line | permanent |
+| `deploy/<env>` | what a server runs: `deploy/labs`, `deploy/uat`, `deploy/prod`, `deploy/cloudpond` | permanent, never deleted |
+| `feat/` `fix/` `refactor/` `chore/` `docs/` `ci/` | one piece of work | deleted on GitHub once merged into `main` |
+| `ai-team/` | created by the AI Team tooling, never by hand | that tooling's |
+| `archive/` | kept to look at, never worked on | kept |
+
+No other prefix (`ready/`, `backup/`, `uat/`, `task/`, `resolve/`, `version/`). A merge staged before a push happens on the target branch itself, not on a side branch left behind. On 28 Dec 2026 the env branches had three spellings (`deploy-osd-uat`, `deploys/labs`, `uat/iam-login`) and 55 merged branches sat on GitHub.
+
 ## Screens
 
 Screens are specified in §16 of
@@ -108,6 +122,11 @@ someone who cannot decide is the truthful answer. And hide the UI it feeds —
 a tab that can only ever read `· 0` looks like a page that failed to load.
 
 **A self-service screen (the user's own settings, e.g. linking LINE) sits behind login only, never a role permission** — the LINE card on `/pages/notifications` (`notification.read`) was unreachable for users without a role; it lives at avatar menu → `/pages/me/line` (20 Nov 2026).
+
+## เลขรัน (run number)
+- หน้าที่แสดงไฟล์ ต้องแสดงเลขด้วย `components/ui/file-no.tsx`
+- ชื่อกลุ่มเลขรันมาจาก API (`admin/run-numbers/catalog`) ห้ามเขียนรายชื่อซ้ำในหน้าจอ
+- ปุ่มลบไฟล์ ใส่ `FileLabel` (ไฟล์เดียวกัน) ใน `description` ของหน้าต่างยืนยัน
 
 ## Shell layout (antd `Layout`)
 

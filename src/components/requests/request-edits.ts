@@ -15,6 +15,11 @@ const WATCHED_STATUSES: Record<EditSide, readonly string[]> = {
   receiver: ["completed"],
 };
 
+/** Whether an answer carries the "แก้ไขแล้ว" tag: an approver looks for it too (29 ธ.ค. 2569). */
+const isTagged = (edit: RequestEditData) =>
+  edit.status === "pending_approval" ||
+  WATCHED_STATUSES[edit.side].includes(edit.status);
+
 export interface EditedEvent {
   readonly event: RequestEventRow;
   readonly edit: RequestEditData;
@@ -42,7 +47,19 @@ export function editDataOf(event: RequestEventRow): RequestEditData | null {
       : [],
     files_added: strings(data.files_added),
     files_removed: strings(data.files_removed),
+    approval_restarted: data.approval_restarted === true,
   };
+}
+
+/**
+ * The one person responsible for the work — `holderUserIdOf` on the backend.
+ * A receiver who handed it on is history, not a second holder.
+ */
+export function holderUserIdOf(request: {
+  receiverUserId?: string | null;
+  assigneeUserId?: string | null;
+}): string | null {
+  return request.assigneeUserId ?? request.receiverUserId ?? null;
 }
 
 /** Which side the viewer edits from, or null for someone who is neither. */
@@ -56,12 +73,7 @@ export function viewerSideOf(
 ): EditSide | null {
   if (!viewerId) return null;
   if (request.requesterId === viewerId) return "requester";
-  if (
-    request.receiverUserId === viewerId ||
-    request.assigneeUserId === viewerId
-  ) {
-    return "receiver";
-  }
+  if (holderUserIdOf(request) === viewerId) return "receiver";
   return null;
 }
 
@@ -120,9 +132,7 @@ export function originalValues(
   const firsts = new Map<string, FieldChange>();
   for (const event of events) {
     const edit = editDataOf(event);
-    if (!edit || edit.side !== side || !WATCHED_STATUSES[side].includes(edit.status)) {
-      continue;
-    }
+    if (!edit || edit.side !== side || !isTagged(edit)) continue;
     for (const change of edit.fields ?? []) {
       if (!firsts.has(change.field)) firsts.set(change.field, change);
     }

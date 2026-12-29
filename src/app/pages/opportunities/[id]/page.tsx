@@ -95,8 +95,10 @@ export default async function OpportunityDetailPage({
       : Promise.resolve(null),
     // CD-79 — same `crm.sales.read`.
     getNegotiations(id),
-    // CD-78 — same `crm.sales.read`.
-    getPhoneReservations(id),
+    // CD-78 — การ์ดเลขหมายที่จองมีสิทธิ์ของตัวเอง (22 ธ.ค. 2569); gate ก่อน fetch.
+    can(session, "crm.phonenumber.read")
+      ? getPhoneReservations(id)
+      : Promise.resolve(null),
     // CD-84 — same `crm.sales.read`; only a won deal has one.
     opportunityResult.data.stage === "won"
       ? getDealHandover(id)
@@ -118,8 +120,10 @@ export default async function OpportunityDetailPage({
       : Promise.resolve(null),
     // CD-199 — same `crm.sales.read`; cost and margin masked by the API.
     getDealMargin(id),
-    // why the sales workflow stopped — same `crm.sales.read`
-    getOpportunitySalesAutomation(id),
+    // why the sales workflow stopped — its own permission (23 ธ.ค. 2569); gate ก่อน fetch
+    can(session, "crm.salesautomation.read")
+      ? getOpportunitySalesAutomation(id)
+      : Promise.resolve(null),
   ]);
   const contractCode = opportunityResult.data.contractRequestTypeCode ?? null;
   const contractTypeName =
@@ -142,7 +146,7 @@ export default async function OpportunityDetailPage({
     <div className="flex flex-col gap-4">
       {/* why the sales workflow stopped (11 พ.ย. 2569) */}
       <SalesAutomationCard
-        status={automationResult.ok ? automationResult.data : null}
+        status={automationResult?.ok ? automationResult.data : null}
         target={{ kind: "opportunities", id: opportunityResult.data.id }}
         canStart={canManage}
       />
@@ -172,7 +176,7 @@ export default async function OpportunityDetailPage({
         }
         currentUserId={session?.user.id ?? null}
         negotiations={negotiationsResult.ok ? negotiationsResult.data : null}
-        phoneNumbers={phoneResult.ok ? phoneResult.data : null}
+        phoneNumbers={phoneResult?.ok ? phoneResult.data : null}
         handover={handoverResult?.ok ? handoverResult.data : null}
         handoverTeams={teamsResult?.ok ? teamsResult.data : []}
         openSaleOrderOnLoad={action === "sale-order"}

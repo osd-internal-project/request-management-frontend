@@ -29,6 +29,7 @@ import {
   HandoverHistory,
   HandoverStatusTag,
 } from "./handover-parts";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.handover;
 
@@ -140,6 +141,7 @@ export function HandoverInbox({
                   <Text type="secondary" className="text-xs">
                     {row.opportunity.title}
                   </Text>
+                  <RunNo value={row.runNo} />
                 </div>
               ) : (
                 "—"

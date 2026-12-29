@@ -25,20 +25,29 @@ import {
   fieldOrder,
   fieldWidthOf,
   isMultilineField,
-  missingRequiredSubRequests,
+  unraisedSubRequests,
 } from "@/lib/api/types";
 import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { PersonName } from "@/components/requests/person-name";
 import { RequestActions } from "@/components/requests/request-actions";
+import { RequestFailureProvider } from "@/components/requests/request-failure-context";
+import { offeredActions } from "@/components/requests/action-permissions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
 import { RequestTimeline } from "@/components/requests/request-timeline";
 import { RequestTreePanel } from "@/components/requests/request-tree";
-import { SubRequestChecklist } from "@/components/requests/sub-request-checklist";
 import { RequestStepper } from "@/components/requests/request-stepper";
 import { CurrentStepCard } from "@/components/requests/current-step-card";
 import { DueBadge } from "@/components/requests/due-badge";
+import { HandoverTag } from "@/components/requests/handover-tag";
+import {
+  dayText,
+  isNeededByRequired,
+  isSlaByNeededDate,
+  neededByOf,
+  withoutNeededBy,
+} from "@/components/requests/needed-by";
 import { ResponseClock, SeverityTag } from "@/components/requests/severity";
 import { can, getSession, type Session } from "@/lib/session";
 import {
@@ -76,11 +85,17 @@ import {
   pendingEdits,
   summarize,
   valueText,
+  holderUserIdOf,
   viewerSideOf,
 } from "@/components/requests/request-edits";
 
-/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569). */
-const REQUESTER_LIVE = ["submitted", "in_progress", "on_hold"];
+/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569; รออนุมัติ 29 ธ.ค. 2569). */
+const REQUESTER_LIVE = [
+  "submitted",
+  "in_progress",
+  "on_hold",
+  "pending_approval",
+];
 const FINISHED = ["approved", "rejected", "closed", "cancelled"];
 /** Comments stop once a request is over (14 ธ.ค. 2569). */
 const TERMINAL = ["rejected", "closed", "cancelled"];
@@ -298,21 +313,42 @@ export default async function RequestDetailPage({
     request.status === "draft" &&
     request.requesterId === viewerId &&
     !request.receiverUserId;
-  /*
-    17 ธ.ค. 2569 — the same list answers "who may this be handed to": a head's
-    transfer and the holder's assign both pick from the receiving team.
-  */
-  const handsOn = (request.available_actions ?? []).some(
-    (action) => action === "transfer" || action === "assign",
+  // 17 ธ.ค. 2569 — the same list answers who a head may transfer the work to.
+  const handsOn = (request.available_actions ?? []).includes("transfer");
+  // The holder's assign and the requester's choices pick from the whole company.
+  const picksAnyone = (request.available_actions ?? []).some(
+    (action) => action === "assign" || action === "change_receiver",
   );
   const queued =
     request.status === "submitted" &&
     !request.receiverUserId &&
     Boolean(request.receiverOrgUnitId);
   const [people, units] = await Promise.all([
-    needsReceiver || handsOn ? getAllDirectoryUsers() : null,
-    needsReceiver || handsOn || queued ? getOrgUnitShapes() : null,
+    needsReceiver || handsOn || picksAnyone ? getAllDirectoryUsers() : null,
+    needsReceiver || handsOn || queued || picksAnyone
+      ? getOrgUnitShapes()
+      : null,
   ]);
+  const directory = picksAnyone
+    ? {
+        units: units?.ok ? units.data : [],
+        people: (people?.ok ? people.data : []).map((person) => ({
+          id: person.id,
+          label: personPickLabel(person),
+          orgUnitId: person.orgUnitId,
+        })),
+      }
+    : null;
+  /*
+    The picker opens on the team the request is already with (user decision
+    23 ธ.ค. 2569). One sent to a person with no team named opens on that
+    person's own unit.
+  */
+  const holderId = holderUserIdOf(request);
+  const teamNow =
+    request.receiverOrgUnitId ??
+    directory?.people.find((person) => person.id === holderId)?.orgUnitId;
+  const pickerTeamId = directory?.units.find((unit) => unit.id === teamNow)?.id;
   const teamChoices =
     needsReceiver || handsOn
       ? (() => {
@@ -370,11 +406,14 @@ export default async function RequestDetailPage({
     request.requestType?.returnReasonCodes ??
     [];
 
+  // Handed on mid-work: nobody works on it until the new person accepts.
+  const awaitsAcceptance = Boolean(request.handoverAt);
+
   /** Only the person carrying the request fills it in, and only while open. */
   const showReceiverForm =
     request.status === "in_progress" &&
-    (request.assigneeUserId === viewerId ||
-      request.receiverUserId === viewerId);
+    !awaitsAcceptance &&
+    holderUserIdOf(request) === viewerId;
 
   // Snapshot only: the checklist is fixed at submit, and a draft has none yet.
   const checklist = request.typeSnapshot?.subRequestTypes ?? [];
@@ -392,7 +431,7 @@ export default async function RequestDetailPage({
   const isFlowV2 = flowMoves?.schema_version === 2;
   // v2: the step's holder acts on it; a requester step after the first is shown here too.
   const holdsStep = isFlowV2
-    ? flowMoves?.holder_user_id === viewerId
+    ? !awaitsAcceptance && flowMoves?.holder_user_id === viewerId
     : showReceiverForm;
   const showStepCard =
     ["in_progress", "pending_approval"].includes(request.status) ||
@@ -404,10 +443,6 @@ export default async function RequestDetailPage({
   const directChildren = tree.descendants.filter(
     (node) => node.parentRequestId === request.id,
   );
-  const missingSubRequests = missingRequiredSubRequests(
-    checklist,
-    directChildren,
-  ).length;
 
   const involved =
     request.requesterId === viewerId ||
@@ -424,6 +459,27 @@ export default async function RequestDetailPage({
   */
   const editRules = request.edit_rules;
   const viewerSide = viewerSideOf(request, viewerId);
+  // Who may split the work, and until when, is the server's answer alone.
+  const canAddChild = offeredActions(request.available_actions, session).has(
+    "create_child",
+  );
+  // The type's list and the current step's, one entry per type; a step counts
+  // only what was raised in it.
+  const suggested = canAddChild
+    ? [
+        ...new Map(
+          [
+            ...unraisedSubRequests(checklist, directChildren),
+            ...unraisedSubRequests(
+              showStepCard ? (flowMoves?.checklist ?? []) : [],
+              directChildren.filter(
+                (child) => child.parentStepCode === request.currentStepCode,
+              ),
+            ),
+          ].map((item) => [item.code, item]),
+        ).values(),
+      ]
+    : [];
   const unread = pendingEdits(events, viewerSide);
   const unreadSummary = unread.length ? summarize(unread) : null;
   const requesterOriginals = originalValues(events, "requester");
@@ -438,9 +494,21 @@ export default async function RequestDetailPage({
     editRules?.requester_can_edit ??
     (["draft", "returned"].includes(request.status) &&
       request.requesterId === viewerId);
-  const receiverCanEdit = editRules?.receiver_can_edit ?? false;
+  const receiverCanEdit =
+    !awaitsAcceptance && (editRules?.receiver_can_edit ?? false);
   const requesterLive =
     requesterCanEdit && REQUESTER_LIVE.includes(request.status);
+  // An approver is deciding on it: they are told, and asked again when needed.
+  const pendingHint =
+    request.status === "pending_approval"
+      ? editRules?.edit_restarts_approval
+        ? messages.requestDetail.edit.pendingRestartHint
+        : messages.requestDetail.edit.pendingHint
+      : undefined;
+  // While a step's work is checked, the card shows that step, not the check.
+  const judgedStep =
+    flowSteps.find((step) => step.code === editRules?.judged_step_code) ?? null;
+  const cardStep = judgedStep ?? currentFlowStep;
   const requesterRemovable = requesterCanEdit
     ? requesterFiles
         .filter(
@@ -482,6 +550,9 @@ export default async function RequestDetailPage({
     messages.chat.context.status(
       messages.myWork.status[request.status] ?? request.status,
     ),
+    awaitsAcceptance && request.assignee
+      ? messages.myWork.awaitingAcceptance(request.assignee.displayName)
+      : null,
     currentStep
       ? messages.chat.context.currentStep(
           currentStep.stepNo,
@@ -501,6 +572,7 @@ export default async function RequestDetailPage({
   ];
 
   return (
+    <RequestFailureProvider>
     <div className="space-y-4">
       <ChatRecordContext
         context={{
@@ -535,11 +607,18 @@ export default async function RequestDetailPage({
           // how a request gets completed with the form still blank.
           hasReceiverForm: Boolean(receiverSchema),
           returnReasons,
-          missingSubRequests,
           flowMoves,
           stepNames,
           receiverChoices,
           handOnChoices,
+          directory,
+          // On a v2 step of the requester's own, nobody's work is being handed on.
+          holderUserId: ["submitted", "returned", "in_progress", "on_hold"].includes(
+            request.status,
+          )
+            ? holderUserIdOf(request)
+            : null,
+          pickerTeamId,
           unreadEdits: viewerSide === "receiver" ? unread.length : 0,
         }}
         session={session}
@@ -593,15 +672,6 @@ export default async function RequestDetailPage({
         />
       )}
 
-      {checklist.length > 0 && (
-        <SubRequestChecklist
-          requestId={request.id}
-          items={checklist}
-          childRequests={directChildren}
-          canCreate={showReceiverForm}
-        />
-      )}
-
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Title level={4} className="mb-0!">
           {request.requestNo ?? messages.myWork.status.draft} ·{" "}
@@ -619,6 +689,7 @@ export default async function RequestDetailPage({
           <Tag color={STATUS_COLOR[request.status]}>
             {messages.myWork.status[request.status] ?? request.status}
           </Tag>
+          <HandoverTag row={request} />
           {/*
             §16 หน้าที่ 4 puts `เกินกำหนด 3 ชม.` in this header. The same
             component the list column uses, so the row a reader clicked and the
@@ -696,21 +767,18 @@ export default async function RequestDetailPage({
       */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <div className="flex flex-col gap-2 max-lg:contents [&>*]:max-lg:order-4">
-          {currentFlowStep && flowMoves && showStepCard && (
+          {cardStep && flowMoves && showStepCard && (
             <div className="max-lg:order-1!">
               <CurrentStepCard
                 requestId={request.id}
-                stepName={currentFlowStep.name}
-                formSchema={currentFlowStep.formSchema}
-                initial={request.stepFormData?.[currentFlowStep.code] ?? {}}
-                checklist={flowMoves.checklist}
-                childRequests={directChildren.filter(
-                  (child) => child.parentStepCode === currentFlowStep.code,
-                )}
-                requiresApproval={flowMoves.requires_approval}
-                isLast={flowMoves.is_last}
-                canEdit={holdsStep}
-                requiredDocs={currentFlowStep.requiredDocs}
+                stepName={cardStep.name}
+                formSchema={cardStep.formSchema}
+                initial={request.stepFormData?.[cardStep.code] ?? {}}
+                requiresApproval={!judgedStep && flowMoves.requires_approval}
+                isLast={!judgedStep && flowMoves.is_last}
+                canEdit={judgedStep ? receiverCanEdit : holdsStep}
+                hint={judgedStep ? pendingHint : undefined}
+                requiredDocs={cardStep.requiredDocs}
                 attachments={attachments}
               />
             </div>
@@ -743,10 +811,22 @@ export default async function RequestDetailPage({
                     lockedFields={editRules?.locked_fields ?? {}}
                     updatedAt={request.updatedAt}
                     hint={
-                      requesterLive
+                      pendingHint ??
+                      (requesterLive
                         ? messages.requestDetail.edit.requestLiveHint
-                        : messages.requestDetail.edit.requestDraftHint
+                        : messages.requestDetail.edit.requestDraftHint)
                     }
+                    neededBy={{
+                      value: neededByOf(request),
+                      required: isNeededByRequired(
+                        request.requestType.formSchema,
+                      ),
+                      // One sent before the 28 ธ.ค. 2569 rules keeps the SLA it had.
+                      setsDeadline:
+                        isSlaByNeededDate(request.requestType) &&
+                        (!request.requestNo || Boolean(request.slaRules)),
+                      editable: !requesterLive,
+                    }}
                   />
                 ) : requesterLock ? (
                   <Text type="secondary" className="text-xs">
@@ -787,6 +867,7 @@ export default async function RequestDetailPage({
                       attachedCodes={attachments
                         .map((entry) => entry.docCode)
                         .filter((code): code is string => Boolean(code))}
+                      replaceable={request.status === "pending_approval"}
                     />
                   )}
                 </div>
@@ -808,7 +889,8 @@ export default async function RequestDetailPage({
                 size="small"
                 extra={
                   receiverCanEdit &&
-                  request.status === "completed" &&
+                  (request.status === "completed" ||
+                    (request.status === "pending_approval" && !judgedStep)) &&
                   receiverSchema &&
                   !isFlowV2 ? (
                     <RequestEditButton
@@ -818,7 +900,9 @@ export default async function RequestDetailPage({
                       values={request.receiverFormData ?? {}}
                       lockedFields={{}}
                       updatedAt={request.updatedAt}
-                      hint={messages.requestDetail.edit.workLiveHint}
+                      hint={
+                        pendingHint ?? messages.requestDetail.edit.workLiveHint
+                      }
                     />
                   ) : receiverLock ? (
                     <Text type="secondary" className="text-xs">
@@ -865,7 +949,6 @@ export default async function RequestDetailPage({
                   requestId={request.id}
                   schema={receiverSchema}
                   initial={request.receiverFormData ?? {}}
-                  blocked={missingSubRequests > 0}
                   updatedAt={request.updatedAt}
                   unreadEdits={viewerSide === "receiver" ? unread.length : 0}
                 />
@@ -873,7 +956,11 @@ export default async function RequestDetailPage({
           </div>
           <div>
             <Card title={messages.requestDetail.treeTitle} size="small">
-              <RequestTreePanel requestId={request.id} tree={tree} />
+              <RequestTreePanel
+                requestId={request.id}
+                tree={tree}
+                suggested={suggested}
+              />
             </Card>
           </div>
           <div>
@@ -988,6 +1075,7 @@ export default async function RequestDetailPage({
       {/* Room for the action bar pinned to the bottom on phones. */}
       <div className="h-24 md:hidden" aria-hidden />
     </div>
+    </RequestFailureProvider>
   );
 }
 
@@ -1276,8 +1364,14 @@ function RequestFacts({
   withheldSet: ReadonlySet<string> | null;
   originals?: ReadonlyMap<string, FieldChange>;
 }) {
-  const properties = request.requestType?.formSchema?.properties ?? {};
+  const properties = withoutNeededBy(
+    request.requestType?.formSchema?.properties ?? {},
+  );
   const formData = request.formData ?? {};
+  const neededBy = neededByOf(request);
+  // Edits made while the date was still an answer in the type's form.
+  const neededByOriginal =
+    originals?.get("needed_by_date") ?? originals?.get("needed_by");
 
   return (
     <div className={FIELD_GRID}>
@@ -1305,6 +1399,21 @@ function RequestFacts({
           {request.refId ? `${request.refType ?? "ref"} ${request.refId}` : "—"}
         </p>
       </div>
+      <div className={FIELD_SPAN.third}>
+        <p className="text-sm font-medium text-gray-500">
+          {messages.requestForm.neededBy}
+          {neededByOriginal && <EditedTag original={neededByOriginal} />}
+        </p>
+        <p className="text-sm">{neededBy ? dayText(neededBy) : "—"}</p>
+      </div>
+      {request.status === "on_hold" && request.holdUntil && (
+        <div className={FIELD_SPAN.third}>
+          <p className="text-sm font-medium text-gray-500">
+            {messages.requestDetail.followUpDate}
+          </p>
+          <p className="text-sm">{dayText(request.holdUntil)}</p>
+        </div>
+      )}
       {/*
         Only on a cancelled request, because REQ-05 requires the reason and
         nothing else on this page carried it — a cancelled request explained

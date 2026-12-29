@@ -47,7 +47,7 @@ const LEVELS = ORG_UNIT_LEVELS;
  * less than the API accepts — never more.
  */
 export const SCOPE_PERMISSIONS = [
-  "request.complete",
+  "request.work",
   "request.hold",
   "request.return",
   "request.cancel.any",

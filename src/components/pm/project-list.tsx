@@ -98,7 +98,7 @@ export function ProjectList({
                 <Link href={ROUTES.projectDetail(row.id)}>{row.projectNo}</Link>
                 <Text className="block text-xs">{row.name}</Text>
                 <Text type="secondary" className="block text-xs">
-                  {row.contract.contractNo}
+                  {row.contract?.contractNo}
                 </Text>
               </div>
             ),
@@ -108,9 +108,9 @@ export function ProjectList({
             key: "party",
             width: 200,
             render: (_: unknown, row) =>
-              row.contract.customer
-                ? `${row.contract.customer.customerCode} · ${row.contract.customer.nameTh}`
-                : (row.contract.counterpartyName ?? "—"),
+              row.customer
+                ? `${row.customer.customerCode} · ${row.customer.nameTh}`
+                : (row.contract?.counterpartyName ?? "—"),
           },
           {
             title: m.columns.manager,

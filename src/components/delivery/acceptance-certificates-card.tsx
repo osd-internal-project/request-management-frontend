@@ -21,6 +21,7 @@ import { FilePdfOutlined, UploadOutlined } from "@ant-design/icons";
 import Text from "antd/es/typography/Text";
 import { appApi } from "@/lib/api/client";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.delivery.certificates;
 const e = messages.esign.contract;
@@ -32,6 +33,7 @@ interface Certificate {
   source: "esign" | "paper";
   envelopeId: string | null;
   signedName: string | null;
+  signedFileNo: string | null;
   signedAt: string | null;
   paperReason: string | null;
 }
@@ -43,6 +45,7 @@ interface Round {
   result: "accepted" | "conditional";
   decidedOn: string | null;
   uploadedCertificate: string | null;
+  uploadedCertificateFileNo: string | null;
   certificate: Certificate | null;
 }
 
@@ -258,13 +261,16 @@ export function AcceptanceCertificatesCard({
                       </Text>
                     </Space>
                     {row.certificate.status === "signed" ? (
-                      <a
-                        href={`/api/app/${base}/${row.acceptanceId}/signed`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <FilePdfOutlined /> {m.signedFile}
-                      </a>
+                      <>
+                        <a
+                          href={`/api/app/${base}/${row.acceptanceId}/signed`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <FilePdfOutlined /> {m.signedFile}
+                        </a>
+                        <FileNo value={row.certificate.signedFileNo} />
+                      </>
                     ) : row.certificate.status === "draft" ? (
                       <a
                         href={`/api/app/${base}/${row.acceptanceId}/draft`}
@@ -542,9 +548,12 @@ export function AcceptanceCertificatesCard({
               onChange={(ev) => setPaper({ ...paper, reason: ev.target.value })}
             />
             {paper.round.uploadedCertificate && !paper.file ? (
-              <Text type="secondary" className="block text-xs">
-                {m.useUploaded.replace("{f}", paper.round.uploadedCertificate)}
-              </Text>
+              <div>
+                <Text type="secondary" className="block text-xs">
+                  {m.useUploaded.replace("{f}", paper.round.uploadedCertificate)}
+                </Text>
+                <FileNo value={paper.round.uploadedCertificateFileNo} />
+              </div>
             ) : null}
             <Upload
               maxCount={1}

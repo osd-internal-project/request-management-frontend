@@ -16,6 +16,7 @@ import {
   type TimesheetRow,
   type TimesheetWeek as Week,
 } from "./timesheet-types";
+import { RunNo } from "@/components/ui/run-no";
 
 const m = messages.hr.timesheet;
 
@@ -134,6 +135,7 @@ export function TimesheetWeek({ today }: { today: string }) {
             {week
               ? `${dayLabel(week.days[0])} – ${dayLabel(week.days[6])}`
               : m.loading}
+            <RunNo value={week?.runNo} />
           </span>
           <Button
             size="small"

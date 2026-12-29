@@ -11,6 +11,7 @@ import {
 import type { RequestEditData, RequestEventRow } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { nameWithEmployeeId } from "@/lib/person-label";
+import { dayText } from "@/components/requests/needed-by";
 import { editDataOf, valueText } from "@/components/requests/request-edits";
 
 /** Thai date + time as §16 prints it: `23 ส.ค. 16:40 น.` */
@@ -50,8 +51,10 @@ function toneOf(type: string): Tone {
   if (
     type.includes("reject") ||
     type.includes("return") ||
+    type.includes("reopened") ||
     type.includes("cancel") ||
     type.includes("held") ||
+    type.includes("DECLINED") ||
     type.includes("deny")
   ) {
     return "red";
@@ -60,7 +63,8 @@ function toneOf(type: string): Tone {
     type.includes("approve") ||
     type.includes("completed") ||
     type.includes("closed") ||
-    type.includes("accepted")
+    type.includes("accepted") ||
+    type.includes("ACCEPTED")
   ) {
     return "green";
   }
@@ -130,7 +134,14 @@ export function RequestTimeline({
         const title =
           stepName && event.type.startsWith("request.step")
             ? messages.requestDetail.eventWithStep(label, stepName)
-            : label;
+            : event.moved && (event.moved.to || event.moved.from)
+              ? messages.requestDetail.eventMoved(
+                  label,
+                  event.moved.from?.displayName ?? null,
+                  event.moved.to?.displayName ??
+                    messages.requestDetail.eventTeamQueue,
+                )
+              : label;
         const fromStatus =
           event.fromStatus &&
           (messages.myWork.status[event.fromStatus] ?? event.fromStatus);
@@ -139,6 +150,10 @@ export function RequestTimeline({
           (messages.myWork.status[event.toStatus] ?? event.toStatus);
         const tone = toneOf(event.type);
         const reason = reasonOf(event);
+        const followUp =
+          typeof event.data?.follow_up_date === "string"
+            ? event.data.follow_up_date
+            : null;
         const isLast = index === events.length - 1;
 
         return (
@@ -190,6 +205,27 @@ export function RequestTimeline({
                   </>
                 )}
               </div>
+
+              {event.moved?.team && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.eventTeamMoved(
+                    event.moved.team.from,
+                    event.moved.team.to,
+                  )}
+                </div>
+              )}
+
+              {followUp && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.followUpDate} {dayText(followUp)}
+                </div>
+              )}
+
+              {edit?.approval_restarted && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.edit.approvalRestarted}
+                </div>
+              )}
 
               {edit && <EditDiff edit={edit} />}
 

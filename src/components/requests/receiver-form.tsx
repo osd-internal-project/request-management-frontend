@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Tooltip } from "antd";
+import { Alert, App, Button, Card } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import { completeRequest, saveReceiverForm } from "@/lib/api/client-requests";
-import { failureText } from "@/lib/api/client";
 import { FIELD_GRID } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
+import { fieldOf } from "@/components/requests/field-errors";
+import { useFieldErrors } from "@/components/requests/use-field-errors";
+import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import { fieldOrder, type FormSchema } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 
@@ -32,7 +34,6 @@ export function ReceiverForm({
   requestId,
   schema,
   initial,
-  blocked = false,
   updatedAt,
   unreadEdits = 0,
 }: {
@@ -40,20 +41,22 @@ export function ReceiverForm({
   readonly schema: FormSchema;
   /** Whatever was already saved — a completion can be attempted twice. */
   readonly initial: Record<string, unknown>;
-  /** A required sub request is still missing; the server would refuse. */
-  readonly blocked?: boolean;
   /** For "บันทึกร่าง": a save over someone else's answers `REQ_STALE`. */
   readonly updatedAt?: string;
   /** The requester's edits this receiver has not acknowledged; asked about before finishing. */
   readonly unreadEdits?: number;
 }) {
   // antd's `message` from context, so it inherits the app theme.
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const checkSubRequests = useSubRequestCheck();
   const [saving, setSaving] = useState(false);
   const router = useRouter();
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [problems, fieldsRoot] = useFieldErrors(
+    (key) => fieldOf(key) in (schema.properties ?? {}),
+  );
 
   const required = new Set(schema.required ?? []);
 
@@ -66,39 +69,32 @@ export function ReceiverForm({
   /** A draft: kept without finishing, completeness checked only by "ทำเสร็จแล้ว". */
   async function saveDraft() {
     setSaving(true);
-    setError(null);
+    problems.clear();
     const result = await saveReceiverForm(requestId, values, updatedAt);
     setSaving(false);
     if (!result.ok) {
-      setError(
-        result.code === "REQ_STALE"
-          ? messages.requestDetail.edit.stale
-          : failureText(result),
-      );
+      if (result.code === "REQ_STALE") setStale(true);
+      else problems.show(result);
       return;
     }
     void message.success(messages.requestDetail.edit.draftSaved);
     router.refresh();
   }
 
-  function finish() {
-    if (!unreadEdits) {
-      void submit();
-      return;
-    }
-    const m = messages.requestDetail.edit;
-    void modal.confirm({
-      title: m.confirmCompleteTitle,
-      content: m.confirmCompleteBody(unreadEdits),
-      okText: m.confirmCompleteOk,
-      cancelText: m.close,
-      onOk: () => submit(),
+  async function finish() {
+    setBusy(true);
+    problems.clear();
+    await checkSubRequests({
+      requestId,
+      title: messages.requestDetail.complete,
+      unreadEdits,
+      onOk: submit,
     });
+    setBusy(false);
   }
 
   async function submit() {
     setBusy(true);
-    setError(null);
 
     const result = await completeRequest(requestId, values);
 
@@ -106,7 +102,7 @@ export function ReceiverForm({
 
     if (!result.ok) {
       // The backend names every missing field at once, in `details`.
-      setError(failureText(result));
+      problems.show(result);
       return;
     }
 
@@ -116,8 +112,25 @@ export function ReceiverForm({
 
   return (
     <Card title={messages.requestDetail.receiverFormTitle} size="small">
-      <div className="space-y-4">
-        {error && <Alert type="error" showIcon title={error} />}
+      <div className="space-y-4" ref={fieldsRoot}>
+        {stale && (
+          <Alert
+            type="error"
+            showIcon
+            title={messages.requestDetail.edit.stale}
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  setStale(false);
+                  router.refresh();
+                }}
+              >
+                {messages.requestDetail.edit.staleReload}
+              </Button>
+            }
+          />
+        )}
 
         <Paragraph type="secondary" className="mb-0! text-xs">
           {messages.requestDetail.receiverFormHint}
@@ -131,27 +144,18 @@ export function ReceiverForm({
               property={property}
               required={required.has(name)}
               value={values[name]}
-              onChange={(next) =>
-                setValues((current) => ({ ...current, [name]: next }))
-              }
+              errors={problems.errors}
+              onChange={(next) => {
+                setValues((current) => ({ ...current, [name]: next }));
+                problems.clearField(name);
+              }}
             />
           ))}
         </div>
 
-        <Tooltip
-          title={
-            blocked ? messages.requestDetail.completeBlockedBySubRequests : null
-          }
-        >
-          <Button
-            type="primary"
-            loading={busy}
-            disabled={blocked}
-            onClick={finish}
-          >
-            {messages.requestDetail.complete}
-          </Button>
-        </Tooltip>
+        <Button type="primary" loading={busy} onClick={() => void finish()}>
+          {messages.requestDetail.complete}
+        </Button>
         <Button
           className="ml-2"
           loading={saving}

@@ -37,6 +37,8 @@ import {
   type ContentStatus,
 } from "@/lib/api/content";
 import { messages } from "@/lib/messages";
+import { RunNo } from "@/components/ui/run-no";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.content;
 
@@ -356,6 +358,7 @@ export function ContentCalendar({
                 render: (value: string, row) => (
                   <div>
                     <div>{value}</div>
+                    <RunNo value={row.run_no} />
                     {row.campaign && (
                       <Text type="secondary" className="text-xs">
                         {row.campaign.name}
@@ -422,6 +425,7 @@ export function ContentCalendar({
       >
         {draft && (
           <div className="space-y-3">
+            <RunNo value={item?.run_no} />
             <label className="block">
               <Text className="text-xs">{m.fields.title}</Text>
               <Input
@@ -549,18 +553,22 @@ export function ContentCalendar({
                   {item.files.map((file) => (
                     <div
                       key={file.id}
-                      className="flex items-center gap-2 text-sm"
+                      className="flex items-start gap-2 text-sm"
                     >
-                      <a
-                        href={`/api/app/macom/content/${item.id}/files/${file.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <PaperClipOutlined /> {file.file_name}
-                      </a>
+                      <div>
+                        <a
+                          href={`/api/app/macom/content/${item.id}/files/${file.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <PaperClipOutlined /> {file.file_name}
+                        </a>
+                        <FileNo value={file.file_no} />
+                      </div>
                       {editable && (
                         <Popconfirm
                           title={m.removeFile}
+                          description={<FileLabel name={file.file_name} value={file.file_no} />}
                           onConfirm={() =>
                             void call(
                               `macom/content/${item.id}/files/${file.id}`,

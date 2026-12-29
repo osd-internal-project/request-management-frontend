@@ -38,6 +38,7 @@ import { CustomerVersionsTab } from "@/components/crm/customers/customer-version
 import { AssetRegister } from "@/components/service/asset-register";
 import { Entitlements } from "@/components/service/entitlements";
 import { formatAmount } from "@/components/crm/opportunities/opportunity-list";
+import { OpportunityStageTag } from "@/components/crm/opportunities/opportunity-stages";
 import { QuotationStatusTags } from "@/components/crm/quotations/quotation-list";
 import { SearchSelect } from "@/components/ui/search-select";
 import {
@@ -46,6 +47,7 @@ import {
 } from "@/components/crm/sale-orders/sale-order-parts";
 import { appApi } from "@/lib/api/client";
 import { CustomerApprovalBanner } from "@/components/crm/customers/customer-approval-banner";
+import { HandoverTag } from "@/components/requests/handover-tag";
 import { messages } from "@/lib/messages";
 import type { CustomerTabKey } from "@/lib/customer-tabs";
 import { ROUTES } from "@/lib/routes";
@@ -1340,7 +1342,7 @@ function CustomerOpportunitiesTab({ rows }: { rows: OpportunityRow[] }) {
           dataIndex: "stage",
           width: 110,
           render: (stage: string) => (
-            <Tag color={ms.stageColor[stage]}>{ms.stage[stage] ?? stage}</Tag>
+            <OpportunityStageTag stage={stage} />
           ),
         },
         {
@@ -1544,8 +1546,11 @@ function RelatedRequestsTab({ rows }: { rows: RequestRow[] }) {
           title: m.detail.requestColumns.status,
           dataIndex: "status",
           width: 140,
-          render: (status: string) => (
-            <Tag>{messages.myWork.status[status] ?? status}</Tag>
+          render: (status: string, row) => (
+            <>
+              <Tag>{messages.myWork.status[status] ?? status}</Tag>
+              <HandoverTag row={row} />
+            </>
           ),
         },
         {

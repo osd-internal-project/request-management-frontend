@@ -8,13 +8,29 @@ import {
   closeRequest,
   completeRequest,
   decideCase,
+  declineRequest,
   getReturnReasons,
+  getSubRequestSummary,
   receiveRequest,
+  reopenRequest,
   resumeRequest,
   returnRequest,
 } from "@/lib/api/client-requests";
 import { ReasonDialog, type ReasonAction } from "@/components/requests/reason-dialog";
-import type { CodedLabel, RequestRow } from "@/lib/api/types";
+import {
+  NO_ERRORS,
+  problemsOf,
+  toastOf,
+  type Failure,
+  type FieldErrors,
+} from "@/components/requests/field-errors";
+import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
+import type {
+  CodedLabel,
+  RequestRow,
+  SubRequestChoice,
+  SubRequestSummary,
+} from "@/lib/api/types";
 import type { Session } from "@/lib/session-shape";
 import { offeredActions } from "@/components/requests/action-permissions";
 import { messages } from "@/lib/messages";
@@ -29,6 +45,7 @@ import { messages } from "@/lib/messages";
  */
 const ROW_ACTIONS = [
   "receive",
+  "decline",
   "complete",
   "resume",
   "approve",
@@ -36,6 +53,7 @@ const ROW_ACTIONS = [
   "send_back",
   "return",
   "close",
+  "reopen",
   "cancel",
 ] as const;
 
@@ -43,6 +61,7 @@ type RowAction = (typeof ROW_ACTIONS)[number];
 
 const LABEL_FOR: Record<RowAction, string> = {
   receive: messages.requestDetail.receive,
+  decline: messages.requestDetail.decline,
   complete: messages.requestDetail.complete,
   resume: messages.requestDetail.resume,
   approve: messages.requestDetail.approve,
@@ -50,11 +69,12 @@ const LABEL_FOR: Record<RowAction, string> = {
   send_back: messages.requestDetail.returnToRequester,
   return: messages.requestDetail.returnToRequester,
   close: messages.requestDetail.close,
+  reopen: messages.requestDetail.reopen,
   cancel: messages.requestDetail.cancel,
 };
 
 /** The moves that go straight through; everything else asks for a reason. */
-const IMMEDIATE: ReadonlySet<RowAction> = new Set(["receive", "complete", "resume"]);
+const IMMEDIATE: ReadonlySet<RowAction> = new Set(["receive", "resume"]);
 
 /**
  * The action buttons on one row of งานค้างของฉัน / งานทั้งหมด.
@@ -81,6 +101,10 @@ export function RequestRowActions({
   const [busy, setBusy] = useState<RowAction | null>(null);
   const [asking, setAsking] = useState<RowAction | null>(null);
   const [reasons, setReasons] = useState<readonly CodedLabel[]>([]);
+  const [subRequests, setSubRequests] = useState<SubRequestSummary | null>(null);
+  /** What the server refused in the reason dialog that is open. */
+  const [askErrors, setAskErrors] = useState<FieldErrors>(NO_ERRORS);
+  const checkSubRequests = useSubRequestCheck();
 
   const allowed = offeredActions(row.available_actions, session);
   const offered = ROW_ACTIONS.filter((action) => allowed.has(action));
@@ -91,26 +115,47 @@ export function RequestRowActions({
 
   async function run(
     action: RowAction,
-    call: () => Promise<{ ok: boolean; message?: string }>,
+    call: () => Promise<{ ok: boolean } & Failure>,
+    done: () => string = () => messages.requestDetail.actionDone,
   ) {
     setBusy(action);
+    setAskErrors(NO_ERRORS);
     const result = await call();
     setBusy(null);
 
     if (!result.ok) {
-      void message.error(result.message ?? messages.common.loadError);
+      // A row has no form: whatever is not the dialog's own is named in the message.
+      const problems = problemsOf(result);
+      const errors = Object.fromEntries(
+        problems
+          .filter((one) => DIALOG_FIELDS.includes(one.key))
+          .map((one) => [one.key, one.text]),
+      );
+      setAskErrors(errors);
+      void message.error({
+        content: toastOf(result, problems, (key) => key in errors),
+        duration: 8,
+      });
+      if (result.code === "APV_VERSION_STALE") router.refresh();
       return false;
     }
 
-    void message.success(messages.requestDetail.actionDone);
+    void message.success(done());
     router.refresh();
     return true;
   }
 
-  function perform(action: RowAction, note: string, reasonCode?: string) {
+  function perform(
+    action: RowAction,
+    note: string,
+    reasonCode?: string,
+    subChoice?: SubRequestChoice,
+  ) {
     switch (action) {
       case "receive":
         return run(action, () => receiveRequest(row.id));
+      case "decline":
+        return run(action, () => declineRequest(row.id, { reason: note }));
       case "complete":
         return run(action, () => completeRequest(row.id));
       case "resume":
@@ -137,17 +182,65 @@ export function RequestRowActions({
         );
       case "close":
         return run(action, () => closeRequest(row.id, note || undefined));
+      case "reopen":
+        return run(action, () => reopenRequest(row.id, { reason: note }));
       case "cancel":
-        return run(action, () => cancelRequest(row.id, { reason: note }));
+        return cancel(note, subChoice);
     }
+  }
+
+  /** Says how many sub-requests went along, and how many stayed. */
+  function cancel(reason: string, choice?: SubRequestChoice) {
+    let done: string = messages.requestDetail.actionDone;
+    return run(
+      "cancel",
+      async () => {
+        const result = await cancelRequest(row.id, { reason, sub_requests: choice });
+        if (result.ok && choice === "cancel") {
+          const { cancelled, skipped } = result.data.sub_requests;
+          done = messages.requestDetail.subRequests.cancelledWith(
+            cancelled.length,
+            skipped.length,
+          );
+        }
+        return result;
+      },
+      () => done,
+    );
+  }
+
+  /** `complete` asks for nothing, but says what it leaves open. */
+  async function complete() {
+    setBusy("complete");
+    await checkSubRequests({
+      requestId: row.id,
+      title: messages.requestDetail.complete,
+      onOk: () => perform("complete", ""),
+    });
+    setBusy(null);
   }
 
   /**
    * Opens the reason dialog. `return` first fetches the type's bounce causes —
    * a row does not carry them — so the picker shows when the type has a list
-   * and stays hidden (remark only) when it does not.
+   * and stays hidden (remark only) when it does not. `cancel` and `close` first
+   * read what is open underneath; without it `cancel` cannot ask its question.
    */
   async function ask(action: RowAction) {
+    if (action === "cancel" || action === "close") {
+      setBusy(action);
+      const summary = await getSubRequestSummary(row.id);
+      setBusy(null);
+
+      if (!summary.ok && action === "cancel") {
+        void message.error(messages.requestDetail.subRequests.cancelLoadFailed);
+        return;
+      }
+      setSubRequests(summary.ok ? summary.data : null);
+      setAsking(action);
+      return;
+    }
+
     if (action !== "return") {
       setAsking(action);
       return;
@@ -185,7 +278,9 @@ export function RequestRowActions({
             onClick={() =>
               IMMEDIATE.has(action)
                 ? void perform(action, "")
-                : void ask(action)
+                : action === "complete"
+                  ? void complete()
+                  : void ask(action)
             }
           >
             {LABEL_FOR[action]}
@@ -198,12 +293,17 @@ export function RequestRowActions({
         busy={busy !== null}
         reasons={reasons}
         returnToRequester={asking === "return"}
-        onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode) => {
+        subRequests={subRequests}
+        errors={askErrors}
+        onCancel={() => {
+          setAsking(null);
+          setAskErrors(NO_ERRORS);
+        }}
+        onConfirm={async (note, reasonCode, subChoice) => {
           const action = asking;
           if (!action) return false;
 
-          const ok = await perform(action, note, reasonCode);
+          const ok = await perform(action, note, reasonCode, subChoice);
           if (ok) setAsking(null);
           return ok;
         }}
@@ -212,12 +312,17 @@ export function RequestRowActions({
   );
 }
 
+/** The reason dialog's inputs, as the backend names them. */
+const DIALOG_FIELDS = ["note", "reason", "reason_code", "follow_up_date"];
+
 /** The dialog knows one `return`; the row distinguishes two. */
 const DIALOG_ACTION: Partial<Record<RowAction, ReasonAction>> = {
+  decline: "decline",
   approve: "approve",
   reject: "reject",
   send_back: "return",
   return: "return",
   close: "close",
+  reopen: "reopen",
   cancel: "cancel",
 };

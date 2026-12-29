@@ -70,6 +70,8 @@ export interface DisbursementFile {
   id: string;
   kind: DisbursementFileKind;
   fileName: string;
+  /** `null` = แนบก่อนตั้งรูปแบบเลขไฟล์ */
+  fileNo: string | null;
   mimeType: string;
   sizeBytes: number;
   uploadedBy: string;

@@ -25,6 +25,7 @@ import { appApi } from "@/lib/api/client";
 import type { LessonView, ProjectCloseoutView } from "@/lib/api/projects";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
+import { FileLabel, FileNo } from "@/components/ui/file-no";
 
 const m = messages.projects.closeout;
 
@@ -243,6 +244,7 @@ export function ProjectCloseoutCard({
                   key={doc.id}
                   href={fileHref(doc.id)}
                   name={doc.fileName}
+                  fileNo={doc.fileNo}
                   by={doc.uploadedByName}
                   at={doc.uploadedAt}
                   canRemove={view.canEdit}
@@ -264,6 +266,7 @@ export function ProjectCloseoutCard({
             <DocumentLine
               href={fileHref(doc.id)}
               name={doc.fileName}
+              fileNo={doc.fileNo}
               by={doc.uploadedByName}
               at={doc.uploadedAt}
               canRemove={view.canEdit}
@@ -539,6 +542,7 @@ export function ProjectCloseoutCard({
 function DocumentLine({
   href,
   name,
+  fileNo,
   by,
   at,
   canRemove,
@@ -546,6 +550,7 @@ function DocumentLine({
 }: {
   readonly href: string;
   readonly name: string;
+  readonly fileNo: string | null;
   readonly by: string | null;
   readonly at: string;
   readonly canRemove: boolean;
@@ -560,12 +565,17 @@ function DocumentLine({
         {by ?? ""} · {dayjs(at).format("D MMM YY")}
       </Text>
       {canRemove && (
-        <Popconfirm title={m.removeDocument} onConfirm={onRemove}>
+        <Popconfirm
+          title={m.removeDocument}
+          description={<FileLabel name={name} value={fileNo} />}
+          onConfirm={onRemove}
+        >
           <Button size="small" type="link" danger>
             {m.remove}
           </Button>
         </Popconfirm>
       )}
+      <FileNo value={fileNo} />
     </div>
   );
 }

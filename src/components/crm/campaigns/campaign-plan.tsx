@@ -25,6 +25,7 @@ import Text from "antd/es/typography/Text";
 import { appApi } from "@/lib/api/client";
 import type { CampaignPlan, CampaignRow } from "@/lib/api/campaigns";
 import { messages } from "@/lib/messages";
+import { FileNo } from "@/components/ui/file-no";
 
 const m = messages.campaigns.planDrawer;
 
@@ -490,13 +491,16 @@ export function CampaignPlanDrawer({
                   render: (_: unknown, row) => (
                     <span className="flex flex-wrap items-center gap-2 text-xs">
                       {row.receipt_name && (
-                        <a
-                          href={`/api/app/macom/campaign-spends/${row.id}/receipt`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <PaperClipOutlined /> {row.receipt_name}
-                        </a>
+                        <span>
+                          <a
+                            href={`/api/app/macom/campaign-spends/${row.id}/receipt`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <PaperClipOutlined /> {row.receipt_name}
+                          </a>
+                          <FileNo value={row.receipt_file_no} />
+                        </span>
                       )}
                       {canManage && !row.voided && (
                         <Upload

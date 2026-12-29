@@ -37,6 +37,7 @@ export interface KbArticle extends KbCard {
   files: {
     id: string;
     fileName: string;
+    fileNo: string | null;
     mimeType: string;
     sizeBytes: number;
     url: string;
