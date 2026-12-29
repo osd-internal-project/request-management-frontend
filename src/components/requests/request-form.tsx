@@ -10,6 +10,7 @@ import {
   Card,
   DatePicker,
   Empty,
+  Form,
   Input,
   InputNumber,
   Radio,
@@ -64,10 +65,18 @@ import { REQUEST_SEVERITIES } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { FIELD_GRID, FIELD_SPAN } from "./field-grid";
 import {
+  docKey,
+  fieldOf,
+  NO_ERRORS,
+  type Failure,
+  type FieldErrors,
+  type FieldProblem,
+} from "./field-errors";
+import { useFieldErrors } from "./use-field-errors";
+import {
   isNeededByRequired,
   isSlaByNeededDate,
   neededByDueText,
-  splitNeededByFailure,
   withoutNeededBy,
 } from "./needed-by";
 import { personPickLabel } from "@/lib/person-label";
@@ -137,6 +146,18 @@ function flowStage(steps: FlowChainPreview["before_work"]): StageChain {
     ? { preview: { amount: null, currency: "THB", steps }, error: null }
     : { preview: null, error: { code: STAGE_OFF, message: "" } };
 }
+
+/** The request's own columns on this form, named as the backend names them. */
+const SETTING_FIELDS: readonly string[] = [
+  "needed_by_date",
+  "ref_id",
+  "severity",
+  "receiver_user_id",
+  "receiver_org_unit_id",
+];
+
+/** A document row that is refused; the same red antd puts on an input. */
+export const DOC_ERROR = "border-[var(--ant-color-error)]";
 
 function fileSize(bytes: number): string {
   return bytes >= 1_048_576
@@ -275,7 +296,6 @@ export function RequestForm({
   });
   /** วันที่ต้องการ, `YYYY-MM-DD`; asked of every type, so it survives a change of type. */
   const [neededBy, setNeededBy] = useState<string | null>(null);
-  const [neededByError, setNeededByError] = useState<string | null>(null);
   const [refId, setRefId] = useState(initialRef?.id ?? "");
   const [draftId, setDraftId] = useState<string | null>(null);
 
@@ -300,7 +320,6 @@ export function RequestForm({
   /** Sequence number of the newest preview call — see `refreshPreview`. */
   const previewAttempt = useRef(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   /**
    * §16 shows `บันทึกร่างอัตโนมัติล่าสุด 10:42 น.` under the form. There is no
    * autosave yet, so this is set only by a save that actually succeeded —
@@ -390,20 +409,50 @@ export function RequestForm({
   const neededByRequired = isNeededByRequired(schema);
   const slaByNeededDate = type !== null && isSlaByNeededDate(type);
 
-  /** A refusal of the date is shown under the date; the rest above the form. */
-  function showFailure(result: Parameters<typeof splitNeededByFailure>[0]) {
-    const failure = splitNeededByFailure(result);
-    setNeededByError(failure.neededBy);
-    setError(failure.rest);
-    // The field is out of sight from the button at the end of a long form.
-    if (failure.neededBy) void message.error(failure.neededBy);
+  const [problems, fieldsRoot] = useFieldErrors(
+    (key) =>
+      SETTING_FIELDS.includes(key) ||
+      fieldOf(key) in withoutNeededBy(schema?.properties ?? {}) ||
+      (type?.requiredDocs ?? []).some((doc) => docKey(doc.name) === key),
+  );
+
+  /** What the server cannot name, or refuses only after everything else is right. */
+  function ownProblems(): FieldProblem[] {
+    const m = messages.requestForm;
+    const problem = (key: string, text: string) => ({
+      key,
+      text,
+      sentence: text,
+    });
+    return [
+      ...(refRequired && !refId.trim() ? [problem("ref_id", m.refRequired)] : []),
+      ...(severityTargets && !severity
+        ? [problem("severity", messages.severity.required)]
+        : []),
+      ...(!receiverId && !receiverOrgUnitId && !fixedReceiver
+        ? [problem("receiver_user_id", m.receiverOrTeamRequired)]
+        : []),
+    ];
+  }
+
+  /** The fields as they stand, onto the draft. */
+  function draftBody() {
+    return {
+      form_data: values,
+      ref_type: refId ? refTypeOf(refId) : null,
+      ref_id: refId || null,
+      receiver_user_id: receiverId ?? null,
+      receiver_org_unit_id: receiverOrgUnitId,
+      needed_by_date: neededBy,
+      ...(sentSeverity ? { severity: sentSeverity } : {}),
+    };
   }
 
   /** The draft row must exist before a document can hang off it. */
   async function ensureDraft(): Promise<string | null> {
     if (draftId) return draftId;
     if (!typeCode) {
-      setError(messages.requestForm.typeRequired);
+      void message.error(messages.requestForm.typeRequired);
       return null;
     }
 
@@ -420,7 +469,7 @@ export function RequestForm({
     });
 
     if (!created.ok) {
-      showFailure(created);
+      problems.show(created);
       return null;
     }
 
@@ -528,6 +577,7 @@ export function RequestForm({
   function setField(name: string, value: unknown) {
     const next = { ...values, [name]: value };
     setValues(next);
+    problems.clearField(name);
     if (name === amountField) void refreshPreview(typeCode, next);
   }
 
@@ -539,26 +589,18 @@ export function RequestForm({
    */
   function selectReceiver(next: string | undefined) {
     setReceiverId(next);
+    problems.clearField("receiver_user_id");
     void refreshPreview(typeCode, values, next);
   }
 
   async function onSaveDraft() {
     setBusy(true);
-    setError(null);
-    setNeededByError(null);
+    problems.clear();
 
     const id = await ensureDraft();
 
     if (id) {
-      const saved = await saveDraft(id, {
-        form_data: values,
-        ref_type: refId ? refTypeOf(refId) : null,
-        ref_id: refId || null,
-        receiver_user_id: receiverId ?? null,
-        receiver_org_unit_id: receiverOrgUnitId,
-        needed_by_date: neededBy,
-        ...(sentSeverity ? { severity: sentSeverity } : {}),
-      });
+      const saved = await saveDraft(id, draftBody());
 
       if (saved.ok) {
         void message.success(messages.requestForm.saved);
@@ -568,14 +610,13 @@ export function RequestForm({
             minute: "2-digit",
           }),
         );
-      } else showFailure(saved);
+      } else problems.show(saved);
     }
 
     setBusy(false);
   }
 
   async function onAttach(file: File, docCode?: string) {
-    setError(null);
     const id = await ensureDraft();
     if (!id) return;
 
@@ -583,8 +624,11 @@ export function RequestForm({
     const added = await uploadAttachment(id, file, docCode);
     setUploadingCode(null);
 
-    if (added.ok) setAttachments((current) => [...current, added.data]);
-    else setError(added.message);
+    if (added.ok) {
+      setAttachments((current) => [...current, added.data]);
+      const doc = type?.requiredDocs?.find((entry) => entry.code === docCode);
+      if (doc) problems.clearField(docKey(doc.name));
+    } else problems.show(added);
   }
 
   async function onRemoveAttachment(attachmentId: string) {
@@ -596,70 +640,42 @@ export function RequestForm({
       setAttachments((current) =>
         current.filter((entry) => entry.id !== attachmentId),
       );
-    } else setError(removed.message);
+    } else problems.show(removed);
   }
 
   async function onSubmit() {
-    // Not part of `formSchema`, so no schema validation covers it. The backend
-    // checks it too (`assertSubmittable`) — this is only so the person is told
-    // before the round trip, not instead of it.
-    if (refRequired && !refId.trim()) {
-      setError(messages.requestForm.refRequired);
-      return;
-    }
-    if (severityTargets && !severity) {
-      setError(messages.severity.required);
-      return;
-    }
-    // The backend says which (team kind, empty team); this is only the case
-    // the screen can see for itself — neither chosen.
-    if (!receiverId && !receiverOrgUnitId && !fixedReceiver) {
-      setError(messages.requestForm.receiverOrTeamRequired);
-      return;
-    }
-
-    if (neededByRequired && !neededBy) {
-      setNeededByError(messages.requestForm.neededByRequired);
-      void message.error(messages.requestForm.neededByRequired);
-      return;
-    }
-
     setBusy(true);
-    setError(null);
-    setNeededByError(null);
+    problems.clear();
 
-    const id = await ensureDraft();
+    const sent = await saveAndSubmit();
 
-    if (id) {
-      /*
-        Saved first: the draft row was created before the last keystrokes.
-
-        The receiver and the team go with it. Leaving them out overwrote a
-        change made after the draft was created with nothing — the submit then
-        failed on a receiver the user had already picked.
-      */
-      await saveDraft(id, {
-        form_data: values,
-        ref_type: refId ? refTypeOf(refId) : null,
-        ref_id: refId || null,
-        receiver_user_id: receiverId ?? null,
-        receiver_org_unit_id: receiverOrgUnitId,
-        needed_by_date: neededBy,
-        ...(sentSeverity ? { severity: sentSeverity } : {}),
-      });
-
-      const sent = await submitRequest(id);
-
-      if (sent.ok) {
-        void message.success(messages.requestForm.submitted);
-        router.push(ROUTES.requestDetail(id));
-        return;
-      }
-
-      showFailure(sent);
+    if (sent?.ok) {
+      void message.success(messages.requestForm.submitted);
+      router.push(ROUTES.requestDetail(sent.id));
+      return;
     }
+    // One answer for everything: what the server found, and what it did not get to.
+    if (sent) problems.show(sent.failure, ownProblems());
 
     setBusy(false);
+  }
+
+  /** Null when there is no draft to submit; the reason has been shown by then. */
+  async function saveAndSubmit(): Promise<
+    { ok: true; id: string } | { ok: false; failure: Failure } | null
+  > {
+    const id = await ensureDraft();
+    if (!id) return null;
+
+    /*
+      Saved first: the draft row was created before the last keystrokes. A save
+      that failed stops here — going on would submit the answers from before it.
+    */
+    const saved = await saveDraft(id, draftBody());
+    if (!saved.ok) return { ok: false, failure: saved };
+
+    const sent = await submitRequest(id);
+    return sent.ok ? { ok: true, id } : { ok: false, failure: sent };
   }
 
   // Explicit, because `jsonb` returns the properties sorted by key length —
@@ -672,9 +688,7 @@ export function RequestForm({
 
   return (
     <div className="grid gap-4 max-md:pb-20 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <div className="space-y-4">
-        {error && <Alert type="error" showIcon title={error} />}
-
+      <div className="space-y-4" ref={fieldsRoot}>
         <Card>
           {/* Two columns by default, matching §16; a field's own width comes from A2. */}
           <div className={FIELD_GRID}>
@@ -687,6 +701,7 @@ export function RequestForm({
                   // would submit fields the new form never showed.
                   setTypeCode(next);
                   setValues({});
+                  problems.clear();
                   // Cleared here as well as re-fetched by the effect, so the
                   // old type's route is not left on screen while the new one
                   // is still being asked for.
@@ -731,6 +746,7 @@ export function RequestForm({
             <Field width="half"
               label={messages.requestForm.receiverTeam}
               hint={messages.requestForm.receiverTeamHint}
+              error={problems.errors.receiver_org_unit_id}
             >
               <SearchTreeSelect
                 className="w-full"
@@ -739,6 +755,8 @@ export function RequestForm({
                 value={receiverOrgUnitId}
                 onChange={(next?: string) => {
                   setReceiverOrgUnitId(next);
+                  problems.clearField("receiver_org_unit_id");
+                  problems.clearField("receiver_user_id");
                   // The person already chosen may not be in the new branch —
                   // and the review ladder climbs that person's chart.
                   if (!fixedReceiver) selectReceiver(undefined);
@@ -765,6 +783,7 @@ export function RequestForm({
                       ? messages.requestForm.receiverOptionalHint
                       : undefined
               }
+              error={problems.errors.receiver_user_id}
             >
               <SearchSelect
                 className="w-full"
@@ -789,11 +808,11 @@ export function RequestForm({
               value={neededBy}
               onChange={(next) => {
                 setNeededBy(next);
-                setNeededByError(null);
+                problems.clearField("needed_by_date");
               }}
               required={neededByRequired}
               setsDeadline={slaByNeededDate}
-              error={neededByError}
+              error={problems.errors.needed_by_date}
             />
 
             {severityTargets && (
@@ -801,11 +820,15 @@ export function RequestForm({
                 label={messages.severity.label}
                 required
                 hint={messages.severity.hint}
+                error={problems.errors.severity}
               >
                 <SearchSelect
                   className="w-full"
                   value={severity}
-                  onChange={(next?: RequestSeverity) => setSeverity(next)}
+                  onChange={(next?: RequestSeverity) => {
+                    setSeverity(next);
+                    problems.clearField("severity");
+                  }}
                   placeholder={messages.severity.placeholder}
                   options={REQUEST_SEVERITIES.map((level) => ({
                     value: level,
@@ -830,12 +853,16 @@ export function RequestForm({
             */}
             <Field width="half"
               label={messages.requestForm.refLabel}
+              error={problems.errors.ref_id}
               required={refRequired}
               hint={refHint}
             >
               <Input
                 value={refId}
-                onChange={(event) => setRefId(event.target.value)}
+                onChange={(event) => {
+                  setRefId(event.target.value);
+                  problems.clearField("ref_id");
+                }}
                 placeholder="D-501"
               />
             </Field>
@@ -848,6 +875,7 @@ export function RequestForm({
                   property={prop}
                   required={required.includes(name)}
                   value={computedValues[name]}
+                  errors={problems.errors}
                   onChange={(value) => setField(name, value)}
                 />
               ))
@@ -868,14 +896,18 @@ export function RequestForm({
                 const attached = attachments.find(
                   (entry) => entry.docCode === doc.code,
                 );
+                const docError = problems.errors[docKey(doc.name)];
 
                 return (
                   <li
                     key={doc.code}
+                    data-field-error={docError ? "" : undefined}
                     className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm ${
-                      attached
-                        ? "border-green-600/20 bg-green-50/60"
-                        : "border-black/8"
+                      docError
+                        ? DOC_ERROR
+                        : attached
+                          ? "border-green-600/20 bg-green-50/60"
+                          : "border-black/8"
                     }`}
                   >
                     {attached ? (
@@ -928,6 +960,7 @@ export function RequestForm({
                         />
                       </>
                     )}
+                    <FieldError text={docError} />
                   </li>
                 );
               })}
@@ -1114,10 +1147,12 @@ function SlaPreview({
 function TableField({
   property,
   value,
+  errorAt,
   onChange,
 }: {
   readonly property: FormSchemaProperty;
   readonly value: unknown;
+  readonly errorAt: (row: number, column: string) => string | undefined;
   readonly onChange: (value: unknown) => void;
 }) {
   const columns = Object.entries(property.items?.properties ?? {}).sort(
@@ -1170,30 +1205,40 @@ function TableField({
               // The index is the identity: rows carry no id of their own, and
               // any key derived from the contents changes as somebody types.
               <tr key={index} className="border-b border-black/5">
-                {columns.map(([column, spec]) => (
-                  <td key={column} className="px-2 py-1">
-                    {kindInput(spec, row[column], (next) =>
-                      setCell(index, column, next),
-                    ) ??
-                    (spec.type === "number" ? (
-                      <InputNumber
-                        className="w-full"
-                        value={row[column] as number | undefined}
-                        min={spec.minimum}
-                        max={spec.maximum}
-                        onChange={(next) => setCell(index, column, next)}
-                      />
-                    ) : (
-                      <Input
-                        value={row[column] as string | undefined}
-                        maxLength={spec.maxLength}
-                        onChange={(event) =>
-                          setCell(index, column, event.target.value)
-                        }
-                      />
-                    ))}
-                  </td>
-                ))}
+                {columns.map(([column, spec]) => {
+                  const error = errorAt(index, column);
+                  return (
+                    <td
+                      key={column}
+                      className="px-2 py-1 align-top"
+                      data-field-error={error ? "" : undefined}
+                    >
+                      <ErrorStatus error={error}>
+                        {kindInput(spec, row[column], (next) =>
+                          setCell(index, column, next),
+                        ) ??
+                          (spec.type === "number" ? (
+                            <InputNumber
+                              className="w-full"
+                              value={row[column] as number | undefined}
+                              min={spec.minimum}
+                              max={spec.maximum}
+                              onChange={(next) => setCell(index, column, next)}
+                            />
+                          ) : (
+                            <Input
+                              value={row[column] as string | undefined}
+                              maxLength={spec.maxLength}
+                              onChange={(event) =>
+                                setCell(index, column, event.target.value)
+                              }
+                            />
+                          ))}
+                      </ErrorStatus>
+                      <FieldError text={error} />
+                    </td>
+                  );
+                })}
                 <td className="px-2 py-1">
                   <Button
                     size="small"
@@ -1313,12 +1358,15 @@ export function SchemaField({
   property,
   required,
   value,
+  errors = NO_ERRORS,
   onChange,
 }: {
   name: string;
   property: FormSchemaProperty;
   required: boolean;
   value: unknown;
+  /** The whole form's; the field and its table cells pick out their own. */
+  errors?: FieldErrors;
   onChange: (value: unknown) => void;
 }) {
   const multiline = isMultilineField(property);
@@ -1332,6 +1380,7 @@ export function SchemaField({
       label={property.title ?? name}
       required={required}
       width={fieldWidthOf(property, "half")}
+      error={errors[name]}
       badge={
         // SCOPE-04 — states who will see the value, next to the value itself.
         isSensitiveField(property) ? (
@@ -1361,7 +1410,12 @@ export function SchemaField({
           </Text>
         </div>
       ) : isTable ? (
-        <TableField property={property} value={value} onChange={onChange} />
+        <TableField
+          property={property}
+          value={value}
+          errorAt={(row, column) => errors[`${name}[${row}].${column}`]}
+          onChange={onChange}
+        />
       ) : special ? (
         special
       ) : property.type === "number" ? (
@@ -1408,6 +1462,7 @@ export function Field({
   required,
   badge,
   hint,
+  error,
   width,
   children,
 }: {
@@ -1416,25 +1471,55 @@ export function Field({
   badge?: React.ReactNode;
   /** A line under the control — what the value means, not an error. */
   hint?: string;
+  /** Why this field was refused: red border, and the reason in place of the hint. */
+  error?: string;
   /** Inside a `FIELD_GRID`: the share of a row. Omit outside one. */
   width?: FieldWidth;
   children: React.ReactNode;
 }) {
   return (
-    <label className={`block ${width ? FIELD_SPAN[width] : ""}`}>
+    <label
+      className={`block ${width ? FIELD_SPAN[width] : ""}`}
+      data-field-error={error ? "" : undefined}
+    >
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
         <Text strong>
           {label} {required && <Text type="danger">*</Text>}
         </Text>
         {badge}
       </div>
-      {children}
-      {hint && (
+      <ErrorStatus error={error}>{children}</ErrorStatus>
+      <FieldError text={error} />
+      {hint && !error && (
         <Text type="secondary" className="mt-1 block text-xs">
           {hint}
         </Text>
       )}
     </label>
+  );
+}
+
+/** Every antd input inside turns red with it, whichever component wraps it. */
+export function ErrorStatus({
+  error,
+  children,
+}: {
+  readonly error: string | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Form.Item noStyle validateStatus={error ? "error" : undefined}>
+      {children}
+    </Form.Item>
+  );
+}
+
+export function FieldError({ text }: { readonly text: string | undefined }) {
+  if (!text) return null;
+  return (
+    <Text type="danger" className="mt-1 block w-full text-xs">
+      {text}
+    </Text>
   );
 }
 
@@ -1452,13 +1537,14 @@ export function NeededByField({
   readonly required: boolean;
   /** Whether the SLA follows this date, which the line under it says. */
   readonly setsDeadline: boolean;
-  readonly error?: string | null;
+  readonly error?: string;
 }) {
   return (
     <Field
       width="half"
       label={messages.requestForm.neededBy}
       required={required}
+      error={error}
       hint={setsDeadline ? messages.requestForm.neededByHint : undefined}
     >
       <DatePicker
@@ -1466,14 +1552,8 @@ export function NeededByField({
         format="DD/MM/YYYY"
         value={value ? dayjs(value) : null}
         disabledDate={(day) => day.isBefore(dayjs(), "day")}
-        status={error ? "error" : undefined}
         onChange={(next) => onChange(next ? next.format("YYYY-MM-DD") : null)}
       />
-      {error && (
-        <Text type="danger" className="mt-1 block text-xs">
-          {error}
-        </Text>
-      )}
     </Field>
   );
 }

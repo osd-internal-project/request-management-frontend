@@ -48,7 +48,7 @@ export function BatchDecideBar({
     setBusy(false);
 
     if (!result.ok) {
-      void message.error(result.message);
+      void message.error({ content: result.message, duration: 8 });
       return false;
     }
 

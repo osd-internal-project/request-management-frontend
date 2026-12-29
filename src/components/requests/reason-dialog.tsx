@@ -7,6 +7,8 @@ import dayjs from "dayjs";
 import type { CodedLabel, SubRequestChoice, SubRequestSummary } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { SearchSelect } from "@/components/ui/search-select";
+import { NO_ERRORS, type FieldErrors } from "@/components/requests/field-errors";
+import { FieldError } from "@/components/requests/request-form";
 import { SubRequestNotice } from "@/components/requests/sub-request-notice";
 
 /**
@@ -58,6 +60,7 @@ export function ReasonDialog({
   returnLabel,
   approveNoteOptional = false,
   subRequests,
+  errors = NO_ERRORS,
   onCancel,
   onConfirm,
 }: {
@@ -89,6 +92,8 @@ export function ReasonDialog({
    * becomes of it. `null` — it could not be loaded (`close` only).
    */
   readonly subRequests?: SubRequestSummary | null;
+  /** What the server refused, under the input it names (`note` or `reason` is the remark). */
+  readonly errors?: FieldErrors;
   readonly onCancel: () => void;
   /** Resolves true on success; the dialog keeps what was typed until then. */
   readonly onConfirm: (
@@ -136,6 +141,8 @@ export function ReasonDialog({
     setFollowUp(undefined);
   }
 
+  const noteError = errors.note ?? errors.reason;
+
   const title =
     action === "return" && returnLabel ? returnLabel : action ? ACTION_TITLE[action] : "";
 
@@ -177,6 +184,7 @@ export function ReasonDialog({
           <SearchSelect
             className="w-full"
             value={reasonCode}
+            status={errors.reason_code ? "error" : undefined}
             onChange={(value) => setReasonCode(value as string)}
             placeholder={messages.requestDetail.returnReasonPlaceholder}
             options={reasons.map((reason) => ({
@@ -184,6 +192,7 @@ export function ReasonDialog({
               label: reason.name || reason.code,
             }))}
           />
+          <FieldError text={errors.reason_code} />
         </div>
       )}
 
@@ -196,12 +205,14 @@ export function ReasonDialog({
             className="w-full"
             format="DD/MM/YYYY"
             aria-label={messages.requestDetail.followUpDate}
+            status={errors.follow_up_date ? "error" : undefined}
             value={followUp ? dayjs(followUp) : null}
             disabledDate={(day) => day.isBefore(dayjs(), "day")}
             onChange={(next) =>
               setFollowUp(next ? next.format("YYYY-MM-DD") : undefined)
             }
           />
+          <FieldError text={errors.follow_up_date} />
           <Text type="secondary" className="mt-1 block text-xs">
             {messages.requestDetail.followUpHint}
           </Text>
@@ -212,6 +223,7 @@ export function ReasonDialog({
         rows={4}
         autoFocus
         value={note}
+        status={noteError ? "error" : undefined}
         onChange={(event) => setNote(event.target.value)}
         placeholder={
           optional
@@ -219,6 +231,7 @@ export function ReasonDialog({
             : messages.requestDetail.reasonLabel
         }
       />
+      <FieldError text={noteError} />
       {!optional && !note.trim() && (
         <Text type="secondary" className="mt-1 block text-xs">
           {messages.requestDetail.reasonRequired}

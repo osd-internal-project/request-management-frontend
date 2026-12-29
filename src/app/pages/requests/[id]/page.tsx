@@ -31,6 +31,7 @@ import { FIELD_GRID, FIELD_SPAN } from "@/components/requests/field-grid";
 import { TypeInfoButton } from "@/components/requests/type-info-button";
 import { PersonName } from "@/components/requests/person-name";
 import { RequestActions } from "@/components/requests/request-actions";
+import { RequestFailureProvider } from "@/components/requests/request-failure-context";
 import { offeredActions } from "@/components/requests/action-permissions";
 import { ReceiverForm } from "@/components/requests/receiver-form";
 import { RequestComments } from "@/components/requests/request-comments";
@@ -88,8 +89,13 @@ import {
   viewerSideOf,
 } from "@/components/requests/request-edits";
 
-/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569). */
-const REQUESTER_LIVE = ["submitted", "in_progress", "on_hold"];
+/** Where the requester edits after sending without a bounce (14 ธ.ค. 2569; รออนุมัติ 29 ธ.ค. 2569). */
+const REQUESTER_LIVE = [
+  "submitted",
+  "in_progress",
+  "on_hold",
+  "pending_approval",
+];
 const FINISHED = ["approved", "rejected", "closed", "cancelled"];
 /** Comments stop once a request is over (14 ธ.ค. 2569). */
 const TERMINAL = ["rejected", "closed", "cancelled"];
@@ -492,6 +498,17 @@ export default async function RequestDetailPage({
     !awaitsAcceptance && (editRules?.receiver_can_edit ?? false);
   const requesterLive =
     requesterCanEdit && REQUESTER_LIVE.includes(request.status);
+  // An approver is deciding on it: they are told, and asked again when needed.
+  const pendingHint =
+    request.status === "pending_approval"
+      ? editRules?.edit_restarts_approval
+        ? messages.requestDetail.edit.pendingRestartHint
+        : messages.requestDetail.edit.pendingHint
+      : undefined;
+  // While a step's work is checked, the card shows that step, not the check.
+  const judgedStep =
+    flowSteps.find((step) => step.code === editRules?.judged_step_code) ?? null;
+  const cardStep = judgedStep ?? currentFlowStep;
   const requesterRemovable = requesterCanEdit
     ? requesterFiles
         .filter(
@@ -555,6 +572,7 @@ export default async function RequestDetailPage({
   ];
 
   return (
+    <RequestFailureProvider>
     <div className="space-y-4">
       <ChatRecordContext
         context={{
@@ -749,17 +767,18 @@ export default async function RequestDetailPage({
       */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <div className="flex flex-col gap-2 max-lg:contents [&>*]:max-lg:order-4">
-          {currentFlowStep && flowMoves && showStepCard && (
+          {cardStep && flowMoves && showStepCard && (
             <div className="max-lg:order-1!">
               <CurrentStepCard
                 requestId={request.id}
-                stepName={currentFlowStep.name}
-                formSchema={currentFlowStep.formSchema}
-                initial={request.stepFormData?.[currentFlowStep.code] ?? {}}
-                requiresApproval={flowMoves.requires_approval}
-                isLast={flowMoves.is_last}
-                canEdit={holdsStep}
-                requiredDocs={currentFlowStep.requiredDocs}
+                stepName={cardStep.name}
+                formSchema={cardStep.formSchema}
+                initial={request.stepFormData?.[cardStep.code] ?? {}}
+                requiresApproval={!judgedStep && flowMoves.requires_approval}
+                isLast={!judgedStep && flowMoves.is_last}
+                canEdit={judgedStep ? receiverCanEdit : holdsStep}
+                hint={judgedStep ? pendingHint : undefined}
+                requiredDocs={cardStep.requiredDocs}
                 attachments={attachments}
               />
             </div>
@@ -792,9 +811,10 @@ export default async function RequestDetailPage({
                     lockedFields={editRules?.locked_fields ?? {}}
                     updatedAt={request.updatedAt}
                     hint={
-                      requesterLive
+                      pendingHint ??
+                      (requesterLive
                         ? messages.requestDetail.edit.requestLiveHint
-                        : messages.requestDetail.edit.requestDraftHint
+                        : messages.requestDetail.edit.requestDraftHint)
                     }
                     neededBy={{
                       value: neededByOf(request),
@@ -847,6 +867,7 @@ export default async function RequestDetailPage({
                       attachedCodes={attachments
                         .map((entry) => entry.docCode)
                         .filter((code): code is string => Boolean(code))}
+                      replaceable={request.status === "pending_approval"}
                     />
                   )}
                 </div>
@@ -868,7 +889,8 @@ export default async function RequestDetailPage({
                 size="small"
                 extra={
                   receiverCanEdit &&
-                  request.status === "completed" &&
+                  (request.status === "completed" ||
+                    (request.status === "pending_approval" && !judgedStep)) &&
                   receiverSchema &&
                   !isFlowV2 ? (
                     <RequestEditButton
@@ -878,7 +900,9 @@ export default async function RequestDetailPage({
                       values={request.receiverFormData ?? {}}
                       lockedFields={{}}
                       updatedAt={request.updatedAt}
-                      hint={messages.requestDetail.edit.workLiveHint}
+                      hint={
+                        pendingHint ?? messages.requestDetail.edit.workLiveHint
+                      }
                     />
                   ) : receiverLock ? (
                     <Text type="secondary" className="text-xs">
@@ -1051,6 +1075,7 @@ export default async function RequestDetailPage({
       {/* Room for the action bar pinned to the bottom on phones. */}
       <div className="h-24 md:hidden" aria-hidden />
     </div>
+    </RequestFailureProvider>
   );
 }
 
