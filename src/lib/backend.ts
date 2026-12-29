@@ -171,6 +171,7 @@ export const CORE_SERVICE_PREFIXES = [
   "/admin/approval-matrix",
   "/admin/bi",
   "/admin/crm",
+  "/admin/coordination",
   "/admin/documents",
   "/admin/request-types",
   "/admin/intake-channels",

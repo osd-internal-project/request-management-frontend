@@ -205,6 +205,8 @@ export const ROUTES = {
   adminProductGroups: `${HOME_PATH}/admin/product-groups`,
   /** ขั้น (สถานะ) ของโอกาสการขาย. */
   adminOpportunityStatuses: `${HOME_PATH}/admin/opportunity-statuses`,
+  /** ตัวเลือก เวลา และทีมของ Call log และ Ticket. */
+  adminCoordination: `${HOME_PATH}/admin/coordination`,
 
   /** CD-92 — แดชบอร์ด Metabase ฝังผ่าน signed embed URL. */
   biDashboard: (key: string) => `${HOME_PATH}/bi/${key}`,
