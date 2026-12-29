@@ -221,6 +221,12 @@ export function RequestTimeline({
                 </div>
               )}
 
+              {edit?.approval_restarted && (
+                <div className="text-xs leading-[18px] text-gray-500">
+                  {messages.requestDetail.edit.approvalRestarted}
+                </div>
+              )}
+
               {edit && <EditDiff edit={edit} />}
 
               {reason && (

@@ -2264,6 +2264,18 @@ export const messages = {
     columnResolution: "แก้ไข (ชม.)",
   },
 
+  /** A refusal said at the field it is about, and once as a message (29 ธ.ค. 2569). */
+  fieldErrors: {
+    fill: (title: string) => `กรอก${title}`,
+    attach: (name: string) => `แนบ${name}`,
+    row: (row: number, text: string) => `แถว ${row}: ${text}`,
+    /** The backend's own sentence for a table with too many rows. */
+    isTableRule: (reason: string) => /^เกิน \d+ แถว$/.test(reason),
+    /** `elsewhere`: what is wrong with fields this screen does not show. */
+    several: (message: string, count: number, elsewhere: string) =>
+      `${message} มี ${count} จุดที่ต้องแก้${elsewhere ? `: ${elsewhere}` : ""}`,
+  },
+
   requestForm: {
     receiver: "ผู้รับเรื่อง",
     receiverTeam: "ทีมผู้รับ",
@@ -2315,6 +2327,8 @@ export const messages = {
     docRequired: "บังคับ",
     docOptional: "ไม่บังคับ",
     attachFile: "แนบไฟล์",
+    /* A required document already sent: a newer file first, then the old one may go. */
+    attachReplacement: "แนบไฟล์ใหม่",
     uploading: "กำลังอัปโหลด…",
     saveDraft: "บันทึกร่าง",
     submit: "ยื่นคำขอ",
@@ -2571,7 +2585,7 @@ export const messages = {
     stepVotes: (approved: number, total: number) =>
       `อนุมัติแล้ว ${approved}/${total} คน`,
     stepClosed: "ปิดโดยไม่ได้ตัดสิน",
-    voidNote: "แก้ไขสาระสำคัญหลังอนุมัติจะทำให้การอนุมัติเป็นโมฆะและต้องเริ่มเส้นทางใหม่",
+    voidNote: "ถ้ามีการแก้ข้อมูลระหว่างรออนุมัติ ผู้ที่อนุมัติไปแล้วต้องอนุมัติใหม่ตั้งแต่ชั้นแรก",
     chainFrom: (amount: string, version: number) =>
       `เส้นทางคำนวณจากวงเงิน ${amount} บาท · ตารางอำนาจเวอร์ชัน ${version}`,
     /* A request's route does not depend on an amount, so there is none to name. */
@@ -2659,6 +2673,13 @@ export const messages = {
       requestLiveHint:
         "ผู้รับงานจะได้รับแจ้ง และไทม์ไลน์เก็บค่าเดิมของทุกช่องที่แก้ไว้",
       workLiveHint: "งานแจ้งเสร็จแล้ว ผู้ขอจะได้รับแจ้งทุกครั้งที่แก้",
+      /* 29 ธ.ค. 2569 — edited while an approver is deciding; nobody submits again. */
+      pendingHint: "บันทึกแล้วผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน ไม่ต้องยื่นใหม่",
+      pendingRestartHint:
+        "มีผู้อนุมัติไปแล้ว ถ้าแก้ต้องอนุมัติใหม่ตั้งแต่ชั้นแรก ผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน",
+      approvalRestarted: "เริ่มอนุมัติใหม่ตั้งแต่ชั้นแรก",
+      requiredFileLocked:
+        "เอกสารบังคับ ลบไม่ได้ระหว่างรออนุมัติ แนบไฟล์ใหม่ก่อนแล้วค่อยลบไฟล์นี้",
       /* A draft another screen raised, or a returned request, is fixed here before sending. */
       requestDraftHint: "แก้แล้วกดบันทึก จากนั้นกดยื่นคำขอที่ด้านบนของหน้า",
       lockReason: {

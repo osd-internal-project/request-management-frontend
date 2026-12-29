@@ -857,6 +857,10 @@ export interface EditRules {
   receiver_can_edit: boolean;
   /** Filled only while the requester edits a request already sent. */
   locked_fields: Record<string, LockReason>;
+  /** The flow step whose form an approver is checking and its worker may still correct. */
+  judged_step_code?: string | null;
+  /** Somebody already approved: an edit now sends it back to the first level. */
+  edit_restarts_approval?: boolean;
 }
 
 /** Whose data an edit touched: the request's (form, documents) or the work's. */
@@ -879,6 +883,8 @@ export interface RequestEditData {
   fields?: FieldChange[];
   files_added?: string[];
   files_removed?: string[];
+  /** Somebody had approved, and is asked again from the first level. */
+  approval_restarted?: boolean;
 }
 
 /**

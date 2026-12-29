@@ -1,6 +1,4 @@
-import { failureText } from "@/lib/api/client";
 import type { FormSchema, FormSchemaProperty, RequestType } from "@/lib/api/types";
-import { messages } from "@/lib/messages";
 
 /**
  * วันที่ต้องการ (28 ธ.ค. 2569) — one date column for every request. Types used to
@@ -78,30 +76,4 @@ export function neededByDueText(
   coverage: RequestType["slaCoverage"],
 ): string {
   return `${dayText(day)} ${coverage === "H24X7" ? DAY_END : WORKDAY_END}`;
-}
-
-/** A refusal split into what belongs under the date field and what does not. */
-export function splitNeededByFailure(result: {
-  code?: string;
-  message?: string;
-  details?: readonly { field: string; reason: string }[];
-}): { readonly neededBy: string | null; readonly rest: string | null } {
-  const details = result.details ?? [];
-  const mine = details.find((detail) => detail.field === "needed_by_date");
-  if (!mine) return { neededBy: null, rest: failureText(result) };
-
-  const others = details.filter((detail) => detail !== mine);
-  const m = messages.requestForm;
-
-  return {
-    neededBy:
-      result.code === "REQ_FIELD_MISSING"
-        ? m.neededByRequired
-        : mine.reason === "past"
-          ? m.neededByPast
-          : mine.reason === "locked_after_submit"
-            ? m.neededByLocked
-            : mine.reason,
-    rest: others.length ? failureText({ ...result, details: others }) : null,
-  };
 }
