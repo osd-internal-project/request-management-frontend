@@ -112,8 +112,9 @@ export const CORE_SERVICE_PREFIXES = [
   "/ai-audit",
   // the ผู้ช่วย AI panel's LibreChat chats (org + org-unit groups)
   "/chat-widget",
-  // ประสานงานลูกค้า — Call log, and what its forms look up
+  // ประสานงานลูกค้า — Call log, Ticket, and what their forms look up
   "/call-logs",
+  "/tickets",
   "/coordination",
   // CD-236 — the installed base
   "/service-assets",

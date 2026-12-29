@@ -208,6 +208,9 @@ export const ROUTES = {
   callLogs: `${HOME_PATH}/call-logs`,
   callLogNew: `${HOME_PATH}/call-logs/new`,
   callLogDetail: (id: string) => `${HOME_PATH}/call-logs/${id}`,
+  tickets: `${HOME_PATH}/tickets`,
+  ticketNew: `${HOME_PATH}/tickets/new`,
+  ticketDetail: (id: string) => `${HOME_PATH}/tickets/${id}`,
   /** ตัวเลือก เวลา และทีมของ Call log และ Ticket. */
   adminCoordination: `${HOME_PATH}/admin/coordination`,
 

@@ -1,4 +1,5 @@
 /** `/call-logs`, `/coordination` — core-service, `calllog.read` / `calllog.manage`. */
+import type { TicketReport, TicketSla, TicketStatus } from "../tickets/types";
 
 export type CallLogStatus = "new" | "closed" | "cancelled";
 
@@ -17,6 +18,8 @@ export interface CallLogListItem {
   typeName: string;
   channelName: string | null;
   ownerName: string | null;
+  /** `id` is null when the viewer may not open that Ticket. */
+  ticket: { id: string | null; ticketNo: string; status: TicketStatus } | null;
 }
 
 export interface CallLogList {
@@ -32,10 +35,34 @@ export interface NamedOption {
   name: string;
 }
 
-export interface CallLogFormOptions {
+export type RequestType =
+  "Service" | "Incident" | "Preventive Maintenance" | "Internal Job";
+
+/** One row per product and priority: a symptom with two levels comes twice. */
+export interface SymptomOption extends NamedOption {
+  workTypeId: string;
+  /** `null` = any request type but Incident. */
+  requestType: RequestType | null;
+  priorityId: string;
+  hours: number;
+  coverage: "24" | "8";
+}
+
+/** `GET /coordination/form-options` — what the Call log and Ticket forms offer. */
+export interface CoordinationOptions {
   types: (NamedOption & { requiresResult: boolean })[];
   channels: NamedOption[];
   workTypes: (NamedOption & { path: string })[];
+  priorities: NamedOption[];
+  causes: NamedOption[];
+  solutionTypes: NamedOption[];
+  workLogTypes: (NamedOption & { requiresNote: boolean })[];
+  subStatuses: (NamedOption & { forStatus: TicketStatus | null })[];
+  jobTypes: (NamedOption & {
+    requestTypes: RequestType[];
+    priorityIds: string[];
+  })[];
+  symptoms: SymptomOption[];
 }
 
 export interface PersonDetails {
@@ -91,9 +118,21 @@ export interface CustomerContext {
     contactedAt: string;
     typeName: string;
   }[];
+  /** `null` for a viewer without `ticket.read`. */
+  openTickets: {
+    total: number;
+    items: {
+      id: string;
+      ticketNo: string;
+      subject: string;
+      status: TicketStatus;
+      assigneeName: string | null;
+      sla: TicketSla | null;
+    }[];
+  } | null;
 }
 
-export interface CallLogFile {
+export interface RecordFile {
   id: string;
   fileName: string;
   fileNo: string | null;
@@ -102,43 +141,29 @@ export interface CallLogFile {
   canRemove: boolean;
 }
 
-export interface CallLogEvent {
+export interface RecordComment {
   id: string;
-  type: string;
-  actor: string | null;
+  author: string | null;
+  body: string;
   createdAt: string;
-  data: {
-    at?: string;
-    note?: string;
-    result?: string | null;
-    reason?: string;
-    names?: string[];
-    /** Without `from` and `to` the value itself is not recorded. */
-    changes?: { field: string; from?: string | null; to?: string | null }[];
-  } | null;
 }
 
-export interface CallLogDetail {
+/** Without `from` and `to` the value itself is not recorded. */
+export interface RecordChange {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface StaffContact {
   id: string;
-  callLogNo: string;
-  status: CallLogStatus;
-  subject: string;
-  detail: string | null;
-  type: NamedOption & { requiresResult: boolean };
-  channel: NamedOption | null;
-  workType: NamedOption | null;
-  contactedAt: string;
-  appointmentAt: string | null;
-  followUpAt: string | null;
-  closedAt: string | null;
-  result: string | null;
-  cancelReason: string | null;
-  owner: {
-    id: string;
-    displayName: string;
-    phone: string | null;
-    email: string | null;
-  } | null;
+  displayName: string;
+  phone: string | null;
+  email: string | null;
+}
+
+/** Who the record is about, kept the same way on a Call log and on a Ticket. */
+export interface ContactRecord {
   customer: {
     id: string;
     code: string;
@@ -161,13 +186,61 @@ export interface CallLogDetail {
   contract: ContractChoice | null;
   assetId: string | null;
   asset: AssetChoice | null;
-  files: CallLogFile[];
-  comments: {
-    id: string;
-    author: string | null;
-    body: string;
-    createdAt: string;
-  }[];
+}
+
+export interface CallLogEvent {
+  id: string;
+  type: string;
+  actor: string | null;
+  createdAt: string;
+  data: {
+    at?: string;
+    note?: string;
+    result?: string | null;
+    reason?: string;
+    names?: string[];
+    ticketNo?: string;
+    changes?: RecordChange[];
+  } | null;
+}
+
+/** The Ticket a Call log was handed on as. */
+export type LinkedTicket =
+  | { id: null; ticketNo: string; status: TicketStatus }
+  | {
+      id: string;
+      ticketNo: string;
+      status: TicketStatus;
+      assigneeName: string | null;
+      teamName: string | null;
+      report: TicketReport;
+      files: {
+        id: string;
+        purpose: "result" | "closing";
+        fileName: string;
+        fileNo: string | null;
+      }[];
+    };
+
+export interface CallLogDetail extends ContactRecord {
+  id: string;
+  callLogNo: string;
+  status: CallLogStatus;
+  subject: string;
+  detail: string | null;
+  type: NamedOption & { requiresResult: boolean };
+  channel: NamedOption | null;
+  workType: NamedOption | null;
+  contactedAt: string;
+  appointmentAt: string | null;
+  followUpAt: string | null;
+  closedAt: string | null;
+  result: string | null;
+  cancelReason: string | null;
+  owner: StaffContact | null;
+  ticket: LinkedTicket | null;
+  files: RecordFile[];
+  comments: RecordComment[];
   events: CallLogEvent[];
   canManage: boolean;
   canComment: boolean;

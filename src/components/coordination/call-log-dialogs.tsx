@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert, App, DatePicker, Form, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
 import dayjs, { type Dayjs } from "dayjs";
-import { appApi, type ClientResult } from "@/lib/api/client";
+import type { ClientResult } from "@/lib/api/client";
 import type {
   CallLogDetail,
-  CallLogFormOptions,
-  CustomerContext,
+  CoordinationOptions,
 } from "@/lib/api/call-logs/types";
 import { messages } from "@/lib/messages";
+import type { TicketAssignees } from "@/lib/api/tickets/types";
 import { uploadCallLogFiles, writeCallLog } from "./api";
 import { PendingFiles } from "./attachments";
 import {
@@ -24,28 +24,36 @@ import {
   SubjectFields,
   TypeField,
   WorkTypeField,
-} from "./call-log-fields";
+} from "./record-fields";
 import {
-  bodyOf,
+  callLogBodyOf,
+  callLogValuesOf,
+  customerDefaults,
   customerOf,
   isRegistered,
-  valuesOf,
   type CallLogValues,
   type PickedCustomer,
-} from "./call-log-values";
+} from "./record-values";
 import { CustomerField } from "./customer-field";
+import {
+  AssigneeField,
+  assigneeBody,
+  DueBox,
+  JobFields,
+  TicketMessageField,
+} from "./ticket-fields";
+import { readJob, type JobValues } from "./ticket-job";
+import { useCurrentCustomer } from "./use-current-customer";
 
 const m = messages.callLogs;
 const a = m.actions;
 
 export type CallLogAction =
-  | "close"
-  | "followUp"
-  | "followedUp"
-  | "cancel"
-  | "edit";
+  "close" | "openTicket" | "followUp" | "followedUp" | "cancel" | "edit";
 
-interface Values extends CallLogValues {
+interface Values extends CallLogValues, JobValues {
+  assignee?: string;
+  message?: string;
   result?: string;
   note?: string;
   reason?: string;
@@ -55,7 +63,8 @@ interface Values extends CallLogValues {
 interface DialogProps {
   readonly action: CallLogAction;
   readonly callLog: CallLogDetail;
-  readonly options: CallLogFormOptions;
+  readonly options: CoordinationOptions;
+  readonly assignees: TicketAssignees | null;
   readonly canSearchCustomers: boolean;
   readonly onClose: () => void;
   readonly onSaved: (callLog: CallLogDetail) => void;
@@ -64,6 +73,7 @@ interface DialogProps {
 const titleOf = (action: CallLogAction, callLog: CallLogDetail) =>
   ({
     close: a.close,
+    openTicket: a.openTicket,
     followUp: callLog.followUpAt ? a.moveFollowUp : a.setFollowUp,
     followedUp: a.followedUp,
     cancel: a.cancelTitle,
@@ -75,6 +85,7 @@ export function CallLogDialog({
   action,
   callLog,
   options,
+  assignees,
   canSearchCustomers,
   onClose,
   onSaved,
@@ -90,42 +101,17 @@ export function CallLogDialog({
     options.types.find((type) => type.id === typeId) ?? callLog.type
   ).requiresResult;
   const closed = callLog.status === "closed";
+  // Handed on: the result is the Ticket's.
+  const reports = closed && !callLog.ticket;
 
-  // The register's current contacts, places, contracts and assets of the
-  // customer on the record. Without them the form still holds what is saved.
-  const customerId = callLog.customer?.id;
-  const loadCustomer = action === "edit" && canSearchCustomers && customerId;
-  useEffect(() => {
-    if (!loadCustomer) return;
-    let live = true;
-    void appApi<CustomerContext>(`coordination/customers/${loadCustomer}`).then(
-      (result) => {
-        if (!live || !result.ok) return;
-        setCustomer((now) =>
-          isRegistered(now) && now.id === result.data.id ? result.data : now,
-        );
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [loadCustomer]);
+  useCurrentCustomer(
+    action === "edit" && canSearchCustomers ? callLog.customer?.id : undefined,
+    setCustomer,
+  );
 
   function pickCustomer(next: PickedCustomer | null) {
     setCustomer(next);
-    if (!isRegistered(next)) return;
-    const [contact] = next.contacts;
-    form.setFieldsValue({
-      contact_name: contact?.name ?? "",
-      contact_phone: contact?.phone ?? "",
-      contact_email: contact?.email ?? "",
-      caller_name: "",
-      caller_phone: "",
-      caller_email: "",
-      location_id: next.locations[0]?.id,
-      asset_id: undefined,
-      contract_id: undefined,
-    });
+    if (isRegistered(next)) form.setFieldsValue(customerDefaults(next));
   }
 
   function send(values: Values): Promise<ClientResult<CallLogDetail>> {
@@ -133,6 +119,15 @@ export function CallLogDialog({
     switch (action) {
       case "close":
         return writeCallLog(`${path}/close`, "POST", { result: values.result });
+      case "openTicket": {
+        const job = readJob(options, values);
+        return writeCallLog(`${path}/open-ticket`, "POST", {
+          job: "body" in job ? job.body : null,
+          assignee: assigneeBody(values.assignee),
+          appointment_at: values.appointment_at?.toISOString() ?? null,
+          message: values.message,
+        });
+      }
       case "followUp":
         return writeCallLog(`${path}/follow-up`, "POST", {
           follow_up_at: values.follow_up_at?.toISOString(),
@@ -147,8 +142,9 @@ export function CallLogDialog({
         });
       case "edit":
         return writeCallLog(path, "PATCH", {
-          ...bodyOf(values, customer),
-          ...(closed ? { result: values.result, reason: values.reason } : {}),
+          ...callLogBodyOf(values, customer),
+          ...(closed ? { reason: values.reason } : {}),
+          ...(reports ? { result: values.result } : {}),
         });
     }
   }
@@ -203,10 +199,16 @@ export function CallLogDialog({
   return (
     <Modal
       open
-      width={action === "edit" ? 760 : 520}
+      width={action === "edit" || action === "openTicket" ? 760 : 520}
       title={titleOf(action, callLog)}
       okText={
-        action === "close" ? a.close : action === "cancel" ? a.cancelTitle : a.save
+        action === "close"
+          ? a.close
+          : action === "cancel"
+            ? a.cancelTitle
+            : action === "openTicket"
+              ? a.openTicket
+              : a.save
       }
       okButtonProps={{ danger: action === "cancel" }}
       cancelText={a.dismiss}
@@ -220,8 +222,12 @@ export function CallLogDialog({
         scrollToFirstError={{ focus: true }}
         initialValues={
           action === "edit"
-            ? { ...valuesOf(callLog), result: callLog.result ?? "" }
+            ? { ...callLogValuesOf(callLog), result: callLog.result ?? "" }
             : {
+                job_work_type_id: callLog.workType?.id,
+                appointment_at: callLog.appointmentAt
+                  ? dayjs(callLog.appointmentAt)
+                  : null,
                 follow_up_at: callLog.followUpAt
                   ? dayjs(callLog.followUpAt)
                   : null,
@@ -229,7 +235,9 @@ export function CallLogDialog({
         }
         onFinish={(values) => void submit(values)}
       >
-        {error && <Alert className="mb-4!" type="error" showIcon title={error} />}
+        {error && (
+          <Alert className="mb-4!" type="error" showIcon title={error} />
+        )}
 
         {action === "close" && (
           <>
@@ -241,6 +249,24 @@ export function CallLogDialog({
                 onChange={setFiles}
               />
             </Form.Item>
+          </>
+        )}
+
+        {action === "openTicket" && assignees && (
+          <>
+            <Text type="secondary" className="mb-4 block">
+              {a.openTicketHint}
+            </Text>
+            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-6">
+              <JobFields
+                options={options}
+                incidentFirst={callLog.type.name.startsWith("Incident")}
+              />
+              <AssigneeField assignees={assignees} />
+              <AppointmentField span="md:col-span-3" />
+              <DueBox options={options} />
+              <TicketMessageField />
+            </div>
           </>
         )}
 
@@ -288,7 +314,7 @@ export function CallLogDialog({
               current={callLog.workType}
               span="md:col-span-6"
             />
-            {closed && resultField}
+            {reports && resultField}
             <Text strong className="mb-3 md:col-span-6">
               {m.detail.people}
             </Text>

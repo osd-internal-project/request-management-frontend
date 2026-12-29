@@ -6,12 +6,13 @@ import { SearchSelect } from "@/components/ui/search-select";
 import type {
   AssetChoice,
   CallLogDetail,
-  CallLogFormOptions,
+  CoordinationOptions,
   ContractChoice,
+  ContactRecord,
   CustomerContext,
 } from "@/lib/api/call-logs/types";
 import { messages } from "@/lib/messages";
-import { isRegistered, type PickedCustomer } from "./call-log-values";
+import { isRegistered, type PickedCustomer } from "./record-values";
 import { assetLine, contractLine, locationUse } from "./format";
 
 const m = messages.callLogs;
@@ -105,7 +106,7 @@ export function TypeField({
   current,
   span,
 }: {
-  readonly options: CallLogFormOptions;
+  readonly options: CoordinationOptions;
   readonly current?: CallLogDetail["type"];
   readonly span: string;
 }) {
@@ -130,12 +131,14 @@ export function TypeField({
 export function ChannelField({
   options,
   current,
+  span = "md:col-span-2",
 }: {
-  readonly options: CallLogFormOptions;
+  readonly options: CoordinationOptions;
+  readonly span?: string;
   readonly current?: CallLogDetail["channel"];
 }) {
   return (
-    <Form.Item className="md:col-span-2" name="channel_id" label={f.channel}>
+    <Form.Item className={span} name="channel_id" label={f.channel}>
       <SearchSelect
         allowClear
         placeholder={m.form.pick}
@@ -175,7 +178,10 @@ export function SubjectFields() {
         <Input maxLength={255} />
       </Form.Item>
       <Form.Item className="md:col-span-6" name="detail" label={f.detail}>
-        <Input.TextArea autoSize={{ minRows: 3, maxRows: 12 }} maxLength={5000} />
+        <Input.TextArea
+          autoSize={{ minRows: 3, maxRows: 12 }}
+          maxLength={5000}
+        />
       </Form.Item>
     </>
   );
@@ -189,12 +195,15 @@ export function AppointmentField({ span }: { readonly span: string }) {
   );
 }
 
+export const workTypeLabel = (each: { name: string; path: string }) =>
+  each.path ? `${each.name} · ${each.path}` : each.name;
+
 export function WorkTypeField({
   options,
   current,
   span,
 }: {
-  readonly options: CallLogFormOptions;
+  readonly options: CoordinationOptions;
   readonly current?: CallLogDetail["workType"];
   readonly span: string;
 }) {
@@ -209,7 +218,7 @@ export function WorkTypeField({
         placeholder={m.form.pickWorkType}
         options={choices.map((each) => ({
           value: each.id,
-          label: each.path ? `${each.name} · ${each.path}` : each.name,
+          label: workTypeLabel(each),
         }))}
       />
     </Form.Item>
@@ -222,7 +231,7 @@ export function LocationFields({
   current,
 }: {
   readonly customer: PickedCustomer | null;
-  readonly current?: CallLogDetail;
+  readonly current?: ContactRecord;
 }) {
   const registered = isRegistered(customer) ? customer : null;
   const locations = registered
@@ -247,9 +256,7 @@ export function LocationFields({
           <SearchSelect
             allowClear
             disabled={!locations.length}
-            placeholder={
-              locations.length ? m.form.pick : m.form.noLocations
-            }
+            placeholder={locations.length ? m.form.pick : m.form.noLocations}
             options={locations.map((location) => {
               const use = locationUse(location);
               return {
@@ -269,11 +276,7 @@ export function LocationFields({
           <Input maxLength={500} />
         </Form.Item>
       )}
-      <Form.Item
-        className="md:col-span-2"
-        name="distance"
-        label={f.distance}
-      >
+      <Form.Item className="md:col-span-2" name="distance" label={f.distance}>
         <InputNumber
           className="w-full!"
           controls={false}
@@ -292,7 +295,7 @@ export function CustomerRefFields({
   current,
 }: {
   readonly customer: PickedCustomer | null;
-  readonly current?: CallLogDetail;
+  readonly current?: ContactRecord;
 }) {
   const registered = isRegistered(customer) ? customer : null;
   const same = current?.customer?.id === registered?.id ? current : undefined;
@@ -365,7 +368,11 @@ function RefField<T extends { id: string }>({
         allowClear
         disabled={!options.length}
         placeholder={
-          !customer ? m.form.customerFirst : options.length ? m.form.pick : empty
+          !customer
+            ? m.form.customerFirst
+            : options.length
+              ? m.form.pick
+              : empty
         }
         options={options}
       />

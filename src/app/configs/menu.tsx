@@ -55,6 +55,7 @@ export type MenuIconKey =
   | "biSettings"
   | "crmSettings"
   | "callLog"
+  | "ticket"
   | "apiKey"
   | "erpSync"
   | "migration"
@@ -237,6 +238,13 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     href: ROUTES.callLogs,
     icon: "callLog",
     permissions: ["calllog.read"],
+    group: messages.nav.coordinationGroup,
+  },
+  {
+    label: messages.nav.tickets,
+    href: ROUTES.tickets,
+    icon: "ticket",
+    permissions: ["ticket.read"],
     group: messages.nav.coordinationGroup,
   },
 

@@ -6,7 +6,7 @@ import Text from "antd/es/typography/Text";
 import { appApi } from "@/lib/api/client";
 import type { CustomerContext } from "@/lib/api/call-logs/types";
 import { messages } from "@/lib/messages";
-import { isRegistered, type PickedCustomer } from "./call-log-values";
+import { isRegistered, type PickedCustomer } from "./record-values";
 import { branchOf } from "./format";
 
 const m = messages.callLogs.form;
@@ -107,9 +107,7 @@ export function CustomerField({
         maxLength={255}
         value={value && "unlisted" in value ? value.unlisted : ""}
         onChange={(event) =>
-          onChange(
-            event.target.value ? { unlisted: event.target.value } : null,
-          )
+          onChange(event.target.value ? { unlisted: event.target.value } : null)
         }
       />
     );
@@ -118,7 +116,9 @@ export function CustomerField({
   async function pick(id: string) {
     if (id === TYPED) return onChange({ unlisted: wanted });
     setLoading(true);
-    const result = await appApi<CustomerContext>(`coordination/customers/${id}`);
+    const result = await appApi<CustomerContext>(
+      `coordination/customers/${id}`,
+    );
     setLoading(false);
     if (result.ok) onChange(result.data);
     else message.error(result.message);
@@ -137,9 +137,7 @@ export function CustomerField({
       onSearch={setText}
       onSelect={(id) => void pick(id)}
       filterOption={false}
-      notFoundContent={
-        wanted.length < MIN_SEARCH ? m.typeMore : m.searching
-      }
+      notFoundContent={wanted.length < MIN_SEARCH ? m.typeMore : m.searching}
       options={
         wanted.length >= MIN_SEARCH && settled
           ? [

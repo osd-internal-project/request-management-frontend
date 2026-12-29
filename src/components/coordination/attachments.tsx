@@ -61,11 +61,13 @@ function sort(
 /** The attach button with its rules, and what was refused last time. */
 export function AttachButton({
   taken,
+  label = m.attach,
   busy = false,
   onPick,
 }: {
   /** Names already on the record. */
   readonly taken: readonly string[];
+  readonly label?: string;
   readonly busy?: boolean;
   readonly onPick: (files: File[]) => void;
 }) {
@@ -81,7 +83,10 @@ export function AttachButton({
         hidden
         accept={EXTENSIONS.map((each) => `.${each}`).join(",")}
         onChange={(event) => {
-          const { files, problem } = sort([...(event.target.files ?? [])], taken);
+          const { files, problem } = sort(
+            [...(event.target.files ?? [])],
+            taken,
+          );
           // Emptied so that picking the same file again still counts as a change.
           event.target.value = "";
           setProblem(problem);
@@ -93,7 +98,7 @@ export function AttachButton({
         loading={busy}
         onClick={() => input.current?.click()}
       >
-        {m.attach}
+        {label}
       </Button>
       <Text type="secondary" className="text-xs">
         {m.rule}

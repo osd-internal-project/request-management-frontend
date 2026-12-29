@@ -1,24 +1,12 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type ReactNode,
-} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Button,
   Card,
   ConfigProvider,
-  DatePicker,
-  Empty,
   Grid,
-  Input,
-  Pagination,
-  Select,
   Spin,
   Table,
   Tabs,
@@ -26,32 +14,52 @@ import {
 } from "antd";
 import type { ColumnType } from "antd/es/table";
 import Text from "antd/es/typography/Text";
-import dayjs from "dayjs";
 import { PageHeader } from "@/components/admin/page-header";
-import { SearchSelect } from "@/components/ui/search-select";
 import type {
-  CallLogFormOptions,
   CallLogList,
   CallLogListItem,
+  CoordinationOptions,
 } from "@/lib/api/call-logs/types";
 import { messages } from "@/lib/messages";
 import { ROUTES } from "@/lib/routes";
 import {
-  DEFAULT_SORT,
-  DEFAULT_STATUS,
-  PAGE_SIZE,
-  type ListParams,
-  type SORT_FIELDS,
+  callLogQuery,
+  DEFAULT_CALL_LOG_SORT,
+  type CallLogParams,
 } from "./call-log-query";
-import { timeOf, when } from "./format";
+import { when } from "./format";
+import {
+  Below,
+  choicesOf,
+  CustomRange,
+  DateFilter,
+  EmptyList,
+  ExportButton,
+  ListFooter,
+  PHONE_THEME,
+  PickFilter,
+  sortable,
+  sortOf,
+  SortSelect,
+  StatusFilter,
+  TextFilter,
+  useListParams,
+} from "./list-parts";
 
 const m = messages.callLogs;
 const f = m.filters;
-const SEARCH_DELAY_MS = 400;
-const DAY = "YYYY-MM-DD";
 
 /** Filters that make an empty list the filters' doing, not a quiet day. */
 const NARROWING = ["q", "status", "type", "channel", "date"] as const;
+const CLEARED: CallLogParams = {
+  q: undefined,
+  status: undefined,
+  type: undefined,
+  channel: undefined,
+  date: undefined,
+  from: undefined,
+  to: undefined,
+};
 
 function StatusTag({ status }: { readonly status: CallLogListItem["status"] }) {
   return (
@@ -68,87 +76,51 @@ const customerName = (row: CallLogListItem) =>
     .filter(Boolean)
     .join(" · ");
 
+function TicketCell({ ticket }: Pick<CallLogListItem, "ticket">) {
+  if (!ticket) return <Text type="secondary">{m.none}</Text>;
+  return (
+    <>
+      {ticket.id ? (
+        <Link
+          href={ROUTES.ticketDetail(ticket.id)}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {ticket.ticketNo}
+        </Link>
+      ) : (
+        ticket.ticketNo
+      )}
+      <Below>{messages.tickets.status[ticket.status]}</Below>
+    </>
+  );
+}
+
 export function CallLogListView({
   params,
   list,
   options,
   asOf,
   canRecord,
+  canExport,
 }: {
-  readonly params: ListParams;
+  readonly params: CallLogParams;
   readonly list: CallLogList;
-  readonly options: CallLogFormOptions;
+  readonly options: CoordinationOptions;
   /** When the server read this page. */
   readonly asOf: string;
   readonly canRecord: boolean;
+  readonly canExport: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const isPhone = Grid.useBreakpoint().md === false;
-  const [search, setSearch] = useState(params.q ?? "");
+  const { pending, change } = useListParams(ROUTES.callLogs, params);
   const tab = params.tab === "all" ? "all" : "mine";
-  const sort = params.sort ?? DEFAULT_SORT;
-  const status = params.status ?? DEFAULT_STATUS;
-  const badRange =
-    params.date === "custom" &&
-    Boolean(params.from && params.to && params.from > params.to);
+  const sort = params.sort ?? DEFAULT_CALL_LOG_SORT;
 
-  /** Any change but the page itself goes back to page 1. */
-  function change(next: ListParams) {
-    const merged = { ...params, page: undefined, ...next };
-    const query = new URLSearchParams(
-      Object.entries(merged).filter((entry): entry is [string, string] =>
-        Boolean(entry[1]),
-      ),
-    );
-    startTransition(() =>
-      router.replace(`${ROUTES.callLogs}${query.size ? `?${query}` : ""}`, {
-        scroll: false,
-      }),
-    );
-  }
-
-  // The debounced search must merge into the filters as they are when it
-  // fires, not as they were when the key was pressed.
-  const latestChange = useRef(change);
-  useEffect(() => {
-    latestChange.current = change;
-  });
-  const searched = params.q ?? "";
-  useEffect(() => {
-    const wanted = search.trim();
-    if (wanted === searched) return;
-    const timer = setTimeout(
-      () => latestChange.current({ q: wanted || undefined }),
-      SEARCH_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [search, searched]);
-
-  // Coming back to the page reads it again; filters and page stay.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible")
-        startTransition(() => router.refresh());
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [router]);
-
-  const sorter = (
-    field: (typeof SORT_FIELDS)[number],
-  ): ColumnType<CallLogListItem> => ({
-    key: field,
-    sorter: true,
-    // The repeated first step skips antd's "unsorted": a list is always in some order.
-    sortDirections: ["ascend", "descend", "ascend"],
-    sortOrder:
-      sort === field ? "ascend" : sort === `-${field}` ? "descend" : null,
-  });
   const columns: ColumnType<CallLogListItem>[] = [
     {
       title: m.columns.no,
-      ...sorter("no"),
+      ...sortable("no", sort),
       render: (_, row) => (
         <>
           <Link
@@ -166,7 +138,7 @@ export function CallLogListView({
     },
     {
       title: m.columns.customer,
-      ...sorter("customer"),
+      ...sortable("customer", sort),
       render: (_, row) => (
         <>
           {customerName(row)}
@@ -176,7 +148,7 @@ export function CallLogListView({
     },
     {
       title: m.columns.type,
-      ...sorter("type"),
+      ...sortable("type", sort),
       render: (_, row) => (
         <>
           {row.typeName}
@@ -186,7 +158,7 @@ export function CallLogListView({
     },
     {
       title: m.columns.contactedAt,
-      ...sorter("contacted_at"),
+      ...sortable("contacted_at", sort),
       className: "whitespace-nowrap",
       render: (_, row) => when(row.contactedAt),
     },
@@ -203,7 +175,7 @@ export function CallLogListView({
       : []),
     {
       title: m.columns.followUp,
-      ...sorter("follow_up_at"),
+      ...sortable("follow_up_at", sort),
       className: "whitespace-nowrap",
       render: (_, row) =>
         row.followUpAt ? (
@@ -213,168 +185,89 @@ export function CallLogListView({
         ),
     },
     {
+      title: m.columns.ticket,
+      ...sortable("ticket", sort),
+      className: "whitespace-nowrap",
+      render: (_, row) => <TicketCell ticket={row.ticket} />,
+    },
+    {
       title: m.columns.status,
-      ...sorter("status"),
+      ...sortable("status", sort),
       render: (_, row) => <StatusTag status={row.status} />,
     },
   ];
 
   const filtered = NARROWING.some((key) => params[key]);
   const empty = (
-    <Empty
-      image={Empty.PRESENTED_IMAGE_SIMPLE}
-      description={filtered ? m.emptyFiltered : m.emptyPending}
-    >
-      {filtered && (
-        <Button
-          type="link"
-          onClick={() => {
-            setSearch("");
-            change({
-              q: undefined,
-              status: undefined,
-              type: undefined,
-              channel: undefined,
-              date: undefined,
-              from: undefined,
-              to: undefined,
-            });
-          }}
-        >
-          {f.clear}
-        </Button>
-      )}
-    </Empty>
+    <EmptyList
+      text={filtered ? m.emptyFiltered : m.emptyPending}
+      onClear={filtered ? () => change(CLEARED) : undefined}
+    />
   );
 
   return (
-    <ConfigProvider
-      theme={
-        isPhone
-          ? {
-              token: { controlHeight: 44 },
-              components: { Pagination: { itemSize: 44 } },
-            }
-          : undefined
-      }
-    >
+    <ConfigProvider theme={isPhone ? PHONE_THEME : undefined}>
       <div className="flex flex-col gap-4">
         <PageHeader
           title={m.title}
           extra={
-            canRecord && (
-              <Button
-                type="primary"
-                onClick={() => router.push(ROUTES.callLogNew)}
-              >
-                {m.newTitle}
-              </Button>
-            )
+            <span className="flex flex-wrap gap-2">
+              {canExport && (
+                <ExportButton
+                  resource="call-logs"
+                  query={callLogQuery(params)}
+                  total={list.total}
+                />
+              )}
+              {canRecord && (
+                <Button
+                  type="primary"
+                  onClick={() => router.push(ROUTES.callLogNew)}
+                >
+                  {m.newTitle}
+                </Button>
+              )}
+            </span>
           }
         />
         <Card styles={{ body: { padding: 0 } }}>
           <div className="grid grid-cols-1 gap-2 p-4 pb-2 md:grid-cols-2 xl:grid-cols-[minmax(240px,1.4fr)_repeat(4,minmax(0,1fr))]">
-            <Input
-              allowClear
-              aria-label={f.search}
-              placeholder={f.search}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+            <TextFilter
+              label={f.search}
+              value={params.q}
+              onChange={(q) => change({ q })}
             />
-            <Select<string[]>
-              mode="multiple"
-              maxTagCount="responsive"
-              aria-label={f.status}
-              placeholder={f.allStatuses}
-              value={status === "all" ? [] : status.split(",")}
-              onChange={(values) => change({ status: statusParam(values) })}
-              options={[
-                { value: DEFAULT_STATUS, label: f.pending },
-                ...Object.entries(m.status).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ]}
+            <StatusFilter
+              value={params.status}
+              pendingLabel={f.pending}
+              statuses={m.status}
+              onChange={(status) => change({ status })}
             />
-            <SearchSelect
-              allowClear
-              aria-label={m.fields.type}
-              placeholder={f.type}
-              value={params.type ?? null}
-              onChange={(value) =>
-                change({ type: (value as string | undefined) ?? undefined })
-              }
-              options={options.types.map((each) => ({
-                value: each.id,
-                label: each.name,
-              }))}
+            <PickFilter
+              label={f.type}
+              value={params.type}
+              options={choicesOf(options.types)}
+              onChange={(type) => change({ type })}
             />
-            <SearchSelect
-              allowClear
-              aria-label={m.fields.channel}
-              placeholder={f.channel}
-              value={params.channel ?? null}
-              onChange={(value) =>
-                change({ channel: (value as string | undefined) ?? undefined })
-              }
-              options={options.channels.map((each) => ({
-                value: each.id,
-                label: each.name,
-              }))}
+            <PickFilter
+              label={f.channel}
+              value={params.channel}
+              options={choicesOf(options.channels)}
+              onChange={(channel) => change({ channel })}
             />
-            <Select
-              aria-label={f.date}
-              value={params.date ?? "all"}
-              onChange={(value) =>
-                change({
-                  date: value === "all" ? undefined : value,
-                  from: undefined,
-                  to: undefined,
-                })
-              }
-              options={Object.entries(f.dates).map(([value, label]) => ({
-                value,
-                label,
-              }))}
+            <DateFilter
+              params={params}
+              label={f.date}
+              choices={f.dates}
+              onChange={change}
             />
-            <Select
-              className="md:hidden!"
-              aria-label={f.sort}
+            <SortSelect
               value={sort}
+              choices={f.sorts}
               onChange={(value) => change({ sort: value })}
-              options={[
-                ...Object.entries(f.sorts).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-                ...(sort in f.sorts
-                  ? []
-                  : [{ value: sort, label: f.customSort }]),
-              ]}
             />
           </div>
-          {params.date === "custom" && (
-            <div className="flex flex-wrap items-center gap-2 px-4 pb-2">
-              {(["from", "to"] as const).map((edge) => (
-                <DatePicker
-                  key={edge}
-                  aria-label={`${f.date} ${f[edge]}`}
-                  placeholder={f[edge]}
-                  format="DD/MM/YYYY"
-                  status={badRange ? "error" : undefined}
-                  value={params[edge] ? dayjs(params[edge], DAY) : null}
-                  onChange={(day) =>
-                    change({ [edge]: day ? day.format(DAY) : undefined })
-                  }
-                />
-              ))}
-              {badRange && (
-                <Text type="danger" role="alert">
-                  {f.badRange}
-                </Text>
-              )}
-            </div>
-          )}
+          <CustomRange params={params} label={f.date} onChange={change} />
 
           <Tabs
             className="px-4!"
@@ -396,7 +289,7 @@ export function CallLogListView({
             loading={pending}
             dataSource={list.data}
             pagination={false}
-            scroll={{ x: 900 }}
+            scroll={{ x: 1000 }}
             locale={{ emptyText: empty }}
             columns={columns}
             showSorterTooltip={false}
@@ -404,14 +297,7 @@ export function CallLogListView({
               onClick: () => router.push(ROUTES.callLogDetail(row.id)),
               className: "cursor-pointer",
             })}
-            onChange={(_, __, sorted) => {
-              const { columnKey, order } = Array.isArray(sorted)
-                ? sorted[0]
-                : sorted;
-              change({
-                sort: `${order === "descend" ? "-" : ""}${String(columnKey)}`,
-              });
-            }}
+            onChange={(_, __, sorted) => change({ sort: sortOf(sorted) })}
           />
 
           <Spin spinning={pending} classNames={{ root: "md:hidden" }}>
@@ -440,7 +326,7 @@ export function CallLogListView({
                           : row.typeName}
                       </span>
                       <Text type="secondary" className="shrink-0 text-xs">
-                        {row.callLogNo}
+                        {row.ticket?.ticketNo ?? row.callLogNo}
                       </Text>
                     </span>
                   </Link>
@@ -449,47 +335,14 @@ export function CallLogListView({
             </ul>
           </Spin>
 
-          {list.total > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-border-soft)] px-4 py-3">
-              <Text type="secondary" className="text-xs">
-                {m.range(
-                  (list.page - 1) * PAGE_SIZE + 1,
-                  Math.min(list.page * PAGE_SIZE, list.total),
-                  list.total,
-                )}
-                <span className="ms-4">{m.asOf(timeOf(asOf))}</span>
-              </Text>
-              <Pagination
-                hideOnSinglePage
-                showSizeChanger={false}
-                current={list.page}
-                pageSize={PAGE_SIZE}
-                total={list.total}
-                onChange={(page) => change({ page: String(page) })}
-              />
-            </div>
-          )}
+          <ListFooter
+            page={list.page}
+            total={list.total}
+            asOf={asOf}
+            onPage={(page) => change({ page })}
+          />
         </Card>
       </div>
     </ConfigProvider>
   );
-}
-
-function Below({ children }: { readonly children: ReactNode }) {
-  return children ? (
-    <Text type="secondary" className="block text-xs">
-      {children}
-    </Text>
-  ) : null;
-}
-
-/**
- * งานค้าง already means a set of statuses, so it stands alone: picking it drops
- * the others and picking another drops it. Nothing picked is every status.
- */
-function statusParam(values: readonly string[]): string | undefined {
-  const last = values.at(-1);
-  if (!last) return "all";
-  if (last === DEFAULT_STATUS) return undefined;
-  return values.filter((value) => value !== DEFAULT_STATUS).join(",");
 }

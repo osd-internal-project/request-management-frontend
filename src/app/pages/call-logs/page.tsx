@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { CallLogListView } from "@/components/coordination/call-log-list";
 import {
-  readListParams,
-  toApiQuery,
+  callLogQuery,
+  readCallLogParams,
 } from "@/components/coordination/call-log-query";
 import { LoadError } from "@/components/coordination/load-error";
-import { getCallLogFormOptions, getCallLogs } from "@/lib/api/call-logs";
+import { getCoordinationOptions, getCallLogs } from "@/lib/api/call-logs";
 import { messages } from "@/lib/messages";
 import { HOME_PATH } from "@/lib/routes";
 import { can, getSession } from "@/lib/session";
@@ -19,10 +19,10 @@ export default async function CallLogsPage({
   const session = await getSession();
   if (!can(session, "calllog.read")) redirect(HOME_PATH);
 
-  const params = readListParams(await searchParams);
+  const params = readCallLogParams(await searchParams);
   const [list, options] = await Promise.all([
-    getCallLogs(toApiQuery(params)),
-    getCallLogFormOptions(),
+    getCallLogs(callLogQuery(params)),
+    getCoordinationOptions(),
   ]);
   if (!list.ok || !options.ok) {
     return (
@@ -40,6 +40,7 @@ export default async function CallLogsPage({
       options={options.data}
       asOf={new Date().toISOString()}
       canRecord={can(session, "calllog.manage")}
+      canExport={can(session, "coordination.export")}
     />
   );
 }

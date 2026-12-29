@@ -35,6 +35,19 @@ export function when(iso: string | Date): string {
   return m.at(`${weekday} ${date}`, timeOf(at));
 }
 
+/** `25 ธ.ค. 11:30–12:00`, with the second day too when it runs past midnight. */
+export function period(start: string, end: string): string {
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString("th-TH", {
+      ...ZONE,
+      day: "numeric",
+      month: "short",
+    });
+  const until =
+    date(start) === date(end) ? timeOf(end) : `${date(end)} ${timeOf(end)}`;
+  return `${date(start)} ${timeOf(start)}–${until}`;
+}
+
 export const dateOf = (iso: string) =>
   new Date(iso).toLocaleDateString("th-TH", {
     ...ZONE,
@@ -42,6 +55,23 @@ export const dateOf = (iso: string) =>
     month: "short",
     year: "numeric",
   });
+
+/** `2 ชม. 30 นาที`. Never rolled into days: how long one is depends on the calendar. */
+export function workingTime(ms: number): string {
+  const total = Math.round(ms / 60_000);
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return [
+    hours > 0 && m.hours(hours),
+    (minutes > 0 || !hours) && m.minutes(minutes),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The time a symptom or job type allows: `4 ชม.` · `2 วันทำการ`. */
+export const allowance = (hours: number, coverage: "24" | "8"): string =>
+  coverage === "24" ? m.hours(hours) : m.workdays(hours / 8);
 
 export const locationUse = ({
   isBilling,
@@ -79,9 +109,7 @@ export const branchOf = (customer: {
   branchName: string | null;
 }): string =>
   customer.branchName ??
-  (customer.branchCode === "00000"
-    ? m.fields.headOffice
-    : customer.branchCode);
+  (customer.branchCode === "00000" ? m.fields.headOffice : customer.branchCode);
 
 export const mapUrl = (place: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
