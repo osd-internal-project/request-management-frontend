@@ -13,6 +13,7 @@ import {
   advanceRequest,
   completeRequest,
   decideCase,
+  declineRequest,
   getSubRequestSummary,
   holdRequest,
   receiveRequest,
@@ -23,7 +24,18 @@ import {
   saveDraft,
   submitRequest,
 } from "@/lib/api/client-requests";
-import { failureText } from "@/lib/api/client";
+import {
+  NO_ERRORS,
+  problemsOf,
+  toastOf,
+  type Failure,
+  type FieldErrors,
+} from "@/components/requests/field-errors";
+import {
+  useReportFailure,
+  type FailurePlace,
+} from "@/components/requests/request-failure-context";
+import { useFieldErrors } from "@/components/requests/use-field-errors";
 import type {
   CodedLabel,
   FlowMoves,
@@ -42,6 +54,7 @@ import {
   ReceiverPicker,
   type PickablePerson,
 } from "@/components/requests/receiver-picker";
+import { FieldError } from "@/components/requests/request-form";
 import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import { ROUTES } from "@/lib/routes";
 import type { Session } from "@/lib/session-shape";
@@ -121,7 +134,9 @@ export function RequestActions({
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const reportFailure = useReportFailure();
+  /** What the server refused in the reason dialog that is open. */
+  const [askErrors, setAskErrors] = useState<FieldErrors>(NO_ERRORS);
   /** Which reason dialog is open, if any. */
   const [asking, setAsking] = useState<ReasonAction | null>(null);
   /** The receiver picker a draft needs before it can be submitted. */
@@ -140,15 +155,11 @@ export function RequestActions({
 
   async function run(
     name: string,
-    action: () => Promise<{
-      ok: boolean;
-      message?: string;
-      details?: { field: string; reason: string }[];
-    }>,
+    action: () => Promise<{ ok: boolean } & Failure>,
     done: () => string = () => messages.requestDetail.actionDone,
   ) {
     setBusy(name);
-    setError(null);
+    setAskErrors(NO_ERRORS);
 
     const result = await action();
 
@@ -157,15 +168,27 @@ export function RequestActions({
     if (result.ok) {
       void message.success(done());
       router.refresh();
-    } else {
-      // `REQ_FIELD_MISSING` names each missing field in `details`; without them
-      // the requester reads "ไม่ครบ" and cannot tell which one.
-      const text = failureText(result);
-      setError(text);
-      // A toast too: the inline alert sits behind an open dialog.
-      void message.error(text);
-    }
+    } else refuse(name, result);
     return result.ok;
+  }
+
+  /** One message, and each problem at its field: in the dialog, or in the card that has it. */
+  function refuse(name: string, result: Failure) {
+    const problems = problemsOf(result);
+    const inDialog = problems.filter((one) => DIALOG_FIELDS.includes(one.key));
+    setAskErrors(
+      Object.fromEntries(inDialog.map((one) => [one.key, one.text])),
+    );
+    const shown = [
+      ...inDialog.map((one) => one.key),
+      ...reportFailure(problems, CORRECTED_AT[name] ?? []),
+    ];
+    void message.error({
+      content: toastOf(result, problems, (key) => shown.includes(key)),
+      duration: shown.length ? 5 : 8,
+    });
+    // The page is showing what the request said before somebody edited or moved it.
+    if (OUTDATED.includes(result.code ?? "")) router.refresh();
   }
 
   /** The sub-request warning first, then the move; the button spins meanwhile. */
@@ -174,7 +197,6 @@ export function RequestActions({
     ask: Omit<Parameters<typeof checkSubRequests>[0], "requestId">,
   ) {
     setBusy(name);
-    setError(null);
     await checkSubRequests({ requestId: request.id, ...ask });
     setBusy(null);
   }
@@ -205,13 +227,12 @@ export function RequestActions({
   /** Loads what is open first; cancelling cannot ask about a list it does not have. */
   async function openWithSubRequests(name: string, open: () => void) {
     setBusy(name);
-    setError(null);
     const result = await getSubRequestSummary(request.id);
     setBusy(null);
     setSubRequests(result.ok ? result.data : null);
 
     if (!result.ok && name === "cancel") {
-      setError(messages.requestDetail.subRequests.cancelLoadFailed);
+      void message.error(messages.requestDetail.subRequests.cancelLoadFailed);
       return;
     }
     open();
@@ -263,6 +284,15 @@ export function RequestActions({
         onClick={() => void run("receive", () => receiveRequest(request.id))}
       >
         {messages.requestDetail.receive}
+      </Button>,
+    );
+  }
+
+  // Beside รับเรื่อง: work handed to this person mid-way may also be refused.
+  if (offered.has("decline")) {
+    actions.push(
+      <Button key="decline" onClick={() => setAsking("decline")}>
+        {messages.requestDetail.decline}
       </Button>,
     );
   }
@@ -507,13 +537,12 @@ export function RequestActions({
     );
   }
 
-  if (!actions.length && !error) return null;
+  if (!actions.length) return null;
 
   return (
     // Phones: a bar pinned to the bottom, so the next move is always in reach.
     <div className="space-y-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-black/10 max-md:bg-white max-md:p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-      {error && <Alert type="error" showIcon title={error} />}
-      {actions.length > 0 && <Space wrap>{actions}</Space>}
+      <Space wrap>{actions}</Space>
 
       <Modal
         open={picking}
@@ -575,6 +604,7 @@ export function RequestActions({
         mode={handingOn}
         queued={request.status === "submitted"}
         returned={request.status === "returned"}
+        working={["in_progress", "on_hold"].includes(request.status)}
         choices={request.handOnChoices ?? []}
         directory={request.directory ?? null}
         currentTeamId={request.pickerTeamId}
@@ -601,8 +631,12 @@ export function RequestActions({
         returnLabel={sendBackLabel}
         approveNoteOptional={request.approveNoteOptional}
         subRequests={subRequests}
-        onCancel={() => setAsking(null)}
-        onConfirm={async (note, reasonCode, subChoice) => {
+        errors={askErrors}
+        onCancel={() => {
+          setAsking(null);
+          setAskErrors(NO_ERRORS);
+        }}
+        onConfirm={async (note, reasonCode, subChoice, followUpDate) => {
           const action = asking;
           if (!action) return false;
 
@@ -634,7 +668,13 @@ export function RequestActions({
                       note,
                     });
               case "hold":
-                return holdRequest(request.id, { reason: note });
+                return holdRequest(request.id, {
+                  reason: note,
+                  // The dialog does not confirm a hold without it.
+                  follow_up_date: followUpDate ?? "",
+                });
+              case "decline":
+                return declineRequest(request.id, { reason: note });
               case "close":
                 return closeRequest(request.id, note || undefined);
               case "reopen":
@@ -650,7 +690,27 @@ export function RequestActions({
   );
 }
 
+/** The reason dialog's inputs, as the backend names them. */
+const DIALOG_FIELDS = ["note", "reason", "reason_code", "follow_up_date"];
+
+/** Where on this page what a move lacks is filled in. */
+const CORRECTED_AT: Readonly<Record<string, readonly FailurePlace[]>> = {
+  submit: ["request", "documents"],
+  resubmit: ["request", "documents"],
+  advance: ["step", "documents"],
+  complete: ["step"],
+};
+
+/** Refusals that say the page is behind; what was typed stays while it reloads. */
+const OUTDATED = ["APV_VERSION_STALE", "CONFLICT", "REQ_STATE_INVALID"];
+
 const EMPTY_SUMMARY: SubRequestSummary = { open: [], missing: [] };
+
+const HAND_ON_FIELDS = [
+  "assignee_user_id",
+  "receiver_user_id",
+  "receiver_org_unit_id",
+];
 
 /** Whether a sub-request may go to `person` — mirrors `moveRefusal` on the server. */
 function mayMoveTo(sub: OpenSubRequest, person: string | undefined): boolean {
@@ -671,14 +731,15 @@ type HandOnMode = "transfer" | "assign" | "change_receiver";
  * nobody has accepted it or once it came back (23 ธ.ค. 2569). Of the others, `transfer` is a head choosing who in the team holds
  * its work; `assign` is the holder passing it on, to anybody in the company —
  * picked by team and person as in the new-request form. Before anyone has received it
- * the chosen person becomes the receiver and accepts it themselves; after, the
- * assignee — the hint says which, so nobody expects work to have started.
+ * the chosen person becomes the receiver; after, the assignee. Either way they
+ * press "รับเรื่อง" before working on it (28 ธ.ค. 2569), and the hint says so.
  */
 export function HandOnDialog({
   requestId,
   mode,
   queued,
   returned,
+  working,
   choices,
   directory,
   currentTeamId,
@@ -693,6 +754,8 @@ export function HandOnDialog({
   readonly queued: boolean;
   /** Back with the requester: choosing does not send it, "ยื่นใหม่" does. */
   readonly returned: boolean;
+  /** Being worked on or on hold: the chosen person has to accept it first. */
+  readonly working: boolean;
   /** `transfer`: the receiving team. */
   readonly choices: readonly { id: string; label: string }[];
   /** `assign`: the whole company. */
@@ -711,7 +774,7 @@ export function HandOnDialog({
   const [team, setTeam] = useState<string | undefined>(currentTeamId);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problems] = useFieldErrors((key) => HAND_ON_FIELDS.includes(key));
 
   /*
     The sub-requests the holder raised go along unless unticked (24 ธ.ค. 2569):
@@ -732,7 +795,7 @@ export function HandOnDialog({
   function close() {
     setPerson(undefined);
     setNote("");
-    setError(null);
+    problems.clear();
     setTakeAlong(true);
     onClose();
   }
@@ -741,7 +804,7 @@ export function HandOnDialog({
     if (!ready || !mode) return;
 
     setBusy(true);
-    setError(null);
+    problems.clear();
 
     const remark = note.trim() || undefined;
     const result =
@@ -770,7 +833,7 @@ export function HandOnDialog({
       setPerson(undefined);
       setNote("");
       onDone();
-    } else setError(failureText(result));
+    } else problems.show(result);
   }
 
   const hint =
@@ -784,7 +847,9 @@ export function HandOnDialog({
         : messages.requestDetail.transferHintWorking
       : queued
         ? messages.requestDetail.assignHintQueued
-        : messages.requestDetail.assignHintWorking;
+        : working
+          ? messages.requestDetail.assignHintWorking
+          : messages.requestDetail.assignHintStep;
 
   return (
     <Modal
@@ -801,7 +866,6 @@ export function HandOnDialog({
       confirmLoading={busy}
       okButtonProps={{ disabled: !ready }}
     >
-      {error && <Alert type="error" showIcon title={error} className="mb-3!" />}
       <p className="mb-2 text-gray-500">{hint}</p>
 
       {mode === "assign" || mode === "change_receiver" ? (
@@ -812,21 +876,30 @@ export function HandOnDialog({
           onChange={(next) => {
             setTeam(next.teamId);
             setPerson(next.personId);
+            problems.clear();
           }}
+          errors={problems.errors}
           exclude={exclude}
           personRequired={mode === "assign"}
         />
       ) : choices.length ? (
-        <SearchSelect
-          className="w-full"
-          value={person}
-          onChange={setPerson}
-          placeholder={messages.requestDetail.assignPlaceholder}
-          options={choices.map((choice) => ({
-            value: choice.id,
-            label: choice.label,
-          }))}
-        />
+        <>
+          <SearchSelect
+            className="w-full"
+            value={person}
+            status={problems.errors.assignee_user_id ? "error" : undefined}
+            onChange={(next?: string) => {
+              setPerson(next);
+              problems.clear();
+            }}
+            placeholder={messages.requestDetail.assignPlaceholder}
+            options={choices.map((choice) => ({
+              value: choice.id,
+              label: choice.label,
+            }))}
+          />
+          <FieldError text={problems.errors.assignee_user_id} />
+        </>
       ) : (
         <Alert
           type="warning"

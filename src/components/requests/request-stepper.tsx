@@ -11,7 +11,8 @@ const t = messages.requestDetail.flow;
 
 /**
  * The request's flow steps: passed, current, not yet reached. A branch that was
- * never taken stays "not yet", because only visited steps have a run.
+ * never taken stays "not yet", because only visited steps have a run — and so does
+ * a step after the current one: the request came back and will go through it again.
  */
 export function RequestStepper({
   steps,
@@ -31,11 +32,11 @@ export function RequestStepper({
   const visited = new Set(runs.map((run) => run.stepCode));
   const currentIndex = steps.findIndex((step) => step.code === currentStepCode);
 
-  const items = steps.map((step) => {
+  const items = steps.map((step, index) => {
     const isCurrent = step.code === currentStepCode;
     const status: "finish" | "process" | "wait" = isCurrent
       ? "process"
-      : visited.has(step.code)
+      : visited.has(step.code) && (currentIndex < 0 || index < currentIndex)
         ? "finish"
         : "wait";
 

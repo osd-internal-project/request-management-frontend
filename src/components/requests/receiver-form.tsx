@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Alert, App, Button, Card } from "antd";
 import Paragraph from "antd/es/typography/Paragraph";
 import { completeRequest, saveReceiverForm } from "@/lib/api/client-requests";
-import { failureText } from "@/lib/api/client";
 import { FIELD_GRID } from "@/components/requests/field-grid";
 import { SchemaField } from "@/components/requests/request-form";
+import { fieldOf } from "@/components/requests/field-errors";
+import { useFieldErrors } from "@/components/requests/use-field-errors";
 import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import { fieldOrder, type FormSchema } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
@@ -52,7 +53,10 @@ export function ReceiverForm({
   const router = useRouter();
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [problems, fieldsRoot] = useFieldErrors(
+    (key) => fieldOf(key) in (schema.properties ?? {}),
+  );
 
   const required = new Set(schema.required ?? []);
 
@@ -65,15 +69,12 @@ export function ReceiverForm({
   /** A draft: kept without finishing, completeness checked only by "ทำเสร็จแล้ว". */
   async function saveDraft() {
     setSaving(true);
-    setError(null);
+    problems.clear();
     const result = await saveReceiverForm(requestId, values, updatedAt);
     setSaving(false);
     if (!result.ok) {
-      setError(
-        result.code === "REQ_STALE"
-          ? messages.requestDetail.edit.stale
-          : failureText(result),
-      );
+      if (result.code === "REQ_STALE") setStale(true);
+      else problems.show(result);
       return;
     }
     void message.success(messages.requestDetail.edit.draftSaved);
@@ -82,7 +83,7 @@ export function ReceiverForm({
 
   async function finish() {
     setBusy(true);
-    setError(null);
+    problems.clear();
     await checkSubRequests({
       requestId,
       title: messages.requestDetail.complete,
@@ -94,7 +95,6 @@ export function ReceiverForm({
 
   async function submit() {
     setBusy(true);
-    setError(null);
 
     const result = await completeRequest(requestId, values);
 
@@ -102,7 +102,7 @@ export function ReceiverForm({
 
     if (!result.ok) {
       // The backend names every missing field at once, in `details`.
-      setError(failureText(result));
+      problems.show(result);
       return;
     }
 
@@ -112,8 +112,25 @@ export function ReceiverForm({
 
   return (
     <Card title={messages.requestDetail.receiverFormTitle} size="small">
-      <div className="space-y-4">
-        {error && <Alert type="error" showIcon title={error} />}
+      <div className="space-y-4" ref={fieldsRoot}>
+        {stale && (
+          <Alert
+            type="error"
+            showIcon
+            title={messages.requestDetail.edit.stale}
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  setStale(false);
+                  router.refresh();
+                }}
+              >
+                {messages.requestDetail.edit.staleReload}
+              </Button>
+            }
+          />
+        )}
 
         <Paragraph type="secondary" className="mb-0! text-xs">
           {messages.requestDetail.receiverFormHint}
@@ -127,9 +144,11 @@ export function ReceiverForm({
               property={property}
               required={required.has(name)}
               value={values[name]}
-              onChange={(next) =>
-                setValues((current) => ({ ...current, [name]: next }))
-              }
+              errors={problems.errors}
+              onChange={(next) => {
+                setValues((current) => ({ ...current, [name]: next }));
+                problems.clearField(name);
+              }}
             />
           ))}
         </div>

@@ -13,6 +13,8 @@ export interface Deadline {
   /** `overrunMs` — working time past the budget, sent for a `breached` clock. */
   slaClock?: {
     state: string;
+    /** The deadline is a date the requester asked for; a pause does not move it. */
+    dueFixed?: boolean | null;
     overrunMs?: number | null;
     paused?: { budgetMs: number; remainingMs: number; started: boolean } | null;
   } | null;
@@ -57,7 +59,8 @@ export function workdaysLate(dueAt: string, completedAt: string): number {
  */
 export function dueVerdict(row: Deadline, now: number): DueVerdict {
   const clock = row.slaClock;
-  if (clock?.state === "paused") return pausedVerdict(clock.paused);
+  // A fixed deadline comes whether the work is parked or not, so it reads as a running one.
+  if (clock?.state === "paused" && !clock.dueFixed) return pausedVerdict(clock.paused);
   if (clock?.state === "met") return { kind: "on_time" };
   if (clock?.state === "breached") return { kind: "late", workMs: clock.overrunMs ?? null };
   if (clock?.state === "cancelled" || row.status === "cancelled" || !row.dueAt) {

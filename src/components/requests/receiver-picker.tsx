@@ -5,6 +5,8 @@ import type { OrgUnitShape } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
 import { buildUnitTree, subtreeIds } from "@/lib/org/org-tree";
 import { SearchSelect, SearchTreeSelect } from "@/components/ui/search-select";
+import { NO_ERRORS, type FieldErrors } from "./field-errors";
+import { FieldError } from "./request-form";
 
 /** A person as a picker needs them: where they sit decides which team lists them. */
 export interface PickablePerson {
@@ -31,6 +33,7 @@ export function ReceiverPicker({
   onChange,
   exclude = [],
   personRequired,
+  errors = NO_ERRORS,
 }: {
   readonly units: readonly OrgUnitShape[];
   readonly people: readonly PickablePerson[];
@@ -40,6 +43,8 @@ export function ReceiverPicker({
   readonly exclude?: readonly (string | null | undefined)[];
   /** false = a team alone is enough, and the request waits in its queue. */
   readonly personRequired: boolean;
+  /** Named as the backend names them; whoever is chosen is receiver or assignee. */
+  readonly errors?: FieldErrors;
 }) {
   const m = messages.requestForm;
   const tree = useMemo(
@@ -47,6 +52,8 @@ export function ReceiverPicker({
     [units],
   );
   const { teamId, personId } = value;
+  const teamError = errors.receiver_org_unit_id;
+  const personError = errors.receiver_user_id ?? errors.assignee_user_id;
   const candidates = useMemo(() => {
     const branch = teamId ? subtreeIds([...units], teamId) : null;
     return people.filter(
@@ -65,11 +72,13 @@ export function ReceiverPicker({
           allowClear
           treeDefaultExpandAll
           value={teamId}
+          status={teamError ? "error" : undefined}
           // The person already chosen may not be in the new team.
           onChange={(next?: string) => onChange({ teamId: next })}
           placeholder={m.receiverTeamPlaceholder}
           treeData={tree}
         />
+        <FieldError text={teamError} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-sm text-gray-600">{m.receiver}</span>
@@ -77,6 +86,7 @@ export function ReceiverPicker({
           className="w-full"
           allowClear
           value={personId}
+          status={personError ? "error" : undefined}
           onChange={(next?: string) => onChange({ teamId, personId: next })}
           placeholder={messages.requestDetail.assignPlaceholder}
           options={candidates.map((person) => ({
@@ -84,6 +94,7 @@ export function ReceiverPicker({
             label: person.label,
           }))}
         />
+        <FieldError text={personError} />
         {teamId && !candidates.length ? (
           <span className="text-xs text-gray-500">{m.receiverTeamEmpty}</span>
         ) : !personRequired && teamId && !personId ? (

@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Tag, Upload } from "antd";
+import { Button, Tag, Upload } from "antd";
 import { uploadAttachment } from "@/lib/api/client-requests";
 import type { RequiredDoc } from "@/lib/api/types";
 import { messages } from "@/lib/messages";
+import { docKey } from "@/components/requests/field-errors";
+import { FieldError } from "@/components/requests/request-form";
+import { useFailurePlace } from "@/components/requests/request-failure-context";
+import { useFieldErrors } from "@/components/requests/use-field-errors";
 
 /**
  * Attach the documents a draft still needs, from the request's own page.
@@ -20,24 +24,34 @@ export function DraftAttachments({
   requestId,
   requiredDocs,
   attachedCodes,
+  replaceable = false,
 }: {
   readonly requestId: string;
   readonly requiredDocs: readonly RequiredDoc[];
   readonly attachedCodes: readonly string[];
+  /** While an approver waits, a required document goes only after its newer file is in. */
+  readonly replaceable?: boolean;
 }) {
   const router = useRouter();
   const [uploading, setUploading] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const m = messages.requestForm;
+  const [problems, fieldsRoot] = useFieldErrors((key) =>
+    requiredDocs.some((doc) => docKey(doc.name) === key),
+  );
+  useFailurePlace("documents", (found) => Object.keys(problems.mark(found)));
 
   async function attach(file: File, docCode?: string) {
-    setError(null);
     setUploading(docCode ?? "");
     const added = await uploadAttachment(requestId, file, docCode);
     setUploading(null);
 
-    if (added.ok) router.refresh();
-    else setError(added.message ?? messages.common.loadError);
+    if (!added.ok) {
+      problems.show(added);
+      return;
+    }
+    const doc = requiredDocs.find((entry) => entry.code === docCode);
+    if (doc) problems.clearField(docKey(doc.name));
+    router.refresh();
   }
 
   const picker = (docCode: string | undefined, label: string) => (
@@ -55,17 +69,23 @@ export function DraftAttachments({
   );
 
   return (
-    <div className="mt-2 space-y-2">
-      {error && <Alert type="error" showIcon title={error} />}
+    <div className="mt-2 space-y-2" ref={fieldsRoot}>
       {requiredDocs.map((doc) => {
         const done = attachedCodes.includes(doc.code);
+        const error = problems.errors[docKey(doc.name)];
         return (
-          <div key={doc.code} className="flex items-center gap-2 text-sm">
+          <div
+            key={doc.code}
+            data-field-error={error ? "" : undefined}
+            className="flex flex-wrap items-center gap-2 text-sm"
+          >
             <span>{doc.name}</span>
             {doc.required !== false && !done && (
               <Tag color="red">{m.missingDoc}</Tag>
             )}
             {!done && picker(doc.code, m.attachFile)}
+            {done && replaceable && picker(doc.code, m.attachReplacement)}
+            <FieldError text={error} />
           </div>
         );
       })}
