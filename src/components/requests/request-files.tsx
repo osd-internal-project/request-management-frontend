@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Upload } from "antd";
+import { App, Button, Upload } from "antd";
 import Text from "antd/es/typography/Text";
 import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
 import {
@@ -54,7 +54,13 @@ export function RequestFileList({
             ? await removeAttachment(requestId, file.id)
             : await removeWorkAttachment(requestId, file.id);
         if (!result.ok) {
-          void message.error(result.message ?? messages.common.loadError);
+          void message.error({
+            content:
+              result.code === "REQ_DOC_MISSING"
+                ? m.edit.requiredFileLocked
+                : (result.message ?? messages.common.loadError),
+            duration: 8,
+          });
           return;
         }
         router.refresh();
@@ -107,22 +113,25 @@ export function RequestFileList({
 
 /** Whoever carries the work attaches a file of it; no document code. */
 export function WorkFileUpload({ requestId }: { readonly requestId: string }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function attach(file: File) {
     setBusy(true);
-    setError(null);
     const result = await uploadWorkAttachment(requestId, file);
     setBusy(false);
     if (result.ok) router.refresh();
-    else setError(result.message ?? messages.common.loadError);
+    else {
+      void message.error({
+        content: result.message ?? messages.common.loadError,
+        duration: 8,
+      });
+    }
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      {error && <Alert type="error" showIcon title={error} />}
+    <div className="mt-2">
       <Upload
         showUploadList={false}
         beforeUpload={(file) => {

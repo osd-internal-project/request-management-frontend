@@ -177,7 +177,6 @@ export function TypeDetailForm({
               min={1}
               max={168}
               precision={0}
-              placeholder="4"
               value={draft.slaWarnHours ?? undefined}
               onChange={(next) => onChange({ slaWarnHours: next ?? null })}
             />
