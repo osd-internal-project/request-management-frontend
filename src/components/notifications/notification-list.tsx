@@ -56,6 +56,8 @@ export function notificationHref(notification: AppNotification): string | null {
     // ใกล้ถึงวันติดตาม
     case "call_log":
       return ROUTES.callLogDetail(notification.resourceId);
+    case "ticket":
+      return ROUTES.ticketDetail(notification.resourceId);
     case "sales_handover":
       return `${ROUTES.handovers}?id=${notification.resourceId}`;
     default:

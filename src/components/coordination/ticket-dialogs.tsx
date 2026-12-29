@@ -208,7 +208,7 @@ export function TicketDialog({
     ),
     finish: (
       <>
-        <p className="mt-0">{g.finishHint(opener)}</p>
+        <p className="mt-0">{g.finishHint(opener, options.notices.finished)}</p>
         <SubStatusField choices={subStatuses} none={g.noSubStatus} />
       </>
     ),

@@ -63,6 +63,13 @@ export interface CoordinationOptions {
     priorityIds: string[];
   })[];
   symptoms: SymptomOption[];
+  /** What the company's notification rules say will be sent. */
+  notices: {
+    /** Before the follow-up date; `null` = switched off. */
+    followUpMinutes: number | null;
+    /** The opener hears that the work is done. */
+    finished: boolean;
+  };
 }
 
 export interface PersonDetails {

@@ -375,7 +375,10 @@ export const messages = {
       resultHint: "จบอย่างไร แจ้งลูกค้าว่าอะไร",
       resultOptional: "ประเภทนี้ไม่ต้องใส่ก็ได้",
       followUpAt: "วันติดตาม",
-      followUpHint: "ไม่ใส่วันก็ได้ ถ้าใส่ ระบบจะเตือนก่อนถึงเวลา 15 นาที",
+      followUpHint: (minutes: number | null) =>
+        minutes === null
+          ? "ไม่ใส่วันก็ได้"
+          : `ไม่ใส่วันก็ได้ ถ้าใส่ ระบบจะเตือนก่อนถึงเวลา ${minutes} นาที`,
       nextMonday: "จันทร์หน้า 09:00",
       nextWeek: "อีก 7 วัน 09:00",
       requireType: "เลือกประเภท",
@@ -472,10 +475,16 @@ export const messages = {
       reason: "เหตุผล",
       editReason: "เหตุผลที่แก้หลังปิด",
       requireFollowUp: "ใส่วันติดตาม",
-      followUpHint: "ระบบจะเตือนก่อนถึงเวลา 15 นาที แม้ปิด Call log แล้ว",
+      followUpHint: (minutes: number | null) =>
+        minutes === null
+          ? undefined
+          : `ระบบจะเตือนก่อนถึงเวลา ${minutes} นาที แม้ปิด Call log แล้ว`,
       done: {
         close: "ปิด Call log แล้ว",
-        closeWithFollowUp: "ปิดแล้ว ยังเตือนตามวันติดตาม",
+        closeWithFollowUp: (minutes: number | null) =>
+          minutes === null
+            ? "ปิดแล้ว วันติดตามยังอยู่"
+            : "ปิดแล้ว ยังเตือนตามวันติดตาม",
         followUp: "ตั้งวันติดตามแล้ว",
         followedUp: "บันทึกผลการติดตามแล้ว",
         cancel: "ยกเลิกแล้ว",
@@ -770,7 +779,10 @@ export const messages = {
       holdHint:
         "เลือกสถานะย่อยหรือใส่เหตุผลอย่างน้อย 1 อย่าง นาฬิกาจะหยุดจนกว่าจะกดกลับมาทำ",
       requireHold: "ใส่เหตุผล หรือเลือกสถานะย่อย",
-      finishHint: (opener: string) => `${opener} จะตรวจผลและปิดงาน`,
+      finishHint: (opener: string, notified: boolean) =>
+        notified
+          ? `${opener} จะได้แจ้งเตือนให้ตรวจผลและปิดงาน`
+          : `${opener} จะตรวจผลและปิดงาน`,
       whatToFix: "ต้องแก้อะไร",
       requireFix: "ใส่สิ่งที่ต้องแก้",
       whatMissing: "ต้องแก้หรือขาดอะไร",
@@ -819,6 +831,26 @@ export const messages = {
       work_log_added: "บันทึก Work Log",
       work_log_updated: "แก้ไข Work Log",
     } as Record<string, string>,
+    /** ระบบเตือนเองตามเวลา. */
+    reminded: {
+      "ticket.unaccepted": () => "เตือนให้รับงาน",
+      "ticket.time_first": (percent?: number) =>
+        `เตือนผู้รับ ใช้เวลาไปแล้ว ${percent}%`,
+      "ticket.time_second": (percent?: number) =>
+        `เตือนหัวหน้าทีม ใช้เวลาไปแล้ว ${percent}%`,
+      "ticket.time_third": (percent?: number) =>
+        `เตือนผู้รับ ใช้เวลาไปแล้ว ${percent}%`,
+      "ticket.on_hold": () => "เตือนว่าพักงานค้างไว้",
+      "ticket.due": () => "เตือนหัวหน้าทีม ครบกำหนดแล้ว",
+      "ticket.overdue": () => "เตือนผู้รับ เกินกำหนดแล้ว",
+      "ticket.overdue_head": () => "เตือนหัวหน้าทีม เกินกำหนดแล้ว",
+      "ticket.uncompleted": () => "เตือนผู้เปิด เลยกำหนดปิดงาน",
+    } as Record<string, (percent?: number) => string>,
+    remindedOther: "ระบบเตือน",
+    remindedTo: (names: string[], more: number) =>
+      `ถึง ${names.join(", ")}${more ? ` และอีก ${more} คน` : ""}`,
+    remindedAgain: (times: number, last: string) =>
+      `เตือนแล้ว ${times} ครั้ง ล่าสุด ${last}`,
     opened: (to: string) => `เปิด Ticket และส่งให้ ${to}`,
     openedFromCallLog: (to: string) =>
       `เปิด Ticket จาก Call log และส่งให้ ${to}`,
@@ -2681,7 +2713,7 @@ export const messages = {
       "ticket.read.all": "ดู Ticket ทั้งบริษัท",
       "ticket.create": "เปิด Ticket",
       "ticket.work": "รับงาน ลงผล และส่งงาน Ticket",
-      "ticket.close": "ปิด ตีกลับ และแก้ Ticket หลังปิด",
+      "ticket.close": "ปิดและตีกลับ Ticket แทนผู้เปิด",
       "coordination.export": "ส่งออก Call log และ Ticket เป็น CSV",
       "admin.coordination.manage": "ตั้งค่าตัวเลือก เวลา และสมาชิกทีมของ Call log และ Ticket",
 
@@ -6449,6 +6481,9 @@ export const messages = {
     moduleFinance: "การเงิน",
     modulePm: "โครงการ",
     moduleKb: "คลังความรู้",
+    moduleCoordination: "ประสานงานลูกค้า",
+    filterModule: "กลุ่มของกติกา",
+    allModules: "กลุ่ม: ทั้งหมด",
     enabled: "เปิดใช้",
     off: "ปิดอยู่",
     customTag: "ตั้งเอง",
@@ -6458,6 +6493,8 @@ export const messages = {
     editWording: "แก้ถ้อยคำที่หน้าข้อความแจ้งเตือน",
     standardIs: (text: string) => `มาตรฐาน: ${text}`,
     daysSuffix: "วัน",
+    minutesSuffix: "นาที",
+    hoursSuffix: "ชั่วโมง",
     percentSuffix: "% ของแผน",
     countSuffix: "ครั้ง",
     percentPlainSuffix: "%",
@@ -9239,6 +9276,8 @@ export const messages = {
       notification_digest: "สรุปรายวัน",
       lead: "Lead",
       project: "โครงการ",
+      call_log: "Call log",
+      ticket: "Ticket",
     } as Record<string, string>,
     preferences: {
       title: "ช่องทางการแจ้งเตือน",
@@ -9263,6 +9302,7 @@ export const messages = {
         approval: "รออนุมัติจากฉัน",
         my_requests: "ผลการอนุมัติคำขอของฉัน",
         crm: "เตือนงานขาย",
+        coordination: "ความคืบหน้าของ Ticket",
         sla: "เกินกำหนด / เลยเวลาตอบกลับ",
       } as Record<string, string>,
       emailShort: "อีเมล",

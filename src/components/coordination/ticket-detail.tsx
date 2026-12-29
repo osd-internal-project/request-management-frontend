@@ -219,7 +219,7 @@ export function TicketDetailView({
               <PartiesCard ticket={ticket} />
             </div>
             <div className="max-lg:order-6">
-              <TimelineCard items={ticket.events.map(timelineItem)} />
+              <TimelineCard items={timelineOf(ticket.events)} />
             </div>
           </div>
         </div>
@@ -429,6 +429,47 @@ function previousLine(previous: NonNullable<TicketEvent["data"]>["previous"]) {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** Reminders that repeat between two things people did read as one line. */
+function timelineOf(events: readonly TicketEvent[]): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  let sent = new Map<string, { index: number; times: number }>();
+  for (const event of events) {
+    const code = event.type === "reminded" ? event.data?.code : undefined;
+    if (!code) {
+      sent = new Map();
+      items.push(timelineItem(event));
+      continue;
+    }
+    const { index, times } = sent.get(code) ?? {
+      index: items.length,
+      times: 0,
+    };
+    sent.set(code, { index, times: times + 1 });
+    if (!times) items.push(reminderItem(event, code));
+    else
+      items[index] = {
+        ...items[index],
+        lines: [
+          items[index].lines[0],
+          m.remindedAgain(times + 1, when(event.createdAt)),
+        ],
+      };
+  }
+  return items;
+}
+
+function reminderItem(event: TicketEvent, code: string): TimelineItem {
+  const { percent, names = [], more = 0 } = event.data ?? {};
+  return {
+    id: event.id,
+    title: m.reminded[code]?.(percent) ?? m.remindedOther,
+    actor: event.actor,
+    createdAt: event.createdAt,
+    tone: "bad",
+    lines: [m.remindedTo(names, more)],
+  };
 }
 
 function timelineItem(event: TicketEvent): TimelineItem {

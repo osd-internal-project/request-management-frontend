@@ -123,6 +123,10 @@ export interface TicketEvent {
     name?: string;
     minutes?: number;
     names?: string[];
+    /** Sent by the system on time (`type` "reminded"): which rule, to `names` and `more` others. */
+    code?: string;
+    percent?: number;
+    more?: number;
     /** What the round before this one held. */
     previous?: {
       name?: string;

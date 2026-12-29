@@ -65,7 +65,6 @@ import { readJob, type JobValues } from "./ticket-job";
 
 const m = messages.callLogs;
 const t = messages.tickets;
-const REMIND_BEFORE_MINUTES = 15;
 
 const OUTCOMES = ["close", "follow", "ticket"] as const;
 type Outcome = (typeof OUTCOMES)[number];
@@ -108,6 +107,7 @@ export function RecordForm({
 }) {
   const router = useRouter();
   const { message } = App.useApp();
+  const { followUpMinutes } = options.notices;
   const isPhone = Grid.useBreakpoint().md === false;
   const [form] = Form.useForm<Values>();
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
@@ -206,12 +206,12 @@ export function RecordForm({
         ? m.form.savedTicket(ticket.ticketNo)
         : outcome === "close"
           ? m.form.savedClosed(callLogNo)
-          : followUpAt
+          : followUpAt && followUpMinutes !== null
             ? m.form.savedReminder(
                 callLogNo,
                 when(
                   dayjs(followUpAt)
-                    .subtract(REMIND_BEFORE_MINUTES, "minute")
+                    .subtract(followUpMinutes, "minute")
                     .toDate(),
                 ),
               )
@@ -435,7 +435,7 @@ export function RecordForm({
                   </Button>
                 </div>
                 <Text type="secondary" className="mt-2 mb-4 block">
-                  {m.form.followUpHint}
+                  {m.form.followUpHint(followUpMinutes)}
                 </Text>
               </>
             )}

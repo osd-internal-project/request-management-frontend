@@ -169,7 +169,7 @@ export function CallLogDialog({
     }
     message.success(
       action === "close" && callLog.followUpAt
-        ? a.done.closeWithFollowUp
+        ? a.done.closeWithFollowUp(options.notices.followUpMinutes)
         : a.done[action],
     );
     onSaved(result.data);
@@ -275,7 +275,7 @@ export function CallLogDialog({
             name="follow_up_at"
             label={m.form.followUpAt}
             rules={[{ required: true, message: a.requireFollowUp }]}
-            extra={a.followUpHint}
+            extra={a.followUpHint(options.notices.followUpMinutes)}
           >
             <DatePicker {...DATE_TIME} />
           </Form.Item>
