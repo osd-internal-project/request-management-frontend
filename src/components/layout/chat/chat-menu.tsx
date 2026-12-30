@@ -43,7 +43,8 @@ export function ChatMenu({
   onSaved,
 }: {
   config: ChatWidgetConfig;
-  chosen: ChatWidgetOption;
+  /** Null while there is no chat at all. */
+  chosen: ChatWidgetOption | null;
   view: ChatMenuView;
   /** The mobile drawer: every control is at least 44 px tall. */
   touch: boolean;
@@ -81,7 +82,7 @@ export function ChatMenu({
               key={view.editing?.id ?? "new"}
               editing={view.editing}
               touch={touch}
-              onCancel={() => onView({ step: "list" })}
+              onCancel={() => onView(chosen ? { step: "list" } : null)}
               onSaved={(id) => {
                 onView(null);
                 onSaved(id);
@@ -110,7 +111,7 @@ export function ChatMenu({
         <span className="text-[var(--app-primary)]">
           <RobotOutlined />
         </span>
-        <span className="truncate">{chosen.name}</span>
+        <span className="truncate">{chosen?.name ?? messages.chat.title}</span>
         <span className="text-[11px] text-[var(--app-text-secondary)]">
           {open ? <UpOutlined /> : <DownOutlined />}
         </span>
@@ -127,7 +128,7 @@ function ChatList({
   onChoose,
 }: {
   config: ChatWidgetConfig;
-  chosen: ChatWidgetOption;
+  chosen: ChatWidgetOption | null;
   touch: boolean;
   onView: (view: ChatMenuView) => void;
   onChoose: (id: string) => void;
@@ -153,7 +154,7 @@ function ChatList({
               {group.title}
             </p>
             {group.items.map((item) => {
-              const selected = item.id === chosen.id;
+              const selected = item.id === chosen?.id;
               return (
                 <div
                   key={item.id}
@@ -220,7 +221,11 @@ function ChatList({
           </section>
         ))}
       </div>
-      <div className="mt-1 border-t border-[var(--app-border-soft)] pt-1">
+      <div
+        className={
+          groups.length ? "mt-1 border-t border-[var(--app-border-soft)] pt-1" : ""
+        }
+      >
         <button
           type="button"
           disabled={blocked !== null}
