@@ -31,6 +31,7 @@ const MODULE_LABEL: Record<NotificationRuleRow["module"], string> = {
   pm: m.modulePm,
   kb: m.moduleKb,
   coordination: m.moduleCoordination,
+  request: m.moduleRequest,
 };
 
 /**

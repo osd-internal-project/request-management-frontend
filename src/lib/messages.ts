@@ -3030,10 +3030,22 @@ export const messages = {
     /* A2 — the per-type editor. */
     caseToggle: "ประเภทนี้เป็นเคส/ข้อร้องเรียน — ผู้ยื่นต้องเลือกระดับความรุนแรง",
     caseHint:
-      "เวลาตอบกลับ = ผู้รับเรื่องต้องรับเรื่อง โอนงาน มอบหมายงาน หรือตอบความเห็นแรกภายในเวลานี้ · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
+      "เวลาตอบกลับ = ผู้รับเรื่องต้องกดรับเรื่อง หรือตอบความเห็นแรกภายในเวลานี้ (โอนงานหรือมอบหมายงานไม่นับ) · เวลาแก้ไขแทนที่ SLA ด้านบนสำหรับเคส · ใช้กับบริษัทที่กำลังแก้อยู่",
     columnLevel: "ระดับ",
     columnResponse: "ตอบกลับ (ชม.)",
     columnResolution: "แก้ไข (ชม.)",
+  },
+
+  /** A refusal said at the field it is about, and once as a message (29 ธ.ค. 2569). */
+  fieldErrors: {
+    fill: (title: string) => `กรอก${title}`,
+    attach: (name: string) => `แนบ${name}`,
+    row: (row: number, text: string) => `แถว ${row}: ${text}`,
+    /** The backend's own sentence for a table with too many rows. */
+    isTableRule: (reason: string) => /^เกิน \d+ แถว$/.test(reason),
+    /** `elsewhere`: what is wrong with fields this screen does not show. */
+    several: (message: string, count: number, elsewhere: string) =>
+      `${message} มี ${count} จุดที่ต้องแก้${elsewhere ? `: ${elsewhere}` : ""}`,
   },
 
   requestForm: {
@@ -3049,6 +3061,12 @@ export const messages = {
     receiverOrTeamRequired: "ระบุทีมผู้รับหรือผู้รับเรื่องอย่างน้อยหนึ่งอย่าง",
     receiverOptionalHint:
       "ไม่ระบุก็ได้ — คำขอจะเข้าคิวของทีม ให้คนในทีมกดรับ (ทีมระดับฝ่ายขึ้นไปต้องระบุผู้รับ)",
+    /* 28 ธ.ค. 2569 — one date for every type; it is the deadline where the type's SLA allows it. */
+    neededBy: "วันที่ต้องการ",
+    neededByHint: "หากกรอก จะนับ SLA ตามวันที่ต้องการ",
+    neededByRequired: "กรอกวันที่ต้องการก่อนยื่น",
+    neededByPast: "วันที่ต้องการผ่านไปแล้ว เลือกวันใหม่",
+    neededByLocked: "แก้วันที่ต้องการได้เฉพาะตอนคำขอถูกส่งกลับ",
     title: "ยื่นคำขอ",
     /** §16 หน้าที่ 3 — the page heading and the left-menu entry agree. */
     pageTitle: "ยื่นคำขอใหม่",
@@ -3081,6 +3099,8 @@ export const messages = {
     docRequired: "บังคับ",
     docOptional: "ไม่บังคับ",
     attachFile: "แนบไฟล์",
+    /* A required document already sent: a newer file first, then the old one may go. */
+    attachReplacement: "แนบไฟล์ใหม่",
     uploading: "กำลังอัปโหลด…",
     saveDraft: "บันทึกร่าง",
     submit: "ยื่นคำขอ",
@@ -3126,15 +3146,30 @@ export const messages = {
     flowAfterWorkHint:
       "คำนวณจากผังของผู้รับที่เลือกไว้ · ถ้างานถูกส่งต่อ ระบบจะใช้ผังของคนที่ทำจริงตอนปิดงาน",
     slaTitle: "กำหนดเวลา (SLA)",
-    slaHours: (hours: number) => `${hours} ชั่วโมงทำการ`,
-    slaNote:
-      "นาฬิกาเริ่มเดินเมื่อยื่น หยุดเมื่อถูกตีกลับให้แก้ · เกินกำหนดระบบเร่งงานถึงผู้บังคับบัญชาอัตโนมัติ",
+    slaHours: (hours: number, roundTheClock: boolean) =>
+      roundTheClock ? `${hours} ชั่วโมง` : `${hours} ชั่วโมงทำการ`,
+    slaDue: (at: string) => `ครบกำหนด ${at}`,
+    /** What the type is set to: when its clock starts and which hours it counts. */
+    slaStart: {
+      SUBMIT: "นาฬิกาเริ่มเดินเมื่อยื่น",
+      RECEIVE: "นาฬิกาเริ่มเดินเมื่อผู้รับกด “รับเรื่อง”",
+    } as Record<string, string>,
+    slaCounts: {
+      H24X7: "นับตลอด 24 ชั่วโมงทุกวัน",
+      H8X7: "นับเฉพาะเวลาทำการ ทุกวัน",
+      H8X5: "นับเฉพาะเวลาทำการ วันทำงาน",
+    } as Record<string, string>,
+    slaPause: "หยุดเมื่อถูกตีกลับให้แก้",
+    slaDueFixed: "วันครบกำหนดไม่เลื่อนเมื่อพักงานหรือถูกตีกลับ",
+    slaOverdue: "เกินกำหนดระบบเร่งงานถึงผู้บังคับบัญชาอัตโนมัติ",
     slaNone: "ประเภทนี้ไม่ได้กำหนด SLA",
     stepReasonFirst: "ตรวจสิทธิ์การยื่นและความสมเหตุสมผล",
   },
 
   requestDetail: {
     receive: "รับเรื่อง",
+    /* 28 ธ.ค. 2569 — the new person's other answer to work handed to them mid-way. */
+    decline: "ไม่รับ",
     /* A draft another screen raised (PRA, SOLA…) and a returned request are sent from here. */
     submit: "ยื่นคำขอ",
     resubmit: "ยื่นใหม่",
@@ -3157,6 +3192,9 @@ export const messages = {
     sendBackToTeam: "ส่งกลับให้ทีมแก้งาน",
     hold: "พักไว้",
     resume: "ทำต่อ",
+    /* 28 ธ.ค. 2569 — a hold names the day it is looked at again. */
+    followUpDate: "วันติดตาม",
+    followUpHint: "ถึงวันนี้ระบบจะเตือนผู้รับผิดชอบ",
     reasonLabel: "เหตุผล",
     reasonRequired: "ต้องระบุเหตุผล",
     noteLabel: "คำอธิบาย",
@@ -3197,10 +3235,13 @@ export const messages = {
     transferHintQueued:
       "คนที่เลือกจะเป็นผู้รับผิดชอบ และต้องกด “รับเรื่อง” เอง",
     transferHintWorking:
-      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคนเดิม ซึ่งจะทำงานนี้ต่อไม่ได้",
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคนเดิม และต้องกด “รับเรื่อง” ก่อนจึงทำงานต่อได้ ระหว่างนี้คนเดิมทำงานนี้ต่อไม่ได้",
     assignHintQueued:
       "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” เอง",
     assignHintWorking:
+      "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ และต้องกด “รับเรื่อง” ก่อนจึงทำงานต่อได้ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
+    /** A step of the requester's own: nobody has to accept it. */
+    assignHintStep:
       "คนที่เลือกจะเป็นผู้รับผิดชอบแทนคุณ คุณยังเปิดดูได้ แต่ทำงานนี้ต่อไม่ได้",
     /* 23 ธ.ค. 2569 — the requester sends it to somebody else. */
     changeReceiver: "เปลี่ยนผู้รับ",
@@ -3299,6 +3340,7 @@ export const messages = {
     eventReasons: {
       no_approval_matrix: "ประเภทคำขอนี้ไม่มีขั้นอนุมัติ ระบบรับมอบงานให้อัตโนมัติ",
       all_levels_skipped: "ทุกขั้นอนุมัติถูกข้าม ระบบอนุมัติให้อัตโนมัติ",
+      requester_silent: "งานเสร็จแล้วแต่ผู้ขอไม่ได้ปิดคำขอภายในเวลาที่กำหนด",
     } as Record<string, string>,
     system: "ระบบ",
     chainTitle: "เส้นทางอนุมัติ",
@@ -3315,7 +3357,7 @@ export const messages = {
     stepVotes: (approved: number, total: number) =>
       `อนุมัติแล้ว ${approved}/${total} คน`,
     stepClosed: "ปิดโดยไม่ได้ตัดสิน",
-    voidNote: "แก้ไขสาระสำคัญหลังอนุมัติจะทำให้การอนุมัติเป็นโมฆะและต้องเริ่มเส้นทางใหม่",
+    voidNote: "ถ้ามีการแก้ข้อมูลระหว่างรออนุมัติ ผู้ที่อนุมัติไปแล้วต้องอนุมัติใหม่ตั้งแต่ชั้นแรก",
     chainFrom: (amount: string, version: number) =>
       `เส้นทางคำนวณจากวงเงิน ${amount} บาท · ตารางอำนาจเวอร์ชัน ${version}`,
     /* A request's route does not depend on an amount, so there is none to name. */
@@ -3341,6 +3383,8 @@ export const messages = {
       RECEIVED: "รับเรื่อง",
       ASSIGNED: "โอนงาน",
       HANDOVER: "โอนงาน",
+      HANDOVER_ACCEPTED: "รับเรื่องที่โอนมา",
+      HANDOVER_DECLINED: "ไม่รับงานที่โอนมา",
       TRANSFERRED: "มอบหมายงาน",
       RECEIVER_CHANGED: "ผู้ขอเปลี่ยนผู้รับ",
       "request.requester_changed": "เปลี่ยนผู้ขอ (โอนไปกับคำขอแม่)",
@@ -3356,6 +3400,7 @@ export const messages = {
       "request.review.return": "ส่งกลับให้แก้ไขงาน",
       "request.accepted": "รับมอบงาน",
       "request.closed": "ปิดคำขอ",
+      "request.auto_closed": "ระบบปิดคำขออัตโนมัติ",
       "request.reopened": "ผู้ขอส่งกลับให้แก้งาน",
       "request.returned": "ตีกลับให้แก้ไข",
       "request.cancelled": "ยกเลิกคำขอ",
@@ -3400,6 +3445,13 @@ export const messages = {
       requestLiveHint:
         "ผู้รับงานจะได้รับแจ้ง และไทม์ไลน์เก็บค่าเดิมของทุกช่องที่แก้ไว้",
       workLiveHint: "งานแจ้งเสร็จแล้ว ผู้ขอจะได้รับแจ้งทุกครั้งที่แก้",
+      /* 29 ธ.ค. 2569 — edited while an approver is deciding; nobody submits again. */
+      pendingHint: "บันทึกแล้วผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน ไม่ต้องยื่นใหม่",
+      pendingRestartHint:
+        "มีผู้อนุมัติไปแล้ว ถ้าแก้ต้องอนุมัติใหม่ตั้งแต่ชั้นแรก ผู้อนุมัติจะได้รับแจ้งว่าแก้ช่องไหน",
+      approvalRestarted: "เริ่มอนุมัติใหม่ตั้งแต่ชั้นแรก",
+      requiredFileLocked:
+        "เอกสารบังคับ ลบไม่ได้ระหว่างรออนุมัติ แนบไฟล์ใหม่ก่อนแล้วค่อยลบไฟล์นี้",
       /* A draft another screen raised, or a returned request, is fixed here before sending. */
       requestDraftHint: "แก้แล้วกดบันทึก จากนั้นกดยื่นคำขอที่ด้านบนของหน้า",
       lockReason: {
@@ -3448,6 +3500,7 @@ export const messages = {
         ref_id: "เลขอ้างอิง",
         receiver_user_id: "ผู้รับเรื่อง",
         receiver_org_unit_id: "ทีมผู้รับ",
+        needed_by_date: "วันที่ต้องการ",
       } as Record<string, string>,
     },
   },
@@ -5347,7 +5400,7 @@ export const messages = {
     slaStartsAt: "เริ่มนับ",
     slaStart: {
       SUBMIT: "ตอนยื่นคำขอ",
-      RECEIVE: "ตอนรับเรื่อง / หัวหน้ามอบหมายครั้งแรก",
+      RECEIVE: "ตอนผู้รับกดรับเรื่อง",
     } as Record<string, string>,
     /** 17 ธ.ค. 2569 — a request sent to the team with nobody named. */
     receiveMode: "เมื่อระบุแค่ทีมผู้รับ",
@@ -5358,7 +5411,7 @@ export const messages = {
     workingHoursLink: "ตั้งเวลาทำการและวันหยุด",
     slaWarnHours: "เตือนก่อนครบกำหนด (ชม.)",
     slaWarnHoursHint:
-      "นับตามเวลาจริง ไม่ใช่เวลาทำการ · เว้นว่าง = 4 ชม. · เตือนครั้งเดียวต่อคำขอ",
+      "เว้นว่าง = เตือนเมื่อใช้เวลาไป 75% · ใส่ตัวเลข = นับตามเวลาจริง ไม่ใช่เวลาทำการ · เตือนผู้รับผิดชอบคนละครั้ง",
     /* REQ-03 — `รหัสอ้างอิง` is per type, not a rule of the submit screen. */
     tableColumns: "คอลัมน์ของตาราง",
     tableEditColumn: "แก้ไข",
@@ -5524,6 +5577,8 @@ export const messages = {
     noNumber: "ยังไม่ออกเลข",
     /** Shown under the assignee when the ticket was handed on from someone else. */
     handedFrom: (name: string) => `รับเรื่องเดิม: ${name}`,
+    /** Beside the status while the person it was handed to has not accepted it. */
+    awaitingAcceptance: (name: string) => `รอ ${name} กดรับ`,
     step: (current: number, total: number) => `ขั้น ${current}/${total}`,
     status: {
       draft: "ร่าง",
@@ -6489,6 +6544,7 @@ export const messages = {
     moduleCoordination: "ประสานงานลูกค้า",
     filterModule: "กลุ่มของกติกา",
     allModules: "กลุ่ม: ทั้งหมด",
+    moduleRequest: "คำขอ",
     enabled: "เปิดใช้",
     off: "ปิดอยู่",
     customTag: "ตั้งเอง",
@@ -6514,7 +6570,7 @@ export const messages = {
     updatedAt: (at: Date) => `แก้ล่าสุด ${at.toLocaleString("th-TH")}`,
     slaTitle: "เตือนใกล้ครบกำหนด / เกินกำหนดของคำขอ (SLA)",
     slaBody:
-      "ตั้งต่อประเภทคำขอ ในช่อง “เตือนก่อนครบกำหนด (ชม.)” ของแต่ละประเภท (เว้นว่าง = 4 ชั่วโมง) ระบบเตือนผู้ถืองานครั้งเดียว และแจ้งหัวหน้าเมื่อเกินกำหนด —",
+      "ตั้งต่อประเภทคำขอ ในช่อง “เตือนก่อนครบกำหนด (ชม.)” ของแต่ละประเภท (เว้นว่าง = เตือนเมื่อใช้เวลาไป 75%) ระบบเตือนผู้ถืองานคนละครั้ง และแจ้งหัวหน้าเมื่อเกินกำหนด —",
     slaLink: "ไปที่หน้าประเภทคำขอ",
   },
 

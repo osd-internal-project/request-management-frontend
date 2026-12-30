@@ -21,6 +21,7 @@ import { ROUTES } from "@/lib/routes";
 import { ALL_FILTER, OPEN_FILTER, WORK_PAGE_SIZE } from "@/lib/work-filters";
 import { RequestRowActions } from "@/components/requests/request-row-actions";
 import { DueCell } from "@/components/requests/due-badge";
+import { HandoverTag } from "@/components/requests/handover-tag";
 import {
   BatchDecideBar,
   BATCH_LIMIT,
@@ -161,6 +162,7 @@ export function requestColumns(now: number, session: Session | null = null) {
           <Tag color={STATUS_COLOR[value]}>
             {messages.myWork.status[value] ?? value}
           </Tag>
+          <HandoverTag row={row} />
           {/* CD-67 — a case shows how severe it is where its state is read. */}
           <SeverityTag severity={row.severity} />
         </>

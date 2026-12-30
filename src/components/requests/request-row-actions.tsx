@@ -8,6 +8,7 @@ import {
   closeRequest,
   completeRequest,
   decideCase,
+  declineRequest,
   getReturnReasons,
   getSubRequestSummary,
   receiveRequest,
@@ -16,6 +17,13 @@ import {
   returnRequest,
 } from "@/lib/api/client-requests";
 import { ReasonDialog, type ReasonAction } from "@/components/requests/reason-dialog";
+import {
+  NO_ERRORS,
+  problemsOf,
+  toastOf,
+  type Failure,
+  type FieldErrors,
+} from "@/components/requests/field-errors";
 import { useSubRequestCheck } from "@/components/requests/sub-request-notice";
 import type {
   CodedLabel,
@@ -37,6 +45,7 @@ import { messages } from "@/lib/messages";
  */
 const ROW_ACTIONS = [
   "receive",
+  "decline",
   "complete",
   "resume",
   "approve",
@@ -52,6 +61,7 @@ type RowAction = (typeof ROW_ACTIONS)[number];
 
 const LABEL_FOR: Record<RowAction, string> = {
   receive: messages.requestDetail.receive,
+  decline: messages.requestDetail.decline,
   complete: messages.requestDetail.complete,
   resume: messages.requestDetail.resume,
   approve: messages.requestDetail.approve,
@@ -92,6 +102,8 @@ export function RequestRowActions({
   const [asking, setAsking] = useState<RowAction | null>(null);
   const [reasons, setReasons] = useState<readonly CodedLabel[]>([]);
   const [subRequests, setSubRequests] = useState<SubRequestSummary | null>(null);
+  /** What the server refused in the reason dialog that is open. */
+  const [askErrors, setAskErrors] = useState<FieldErrors>(NO_ERRORS);
   const checkSubRequests = useSubRequestCheck();
 
   const allowed = offeredActions(row.available_actions, session);
@@ -103,15 +115,28 @@ export function RequestRowActions({
 
   async function run(
     action: RowAction,
-    call: () => Promise<{ ok: boolean; message?: string }>,
+    call: () => Promise<{ ok: boolean } & Failure>,
     done: () => string = () => messages.requestDetail.actionDone,
   ) {
     setBusy(action);
+    setAskErrors(NO_ERRORS);
     const result = await call();
     setBusy(null);
 
     if (!result.ok) {
-      void message.error(result.message ?? messages.common.loadError);
+      // A row has no form: whatever is not the dialog's own is named in the message.
+      const problems = problemsOf(result);
+      const errors = Object.fromEntries(
+        problems
+          .filter((one) => DIALOG_FIELDS.includes(one.key))
+          .map((one) => [one.key, one.text]),
+      );
+      setAskErrors(errors);
+      void message.error({
+        content: toastOf(result, problems, (key) => key in errors),
+        duration: 8,
+      });
+      if (result.code === "APV_VERSION_STALE") router.refresh();
       return false;
     }
 
@@ -129,6 +154,8 @@ export function RequestRowActions({
     switch (action) {
       case "receive":
         return run(action, () => receiveRequest(row.id));
+      case "decline":
+        return run(action, () => declineRequest(row.id, { reason: note }));
       case "complete":
         return run(action, () => completeRequest(row.id));
       case "resume":
@@ -267,7 +294,11 @@ export function RequestRowActions({
         reasons={reasons}
         returnToRequester={asking === "return"}
         subRequests={subRequests}
-        onCancel={() => setAsking(null)}
+        errors={askErrors}
+        onCancel={() => {
+          setAsking(null);
+          setAskErrors(NO_ERRORS);
+        }}
         onConfirm={async (note, reasonCode, subChoice) => {
           const action = asking;
           if (!action) return false;
@@ -281,8 +312,12 @@ export function RequestRowActions({
   );
 }
 
+/** The reason dialog's inputs, as the backend names them. */
+const DIALOG_FIELDS = ["note", "reason", "reason_code", "follow_up_date"];
+
 /** The dialog knows one `return`; the row distinguishes two. */
 const DIALOG_ACTION: Partial<Record<RowAction, ReasonAction>> = {
+  decline: "decline",
   approve: "approve",
   reject: "reject",
   send_back: "return",
