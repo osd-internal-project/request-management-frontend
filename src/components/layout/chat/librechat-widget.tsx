@@ -32,6 +32,7 @@ export interface ChatWidgetConfig {
 
 const SSO_LOGOUT_EVENT = "librechat-widget:sso-logout";
 const AVAILABLE_EVENT = "librechat-widget:available";
+const ERROR_EVENT = "librechat-widget:error";
 const STORAGE_PREFIX = "librechat-widget:";
 
 /** Long enough for an open widget's iframe to receive the logout message. */
@@ -181,6 +182,17 @@ export function LibreChatWidget({
       attachChatWidget(announced);
     }
     document.addEventListener(AVAILABLE_EVENT, onAvailable);
+    // Not tied to this mount's script: a StrictMode twin with the same publicId fails the same way.
+    const onError = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      if (typeof detail !== "object" || detail === null) return;
+      if (Reflect.get(detail, "publicId") !== widget.publicId) return;
+      console.warn("[chat] widget failed to load", detail);
+      window.clearTimeout(timer);
+      setFailed(true);
+    };
+    document.addEventListener(ERROR_EVENT, onError);
     script.addEventListener("error", () => {
       stopListening();
       if (!retired) setFailed(true);
@@ -194,6 +206,7 @@ export function LibreChatWidget({
         destroyWidget(instance);
       }
       window.removeEventListener(SSO_LOGOUT_EVENT, onLogout);
+      document.removeEventListener(ERROR_EVENT, onError);
       script.remove();
       container.querySelectorAll(instanceSelector).forEach((frame) => frame.remove());
     };
