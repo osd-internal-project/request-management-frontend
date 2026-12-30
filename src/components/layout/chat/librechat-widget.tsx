@@ -25,7 +25,7 @@ export interface ChatWidgetOption {
 export interface ChatWidgetConfig {
   widgets: ChatWidgetOption[];
   defaultId: string | null;
-  /** False while the company has no default chat to take the address from. */
+  /** False only on a core-service that cannot serve people's own chats. */
   canAddOwn: boolean;
   ownLimit: number;
 }

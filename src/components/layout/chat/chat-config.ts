@@ -17,8 +17,8 @@ interface RuntimeWidgets {
 
 /**
  * Server only: the chats this user may open (org-wide, their groups' and the
- * ones they added) and the one to start on. Null when none is set up or the read failed — the
- * panel then says the assistant is not configured rather than breaking the page.
+ * ones they added) and the one to start on. `widgets` may be empty: the panel then offers to
+ * add the first. Null when the read failed — it says the assistant is not configured instead.
  */
 export async function readChatWidgetConfig(): Promise<ChatWidgetConfig | null> {
   const result = await apiGet<RuntimeWidgets>("/chat-widget/runtime");
@@ -38,11 +38,12 @@ export async function readChatWidgetConfig(): Promise<ChatWidgetConfig | null> {
         ]
       : [],
   );
-  if (!widgets.length) return null;
+  const canAddOwn = result.data.personal?.available ?? false;
+  if (!widgets.length && !canAddOwn) return null;
   return {
     widgets,
     defaultId: result.data.default_id,
-    canAddOwn: result.data.personal?.available ?? false,
+    canAddOwn,
     ownLimit: result.data.personal?.limit ?? 0,
   };
 }
