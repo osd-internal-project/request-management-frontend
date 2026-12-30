@@ -6,6 +6,7 @@ import {
   DoubleRightOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
+  PlusOutlined,
   RobotOutlined,
 } from "@ant-design/icons";
 import { ChatMenu, type ChatMenuView } from "@/components/layout/chat/chat-menu";
@@ -20,8 +21,8 @@ import { messages } from "@/lib/messages";
 /**
  * The frame around the AI chat widget: title bar plus widget. How wide it is,
  * and whether it is a split pane or a drawer, is the shell's decision.
- * `widget` is null when the company has no chat this user may open; otherwise
- * the chat's name opens the menu that switches chats and manages the user's own.
+ * `widget` is null when the chats could not be read; otherwise the title opens
+ * the menu that switches chats and manages the user's own.
  */
 export function ChatPanel({
   widget,
@@ -61,7 +62,7 @@ export function ChatPanel({
       <div
         className={`flex shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border-soft)] px-3 ${touch ? "h-12" : "h-10"}`}
       >
-        {widget && chosen ? (
+        {widget ? (
           <ChatMenu
             config={widget}
             chosen={chosen}
@@ -119,6 +120,21 @@ export function ChatPanel({
                 : undefined
             }
           />
+        ) : widget ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+            <p className="m-0 font-semibold">{messages.chat.mine.emptyTitle}</p>
+            <p className="m-0 text-[13px] text-[var(--app-text-secondary)]">
+              {messages.chat.mine.emptyHint}
+            </p>
+            <Button
+              type="primary"
+              className={touch ? "h-11!" : undefined}
+              icon={<PlusOutlined />}
+              onClick={() => setMenu({ step: "form", editing: null })}
+            >
+              {messages.chat.mine.add}
+            </Button>
+          </div>
         ) : (
           <p className="p-4 text-[var(--app-text-muted)]">
             {messages.chat.notConfigured}
