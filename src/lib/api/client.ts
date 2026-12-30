@@ -59,7 +59,7 @@ let renewal: Promise<RenewOutcome> | null = null;
  */
 type RenewOutcome = "renewed" | "expired" | "unavailable";
 
-function renewSession(): Promise<RenewOutcome> {
+export function renewSession(): Promise<RenewOutcome> {
   renewal ??= fetch("/api/auth/refresh", { method: "POST" })
     .then((response): RenewOutcome =>
       response.ok

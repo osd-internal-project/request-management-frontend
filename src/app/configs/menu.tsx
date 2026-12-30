@@ -54,6 +54,8 @@ export type MenuIconKey =
   | "notificationTemplate"
   | "biSettings"
   | "crmSettings"
+  | "callLog"
+  | "ticket"
   | "apiKey"
   | "erpSync"
   | "migration"
@@ -229,6 +231,21 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     icon: "decisionLog",
     permissions: ["approval.history.read"],
     group: messages.nav.biGroup,
+  },
+
+  {
+    label: messages.nav.callLogs,
+    href: ROUTES.callLogs,
+    icon: "callLog",
+    permissions: ["calllog.read"],
+    group: messages.nav.coordinationGroup,
+  },
+  {
+    label: messages.nav.tickets,
+    href: ROUTES.tickets,
+    icon: "ticket",
+    permissions: ["ticket.read"],
+    group: messages.nav.coordinationGroup,
   },
 
   /** CD-73 — ภาพรวมลูกค้า Lead โอกาสการขาย กิจกรรม (ตามขอบเขตที่เห็น). */
@@ -1007,6 +1024,14 @@ const MENU_ITEMS: readonly MenuEntry[] = [
     group: messages.nav.adminGroup,
     section: messages.nav.adminSectionModules,
   },
+  {
+    label: messages.nav.adminCoordination,
+    href: ROUTES.adminCoordination,
+    icon: "crmSettings",
+    permissions: ["admin.coordination.manage"],
+    group: messages.nav.adminGroup,
+    section: messages.nav.adminSectionModules,
+  },
   /** กุญแจ API + webhook + MCP ของแต่ละระบบภายนอก (หน้าเดิมสองหน้า redirect มาที่นี่). */
   {
     label: messages.nav.adminIntegrations,
@@ -1153,6 +1178,7 @@ const MENU_ITEMS: readonly MenuEntry[] = [
 export const GROUP_ICONS: Readonly<Record<string, MenuIconKey>> = {
   [messages.nav.requestGroup]: "inbox",
   [messages.nav.biGroup]: "dashboard",
+  [messages.nav.coordinationGroup]: "callLog",
   [messages.nav.crmGroup]: "customer",
   [messages.nav.macomGroup]: "campaign",
   [messages.nav.presalesGroup]: "opportunity",

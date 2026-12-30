@@ -117,6 +117,11 @@ const GROUPS = [
     label: messages.roleAdmin.groups.legal,
   },
   { key: "hr", modules: ["hr"], label: messages.roleAdmin.groups.hr },
+  {
+    key: "coordination",
+    modules: ["coordination"],
+    label: messages.roleAdmin.groups.coordination,
+  },
   { key: "kb", modules: ["kb"], label: messages.roleAdmin.groups.kb },
   {
     key: "adminAudit",

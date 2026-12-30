@@ -9,6 +9,7 @@ import {
   Card,
   InputNumber,
   Popconfirm,
+  Select,
   Switch,
   Tag,
 } from "antd";
@@ -29,6 +30,7 @@ const MODULE_LABEL: Record<NotificationRuleRow["module"], string> = {
   finance: m.moduleFinance,
   pm: m.modulePm,
   kb: m.moduleKb,
+  coordination: m.moduleCoordination,
   request: m.moduleRequest,
 };
 
@@ -43,23 +45,41 @@ export function NotificationRulesAdmin({
   readonly initial: NotificationRuleRow[];
 }) {
   const [rows, setRows] = useState(initial);
+  const [module, setModule] = useState<NotificationRuleRow["module"]>();
   const replace = (updated: NotificationRuleRow) =>
     setRows((list) =>
       list.map((row) => (row.code === updated.code ? updated : row)),
     );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
+      <Select
+        allowClear
+        className="w-full sm:w-64"
+        aria-label={m.filterModule}
+        placeholder={m.allModules}
+        value={module}
+        onChange={setModule}
+        options={Object.entries(MODULE_LABEL).map(([value, label]) => ({
+          value: value as NotificationRuleRow["module"],
+          label,
+        }))}
+      />
+
+      {/* Hidden rather than unmounted: a half-typed number survives the filter. */}
       {rows.map((row) => (
-        <RuleCard key={row.code} row={row} onSaved={replace} />
+        <div key={row.code} hidden={Boolean(module) && row.module !== module}>
+          <RuleCard row={row} onSaved={replace} />
+        </div>
       ))}
 
-      <Card size="small" title={m.slaTitle}>
-        <Text type="secondary" className="text-sm">
-          {m.slaBody}{" "}
-          <Link href={ROUTES.adminRequestTypes}>{m.slaLink}</Link>
-        </Text>
-      </Card>
+      {!module && (
+        <Card size="small" title={m.slaTitle}>
+          <Text type="secondary" className="text-sm">
+            {m.slaBody} <Link href={ROUTES.adminRequestTypes}>{m.slaLink}</Link>
+          </Text>
+        </Card>
+      )}
     </div>
   );
 }
@@ -141,51 +161,53 @@ function RuleCard({
           {row.description}
         </Text>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {row.params.map((param) => (
-            <div key={param.key}>
-              <Text strong className="mb-1 block text-sm">
-                {param.label}
-              </Text>
-              {SINGLE.has(param.kind) ? (
-                <span className="inline-flex items-center gap-2">
-                  <InputNumber
+        {row.params.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {row.params.map((param) => (
+              <div key={param.key}>
+                <Text strong className="mb-1 block text-sm">
+                  {param.label}
+                </Text>
+                {!LISTS.has(param.kind) ? (
+                  <span className="inline-flex items-center gap-2">
+                    <InputNumber
+                      min={param.min}
+                      max={param.max}
+                      precision={0}
+                      disabled={!enabled}
+                      value={values[param.key] as number}
+                      onChange={(value) =>
+                        setParam(param.key, value ?? param.min)
+                      }
+                      className="w-24"
+                    />
+                    <Text type="secondary" className="text-xs">
+                      {suffixOf(param.kind)}
+                    </Text>
+                  </span>
+                ) : (
+                  <DaysList
+                    suffix={suffixOf(param.kind)}
+                    value={(values[param.key] as number[]) ?? []}
                     min={param.min}
                     max={param.max}
-                    precision={0}
+                    maxItems={param.max_items ?? 6}
                     disabled={!enabled}
-                    value={values[param.key] as number}
-                    onChange={(value) =>
-                      setParam(param.key, value ?? param.min)
-                    }
-                    className="w-24"
+                    onChange={(list) => setParam(param.key, list)}
                   />
-                  <Text type="secondary" className="text-xs">
-                    {suffixOf(param.kind)}
-                  </Text>
-                </span>
-              ) : (
-                <DaysList
-                  suffix={suffixOf(param.kind)}
-                  value={(values[param.key] as number[]) ?? []}
-                  min={param.min}
-                  max={param.max}
-                  maxItems={param.max_items ?? 6}
-                  disabled={!enabled}
-                  onChange={(list) => setParam(param.key, list)}
-                />
-              )}
-              <Text type="secondary" className="mt-1 block text-xs">
-                {m.standardIs(
-                  describe(
-                    row.standard.params[param.key],
-                    suffixOf(param.kind),
-                  ),
                 )}
-              </Text>
-            </div>
-          ))}
-        </div>
+                <Text type="secondary" className="mt-1 block text-xs">
+                  {m.standardIs(
+                    describe(
+                      row.standard.params[param.key],
+                      suffixOf(param.kind),
+                    ),
+                  )}
+                </Text>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <Text type="secondary">
@@ -237,8 +259,8 @@ function RuleCard({
 
 type ParamKind = NotificationRuleRow["params"][number]["kind"];
 
-/** Kinds edited as one whole number rather than a list of steps. */
-const SINGLE = new Set<ParamKind>(["days", "count", "percent"]);
+/** Kinds edited as a list of steps rather than one whole number. */
+const LISTS = new Set<ParamKind>(["days_list", "percent_list"]);
 
 function suffixOf(kind: ParamKind) {
   switch (kind) {
@@ -248,6 +270,10 @@ function suffixOf(kind: ParamKind) {
       return m.percentPlainSuffix;
     case "count":
       return m.countSuffix;
+    case "minutes":
+      return m.minutesSuffix;
+    case "hours":
+      return m.hoursSuffix;
     default:
       return m.daysSuffix;
   }

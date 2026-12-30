@@ -4,7 +4,7 @@ const m = messages.customers;
 
 /**
  * แท็บหน้าลูกค้า 360° ตามลำดับบนจอ (2 ธ.ค. 2569) — สิทธิ์ของแท็บ + สิทธิ์ของ
- * module ที่ข้อมูลแท็บนั้นมาจาก (`pair`, null = ข้อมูลของลูกค้าเอง). แท็บขึ้นเมื่อถือทั้งสอง
+ * module ที่ข้อมูลแท็บนั้นมาจาก (`pair`, null = ข้อมูลของลูกค้าเอง, หลายตัว = ถือตัวใดตัวหนึ่ง). แท็บขึ้นเมื่อถือทั้งสอง
  * และหลังบ้านตรวจรหัสเดียวกัน (`CUSTOMER_TABS` ใน backend `customer-tabs.ts`).
  */
 export const CUSTOMER_TABS = [
@@ -21,6 +21,7 @@ export const CUSTOMER_TABS = [
   { key: "entitlements", code: "c360.entitlements.read", pair: "service.asset.read", label: messages.service.assets.entitlements.title },
   { key: "saleOrders", code: "c360.orders.read", pair: "crm.order.read", label: m.detail.tabSaleOrders },
   { key: "requests", code: "c360.requests.read", pair: "request.read", label: m.detail.tabRequests },
+  { key: "coordination", code: "c360.coordination.read", pair: ["ticket.read", "calllog.read"], label: m.detail.coordination.tab },
   { key: "contracts", code: "c360.contracts.read", pair: null, label: m.detail.futureTabs.contracts.label },
   { key: "projects", code: "c360.projects.read", pair: null, label: m.detail.projects.tab },
   { key: "cases", code: "c360.cases.read", pair: "request.read", label: m.detail.futureTabs.cases.label },
@@ -34,6 +35,13 @@ export const CUSTOMER_TABS = [
 export type CustomerTab = (typeof CUSTOMER_TABS)[number];
 export type CustomerTabKey = CustomerTab["key"];
 
+/** Whether the module a tab's rows come from is open — any one of them will do. */
+export const pairHeld = (
+  pair: CustomerTab["pair"],
+  has: (code: string) => boolean,
+): boolean =>
+  pair === null || (typeof pair === "string" ? [pair] : pair).some(has);
+
 /** The tabs a permission set opens — the customer page itself still needs `crm.customer.read`. */
 export function visibleCustomerTabs(
   permissions: readonly string[],
@@ -41,7 +49,8 @@ export function visibleCustomerTabs(
   const held = new Set(permissions);
   return new Set(
     CUSTOMER_TABS.filter(
-      (tab) => held.has(tab.code) && (tab.pair === null || held.has(tab.pair)),
+      (tab) =>
+        held.has(tab.code) && pairHeld(tab.pair, (code) => held.has(code)),
     ).map((tab) => tab.key),
   );
 }
