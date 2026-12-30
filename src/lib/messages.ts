@@ -1355,6 +1355,8 @@ export const messages = {
       companyGroup: "ของบริษัท",
       myGroup: "ของฉัน",
       add: "เพิ่ม chat",
+      emptyTitle: "ยังไม่มี chat",
+      emptyHint: "เพิ่ม chat ของคุณด้วย Public ID จาก Aiyara",
       edit: "แก้ chat",
       more: (name: string) => `แก้หรือลบ ${name}`,
       editAction: "แก้",
