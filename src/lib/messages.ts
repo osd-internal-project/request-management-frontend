@@ -288,6 +288,9 @@ export const messages = {
       },
       customSort: "เรียงเอง",
       clear: "ล้างตัวกรอง",
+      customer: (name: string, withBranches: boolean) =>
+        `ลูกค้า: ${name}${withBranches ? " รวมสาขาในเครือ" : ""}`,
+      clearCustomer: (text: string) => `เลิกกรอง ${text}`,
     },
     emptyPending: "ไม่มี Call log ที่ค้างอยู่",
     emptyFiltered: "ไม่พบ Call log ตามตัวกรองนี้",
@@ -2579,6 +2582,7 @@ export const messages = {
       customerTabs: (open: number, total: number) =>
         `แท็บในหน้าลูกค้า · เปิด ${open}/${total}`,
       needs: (what: string) => `ต้องมี "${what}" ด้วยจึงจะเห็น`,
+      orWord: "\" หรือ \"",
     },
 
     /**
@@ -2633,6 +2637,7 @@ export const messages = {
       "c360.entitlements.read": "แท็บสิทธิ์บริการ ในหน้าลูกค้า",
       "c360.orders.read": "แท็บใบสั่งขาย ในหน้าลูกค้า",
       "c360.requests.read": "แท็บคำขอ ในหน้าลูกค้า",
+      "c360.coordination.read": "แท็บการประสานงาน ในหน้าลูกค้า",
       "c360.contracts.read": "แท็บสัญญา ในหน้าลูกค้า",
       "c360.projects.read": "แท็บโครงการ ในหน้าลูกค้า",
       "c360.cases.read": "แท็บเคส ในหน้าลูกค้า",
@@ -10964,6 +10969,34 @@ export const messages = {
       tabQuotations: "ใบเสนอราคา",
       tabSaleOrders: "ใบสั่งขาย",
       tabRequests: "คำขอ",
+      /** Ticket และ Call log ของลูกค้ารายนี้. */
+      coordination: {
+        tab: "การประสานงาน",
+        loadFailed: "โหลดข้อมูลการประสานงานไม่สำเร็จ",
+        retry: "ลองใหม่",
+        scope: "ขอบเขตข้อมูล",
+        onlyThis: "เฉพาะรายนี้",
+        headOffice: "สำนักงานใหญ่",
+        withBranches: (count: number) => `รวมสาขาในเครือ (${count})`,
+        tickets: (total: number) => `Ticket ${total}`,
+        callLogs: (total: number) => `Call log ${total}`,
+        seeAll: "ดูทั้งหมด",
+        noTickets: "ยังไม่มี Ticket",
+        noCallLogs: "ยังไม่มี Call log",
+        updated: (at: string) => `อัปเดต ${at}`,
+        services: "สินค้า/บริการที่ใช้อยู่",
+        noServices: "ยังไม่มีสินค้า/บริการ",
+        notInUse: "ไม่ได้ใช้อยู่",
+        hidden: "ไม่มีสิทธิ์ดู",
+        columns: {
+          service: "สินค้า/บริการ",
+          inUse: "จำนวนที่ใช้อยู่",
+          openTickets: "Ticket ที่ยังเปิด",
+          allTickets: "Ticket ทั้งหมด",
+          lastOpened: "เปิดล่าสุด",
+        },
+        onlyVisible: "Ticket และ Call log นับเฉพาะรายการที่คุณมีสิทธิ์เห็น",
+      },
       noRequests: "ยังไม่มีคำขอที่อ้างถึงลูกค้ารายนี้",
       requestColumns: {
         no: "เลขที่",

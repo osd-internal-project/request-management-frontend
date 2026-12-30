@@ -31,6 +31,7 @@ import Text from "antd/es/typography/Text";
 import Title from "antd/es/typography/Title";
 import dayjs from "dayjs";
 import { CUSTOMER_STATUS_COLOR } from "@/components/crm/customers/customer-list";
+import { CustomerCoordinationTab } from "@/components/coordination/customer-coordination-tab";
 import { CustomerProjectsTab } from "./customer-projects-tab";
 import { CustomerInvoicesTab } from "@/components/crm/customers/customer-invoices-tab";
 import { PricingExceptionsTable } from "@/components/pricing/pricing-exceptions-table";
@@ -337,6 +338,15 @@ export function CustomerDetailView({
             key: "requests",
             label: `${m.detail.tabRequests} · ${relatedRequests?.length ?? 0}`,
             children: <RelatedRequestsTab rows={relatedRequests ?? []} />,
+          },
+        ]
+      : []),
+    ...(tabs.has("coordination")
+      ? [
+          {
+            key: "coordination",
+            label: m.detail.coordination.tab,
+            children: <CustomerCoordinationTab customerId={customer.id} />,
           },
         ]
       : []),

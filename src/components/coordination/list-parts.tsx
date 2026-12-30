@@ -17,6 +17,7 @@ import {
   Pagination,
   Select,
 } from "antd";
+import { CloseOutlined } from "@ant-design/icons";
 import type { ColumnType } from "antd/es/table";
 import Text from "antd/es/typography/Text";
 import dayjs from "dayjs";
@@ -41,7 +42,7 @@ const DAY = "YYYY-MM-DD";
 /** On phones every control is tall enough for a finger. */
 export const PHONE_THEME = {
   token: { controlHeight: 44 },
-  components: { Pagination: { itemSize: 44 } },
+  components: { Pagination: { itemSize: 46 } },
 };
 
 /** The filters live in the address bar; changing one reads the page again. */
@@ -73,6 +74,33 @@ export function useListParams<Params extends { page?: string }>(
   }, [router]);
 
   return { pending, change };
+}
+
+/** The customer a list was opened for, from their page. */
+export function CustomerFilter({
+  name,
+  withBranches,
+  onClear,
+}: {
+  /** `null` = this person may not see the customer. */
+  readonly name: string | null;
+  readonly withBranches: boolean;
+  readonly onClear: () => void;
+}) {
+  const text = f.customer(name ?? m.unknownCustomer, withBranches);
+  return (
+    <div className="px-4 pb-2">
+      <Button
+        icon={<CloseOutlined aria-hidden />}
+        iconPlacement="end"
+        aria-label={f.clearCustomer(text)}
+        className="h-auto! max-w-full py-1! whitespace-normal! text-start!"
+        onClick={onClear}
+      >
+        {text}
+      </Button>
+    </div>
+  );
 }
 
 /** Filters once the typing stops. */

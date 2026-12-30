@@ -29,6 +29,7 @@ import { when } from "./format";
 import {
   Below,
   choicesOf,
+  CustomerFilter,
   CustomRange,
   DateFilter,
   EmptyList,
@@ -58,7 +59,14 @@ const f = m.filters;
 
 /** Behind ตัวกรองอื่น. */
 const MORE = ["request_type", "priority", "date", "requester"] as const;
-const NARROWING = ["q", "status", "due", "assignee", ...MORE] as const;
+const NARROWING = [
+  "q",
+  "status",
+  "due",
+  "assignee",
+  "customer",
+  ...MORE,
+] as const;
 const CLEARED: TicketParams = {
   q: undefined,
   status: undefined,
@@ -67,6 +75,8 @@ const CLEARED: TicketParams = {
   request_type: undefined,
   priority: undefined,
   requester: undefined,
+  customer: undefined,
+  branches: undefined,
   date: undefined,
   from: undefined,
   to: undefined,
@@ -317,6 +327,15 @@ export function TicketListView({
           </div>
           {more && (
             <CustomRange params={params} label={f.date} onChange={change} />
+          )}
+          {params.customer && (
+            <CustomerFilter
+              name={list.customerName}
+              withBranches={params.branches === "true"}
+              onClear={() =>
+                change({ customer: undefined, branches: undefined })
+              }
+            />
           )}
 
           <Tabs

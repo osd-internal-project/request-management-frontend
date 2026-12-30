@@ -2,16 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Button,
-  Card,
-  ConfigProvider,
-  Grid,
-  Spin,
-  Table,
-  Tabs,
-  Tag,
-} from "antd";
+import { Button, Card, ConfigProvider, Grid, Spin, Table, Tabs } from "antd";
 import type { ColumnType } from "antd/es/table";
 import Text from "antd/es/typography/Text";
 import { PageHeader } from "@/components/admin/page-header";
@@ -27,10 +18,12 @@ import {
   DEFAULT_CALL_LOG_SORT,
   type CallLogParams,
 } from "./call-log-query";
+import { CallLogStatusTag } from "./call-log-status-tag";
 import { when } from "./format";
 import {
   Below,
   choicesOf,
+  CustomerFilter,
   CustomRange,
   DateFilter,
   EmptyList,
@@ -50,24 +43,25 @@ const m = messages.callLogs;
 const f = m.filters;
 
 /** Filters that make an empty list the filters' doing, not a quiet day. */
-const NARROWING = ["q", "status", "type", "channel", "date"] as const;
+const NARROWING = [
+  "q",
+  "status",
+  "type",
+  "channel",
+  "customer",
+  "date",
+] as const;
 const CLEARED: CallLogParams = {
   q: undefined,
   status: undefined,
   type: undefined,
   channel: undefined,
+  customer: undefined,
+  branches: undefined,
   date: undefined,
   from: undefined,
   to: undefined,
 };
-
-function StatusTag({ status }: { readonly status: CallLogListItem["status"] }) {
-  return (
-    <Tag color={m.statusColor[status]} className="me-0!">
-      {m.status[status]}
-    </Tag>
-  );
-}
 
 const customerLine = (row: CallLogListItem) =>
   [row.contactName, row.contactPhone].filter(Boolean).join(" ");
@@ -193,7 +187,7 @@ export function CallLogListView({
     {
       title: m.columns.status,
       ...sortable("status", sort),
-      render: (_, row) => <StatusTag status={row.status} />,
+      render: (_, row) => <CallLogStatusTag status={row.status} />,
     },
   ];
 
@@ -268,6 +262,15 @@ export function CallLogListView({
             />
           </div>
           <CustomRange params={params} label={f.date} onChange={change} />
+          {params.customer && (
+            <CustomerFilter
+              name={list.customerName}
+              withBranches={params.branches === "true"}
+              onClear={() =>
+                change({ customer: undefined, branches: undefined })
+              }
+            />
+          )}
 
           <Tabs
             className="px-4!"
@@ -316,7 +319,7 @@ export function CallLogListView({
                       <span className="min-w-0 font-medium break-words">
                         {row.subject}
                       </span>
-                      <StatusTag status={row.status} />
+                      <CallLogStatusTag status={row.status} />
                     </span>
                     <Text type="secondary">{customerName(row)}</Text>
                     <span className="flex justify-between gap-3 text-xs">

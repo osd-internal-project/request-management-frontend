@@ -3,7 +3,7 @@
 import { CheckOutlined, WarningOutlined } from "@ant-design/icons";
 import { Checkbox, Tooltip } from "antd";
 import Text from "antd/es/typography/Text";
-import { CUSTOMER_TABS } from "@/lib/customer-tabs";
+import { CUSTOMER_TABS, pairHeld } from "@/lib/customer-tabs";
 import { messages, thaiForPermission } from "@/lib/messages";
 import { MATRIX_ACTIONS, matrixRows } from "./permission-matrix";
 
@@ -122,7 +122,7 @@ function CustomerTabToggles({
   checked,
   onToggle,
 }: Pick<Props, "codes" | "checked" | "onToggle">) {
-  const { customerTabs, needs, rows: rowLabels } = messages.roleAdmin.matrix;
+  const { customerTabs, needs, orWord, rows: rowLabels } = messages.roleAdmin.matrix;
   const tabs = CUSTOMER_TABS.filter((tab) => codes.includes(tab.code));
   const open = tabs.filter((tab) => checked.includes(tab.code)).length;
 
@@ -136,13 +136,18 @@ function CustomerTabToggles({
           const on = checked.includes(tab.code);
           // ticked, but the module its rows come from is not: the tab stays hidden
           const pairMissing =
-            on && tab.pair !== null && !checked.includes(tab.pair);
+            on && !pairHeld(tab.pair, (code) => checked.includes(code));
           const pairName =
             tab.pair === null
               ? ""
-              : thaiForPermission(tab.pair) ||
-                (rowLabels[tab.pair.split(".").slice(0, 2).join(".")] ??
-                  tab.pair);
+              : (typeof tab.pair === "string" ? [tab.pair] : tab.pair)
+                  .map(
+                    (code) =>
+                      thaiForPermission(code) ||
+                      (rowLabels[code.split(".").slice(0, 2).join(".")] ??
+                        code),
+                  )
+                  .join(orWord);
 
           return (
             <button

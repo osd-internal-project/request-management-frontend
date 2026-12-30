@@ -28,6 +28,8 @@ export interface CallLogList {
   page_size: number;
   total: number;
   counts: { mine: number; all: number };
+  /** The customer asked for with `customer_id`, when this person may see them. */
+  customerName: string | null;
 }
 
 export interface NamedOption {

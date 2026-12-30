@@ -1,5 +1,6 @@
 /** `/tickets` — core-service. What each viewer may do comes with the record, in `actions`. */
 import type {
+  CallLogListItem,
   ContactRecord,
   NamedOption,
   RecordChange,
@@ -76,6 +77,8 @@ export interface TicketList {
   page_size: number;
   total: number;
   counts: Record<TicketTab, number>;
+  /** The customer asked for with `customer_id`, when this person may see them. */
+  customerName: string | null;
 }
 
 /** `GET /coordination/assignees` — people with `ticket.work`, and every team. */
@@ -177,4 +180,49 @@ export interface TicketDetail extends ContactRecord {
   events: TicketEvent[];
   actions: TicketAction[];
   canComment: boolean;
+}
+
+type CallLogStatus = CallLogListItem["status"];
+
+/** `GET /customers/:id/coordination` — only what this viewer may see is counted. */
+export interface CustomerCoordination {
+  /** 0 = no branches, or no right to see them. */
+  branchCount: number;
+  /** `null` = no right to the Ticket menu. */
+  tickets: {
+    total: number;
+    counts: Record<TicketStatus, number>;
+    recent: {
+      id: string;
+      ticketNo: string;
+      subject: string;
+      status: TicketStatus;
+      assigneeName: string | null;
+      /** `null` = the customer itself, not a branch. */
+      branchName: string | null;
+      updatedAt: string | null;
+    }[];
+  } | null;
+  /** `null` = no right to the Call log menu. */
+  callLogs: {
+    total: number;
+    counts: Record<CallLogStatus, number>;
+    recent: {
+      id: string;
+      callLogNo: string;
+      subject: string;
+      status: CallLogStatus;
+      channelName: string | null;
+      branchName: string | null;
+      contactedAt: string;
+    }[];
+  } | null;
+  services: {
+    name: string;
+    /** From the asset register; `null` = no right to it. */
+    inUse: number | null;
+    openTickets: number;
+    tickets: number;
+    lastOpenedAt: string | null;
+  }[];
 }
