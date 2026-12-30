@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import {
   DoubleRightOutlined,
@@ -7,6 +8,7 @@ import {
   FullscreenOutlined,
   RobotOutlined,
 } from "@ant-design/icons";
+import { ChatMenu, type ChatMenuView } from "@/components/layout/chat/chat-menu";
 import {
   LibreChatWidget,
   type ChatWidgetConfig,
@@ -18,8 +20,8 @@ import { messages } from "@/lib/messages";
 /**
  * The frame around the AI chat widget: title bar plus widget. How wide it is,
  * and whether it is a split pane or a drawer, is the shell's decision.
- * `widget` is null when the company has no chat this user may open; with more
- * than one, a list on the right switches between them.
+ * `widget` is null when the company has no chat this user may open; otherwise
+ * the chat's name opens the menu that switches chats and manages the user's own.
  */
 export function ChatPanel({
   widget,
@@ -39,16 +41,45 @@ export function ChatPanel({
 }) {
   const expanded = mode === "expanded";
   const [chosen, choose] = useChatWidgetChoice(widget);
-  const options = widget?.widgets ?? [];
+  const [menu, setMenu] = useState<ChatMenuView>(null);
+  // The drawer cannot expand: it is the mobile layout, where controls grow to 44 px.
+  const touch = !canExpand;
+  const options = widget?.widgets;
+
+  // A chat just added is not in `options` until the page data is read again.
+  // Choosing it earlier would open the default chat for that moment.
+  const waitingFor = useRef<string | null>(null);
+  useEffect(() => {
+    const id = waitingFor.current;
+    if (!id || !options?.some((option) => option.id === id)) return;
+    waitingFor.current = null;
+    choose(id);
+  }, [options, choose]);
 
   return (
     <section className="flex h-full flex-col border-l border-[var(--app-border-soft)] bg-white">
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border-soft)] px-3">
-        <span className="flex min-w-0 items-center gap-2 font-medium">
-          <RobotOutlined className="text-[var(--app-primary)]" />
-          <span className="truncate">{chosen?.name ?? messages.chat.title}</span>
-        </span>
-        <div className="flex items-center gap-1">
+      <div
+        className={`flex shrink-0 items-center justify-between gap-2 border-b border-[var(--app-border-soft)] px-3 ${touch ? "h-12" : "h-10"}`}
+      >
+        {widget && chosen ? (
+          <ChatMenu
+            config={widget}
+            chosen={chosen}
+            view={menu}
+            touch={touch}
+            onView={setMenu}
+            onChoose={choose}
+            onSaved={(id) => {
+              waitingFor.current = id;
+            }}
+          />
+        ) : (
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <RobotOutlined className="text-[var(--app-primary)]" />
+            <span className="truncate">{messages.chat.title}</span>
+          </span>
+        )}
+        <div className="flex shrink-0 items-center gap-1">
           {canExpand && (
             <Tooltip title={expanded ? messages.chat.dock : messages.chat.expand}>
               <Button
@@ -63,7 +94,7 @@ export function ChatPanel({
           <Tooltip title={messages.chat.collapseHint}>
             <Button
               type="text"
-              size="small"
+              size={touch ? "large" : "small"}
               icon={<DoubleRightOutlined />}
               iconPlacement="end"
               aria-label={messages.chat.collapseHint}
@@ -76,43 +107,26 @@ export function ChatPanel({
       </div>
 
       {/* min-h-0 so a widget that scrolls itself can, instead of stretching. */}
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto">
-          {chosen ? (
-            // Keyed so switching chats remounts: a new script, a new iframe.
-            <LibreChatWidget key={chosen.id} widget={chosen} />
-          ) : (
-            <p className="p-4 text-[var(--app-text-muted)]">
-              {messages.chat.notConfigured}
-            </p>
-          )}
-        </div>
-        {options.length > 1 && (
-          <nav
-            aria-label={messages.chat.pick}
-            className="flex w-40 shrink-0 flex-col overflow-y-auto border-l border-[var(--app-border-soft)] py-1"
-          >
-            {options.map((option) => {
-              const selected = option.id === chosen?.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  title={option.name}
-                  aria-current={selected || undefined}
-                  onClick={() => choose(option.id)}
-                  className={`border-l-2 px-3 py-2 text-left text-[13px] font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--app-primary)] ${
-                    selected
-                      ? "border-[var(--app-primary)] bg-[var(--app-primary-soft)] text-[var(--app-text)]"
-                      : "border-transparent text-[var(--app-text-secondary)] hover:bg-[var(--app-primary-pale)]"
-                  }`}
-                >
-                  <span className="line-clamp-2">{option.name}</span>
-                </button>
-              );
-            })}
-          </nav>
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
+        {chosen ? (
+          // Keyed so switching chats remounts: a new script, a new iframe.
+          <LibreChatWidget
+            key={`${chosen.id}:${chosen.publicId}`}
+            widget={chosen}
+            onEdit={
+              chosen.personal
+                ? () => setMenu({ step: "form", editing: chosen })
+                : undefined
+            }
+          />
+        ) : (
+          <p className="p-4 text-[var(--app-text-muted)]">
+            {messages.chat.notConfigured}
+          </p>
         )}
+        {/* A click inside the chat's iframe never reaches this page, so while the
+            menu is open this takes the click that closes it. */}
+        {menu && <div aria-hidden className="absolute inset-0" />}
       </div>
     </section>
   );

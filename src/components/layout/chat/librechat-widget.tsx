@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "antd";
 import {
   attachChatWidget,
   clearChatContext,
@@ -16,20 +17,29 @@ export interface ChatWidgetOption {
   /** LibreChat origin for https pages — an http script there is mixed content. */
   httpsUrl: string | null;
   publicId: string;
+  /** Added by this user, who alone sees it and may edit or delete it. */
+  personal: boolean;
 }
 
 /** The chats this user may open and the one the panel starts on. */
 export interface ChatWidgetConfig {
   widgets: ChatWidgetOption[];
   defaultId: string | null;
+  /** False while the company has no default chat to take the address from. */
+  canAddOwn: boolean;
+  ownLimit: number;
 }
 
 const SSO_LOGOUT_EVENT = "librechat-widget:sso-logout";
 const AVAILABLE_EVENT = "librechat-widget:available";
+const ERROR_EVENT = "librechat-widget:error";
 const STORAGE_PREFIX = "librechat-widget:";
 
 /** Long enough for an open widget's iframe to receive the logout message. */
 const LOGOUT_GRACE_MS = 200;
+
+/** Without the script's `available` event by then, the panel says the chat did not open. */
+const LOAD_TIMEOUT_MS = 20_000;
 
 type WidgetOrigin = { origin: string } | { problem: string };
 
@@ -101,7 +111,17 @@ export function signOutChatWidget() {
  * The aiyara LibreChat widget in inline mode, following the vendor's React
  * snippet. The script appends its iframe inside our container.
  */
-export function LibreChatWidget({ widget }: { widget: ChatWidgetOption }) {
+export function LibreChatWidget({
+  widget,
+  onEdit,
+}: {
+  widget: ChatWidgetOption;
+  /** Only for the user's own chat: opens its form, where a wrong id is fixed. */
+  onEdit?: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  /** Counts "try again", so the effect loads the script anew. */
+  const [attempt, setAttempt] = useState(0);
   // ChatPanel can be mounted twice (split pane + drawer), so the target id
   // must be unique; useId's punctuation is not a valid CSS selector.
   const targetId = `librechat-widget-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
@@ -144,8 +164,11 @@ export function LibreChatWidget({ widget }: { widget: ChatWidgetOption }) {
     // mount keeps its own instance and destroys one whose mount is already gone.
     let instance: unknown = null;
     let retired = false;
-    const stopListening = () =>
+    const timer = window.setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS);
+    const stopListening = () => {
+      window.clearTimeout(timer);
       document.removeEventListener(AVAILABLE_EVENT, onAvailable);
+    };
     function onAvailable() {
       if (document.currentScript !== script) return;
       stopListening();
@@ -155,25 +178,70 @@ export function LibreChatWidget({ widget }: { widget: ChatWidgetOption }) {
         return;
       }
       instance = announced;
+      setFailed(false);
       attachChatWidget(announced);
     }
     document.addEventListener(AVAILABLE_EVENT, onAvailable);
-    script.addEventListener("error", stopListening);
+    // Not tied to this mount's script: a StrictMode twin with the same publicId fails the same way.
+    const onError = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      if (typeof detail !== "object" || detail === null) return;
+      if (Reflect.get(detail, "publicId") !== widget.publicId) return;
+      console.warn("[chat] widget failed to load", detail);
+      window.clearTimeout(timer);
+      setFailed(true);
+    };
+    document.addEventListener(ERROR_EVENT, onError);
+    script.addEventListener("error", () => {
+      stopListening();
+      if (!retired) setFailed(true);
+    });
 
     return () => {
       retired = true;
+      window.clearTimeout(timer);
       if (instance) {
         detachChatWidget(instance);
         destroyWidget(instance);
       }
       window.removeEventListener(SSO_LOGOUT_EVENT, onLogout);
+      document.removeEventListener(ERROR_EVENT, onError);
       script.remove();
       container.querySelectorAll(instanceSelector).forEach((frame) => frame.remove());
     };
-  }, [origin, widget.publicId, targetId]);
+  }, [origin, widget.publicId, targetId, attempt]);
 
   if (target && "problem" in target) {
     return <p className="p-4 text-[var(--app-text-muted)]">{target.problem}</p>;
   }
-  return <div id={targetId} ref={containerRef} className="h-full w-full" />;
+  return (
+    <div className="relative h-full w-full">
+      <div id={targetId} ref={containerRef} className="h-full w-full" />
+      {failed && (
+        <div
+          role="alert"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white p-4 text-center"
+        >
+          <p className="m-0 font-semibold">{messages.chat.loadFailed}</p>
+          {onEdit && (
+            <p className="m-0 text-[13px] text-[var(--app-text-secondary)]">
+              {messages.chat.loadFailedMine}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              onClick={() => {
+                setFailed(false);
+                setAttempt((count) => count + 1);
+              }}
+            >
+              {messages.common.retry}
+            </Button>
+            {onEdit && <Button onClick={onEdit}>{messages.chat.editPublicId}</Button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
