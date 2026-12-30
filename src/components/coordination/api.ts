@@ -1,7 +1,8 @@
-import { appApi, type ClientResult } from "@/lib/api/client";
+import { appApi, renewSession, type ClientResult } from "@/lib/api/client";
 import type { CallLogDetail } from "@/lib/api/call-logs/types";
 import type { TicketDetail } from "@/lib/api/tickets/types";
 import { messages } from "@/lib/messages";
+import { SESSION_EXPIRED_PATH } from "@/lib/routes";
 
 type Method = "POST" | "PATCH" | "DELETE";
 
@@ -56,7 +57,17 @@ export const uploadTicketFiles = (
  * (more than 10,000 rows, no permission) as a page of JSON.
  */
 export async function downloadCsv(path: string): Promise<string | null> {
-  const response = await fetch(`/api/app/${path}`).catch(() => null);
+  const read = () => fetch(`/api/app/${path}`).catch(() => null);
+  let response = await read();
+  // Signed in too long ago: renew once, as every other call does.
+  if (response?.status === 401) {
+    const outcome = await renewSession();
+    if (outcome === "renewed") response = await read();
+    else if (outcome === "expired") {
+      window.location.href = SESSION_EXPIRED_PATH;
+      return messages.login.errors.session_expired;
+    }
+  }
   if (!response?.ok) {
     const error = (await response?.json().catch(() => null)) as {
       message?: string;

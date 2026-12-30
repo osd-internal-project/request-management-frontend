@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Alert, App, DatePicker, Form, Input, Modal } from "antd";
 import Text from "antd/es/typography/Text";
 import dayjs, { type Dayjs } from "dayjs";
@@ -28,13 +29,13 @@ import {
 import {
   callLogBodyOf,
   callLogValuesOf,
-  customerDefaults,
+  afterPick,
   customerOf,
-  isRegistered,
   type CallLogValues,
   type PickedCustomer,
 } from "./record-values";
 import { CustomerField } from "./customer-field";
+import { STAYS_OPEN } from "./dialog";
 import {
   AssigneeField,
   assigneeBody,
@@ -91,6 +92,7 @@ export function CallLogDialog({
   onSaved,
 }: DialogProps) {
   const { message } = App.useApp();
+  const router = useRouter();
   const [form] = Form.useForm<Values>();
   const [customer, setCustomer] = useState(() => customerOf(callLog));
   const [files, setFiles] = useState<File[]>([]);
@@ -111,7 +113,7 @@ export function CallLogDialog({
 
   function pickCustomer(next: PickedCustomer | null) {
     setCustomer(next);
-    if (isRegistered(next)) form.setFieldsValue(customerDefaults(next));
+    form.setFieldsValue(afterPick(customer, next, form.getFieldsValue()));
   }
 
   function send(values: Values): Promise<ClientResult<CallLogDetail>> {
@@ -156,6 +158,8 @@ export function CallLogDialog({
     if (!result.ok) {
       setBusy(false);
       setError(result.message);
+      // Somebody else moved it first: the page behind shows how it stands now.
+      if (result.code === "CONFLICT") router.refresh();
       return;
     }
     const saved = result.data;
@@ -214,7 +218,8 @@ export function CallLogDialog({
       cancelText={a.dismiss}
       confirmLoading={busy}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={busy ? undefined : onClose}
+      {...STAYS_OPEN}
     >
       <Form
         form={form}

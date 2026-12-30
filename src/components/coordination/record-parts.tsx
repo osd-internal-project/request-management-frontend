@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { App, Button, Card, Form, Input } from "antd";
 import Text from "antd/es/typography/Text";
 import Title from "antd/es/typography/Title";
@@ -503,9 +504,30 @@ export function TimelineCard({
   );
 }
 
+/**
+ * The record on screen: what the last write answered with, until the server
+ * reads it again. Keeping one refreshes the pages too, so that going back never
+ * shows, or saves over it with, what stood there before.
+ */
+export function useRecord<T>(initial: T) {
+  const router = useRouter();
+  const [record, setRecord] = useState(initial);
+  const [read, setRead] = useState(initial);
+  if (read !== initial) {
+    setRead(initial);
+    setRecord(initial);
+  }
+  function keep(next: T) {
+    setRecord(next);
+    router.refresh();
+  }
+  return { record, keep };
+}
+
 /** Runs a write, keeps the record it answers with, and says what went wrong otherwise. */
 export function useRecordWrite<T>(onChange: (record: T) => void) {
   const { message } = App.useApp();
+  const router = useRouter();
   return async (
     write: Promise<ClientResult<T>>,
     done?: string,
@@ -513,6 +535,8 @@ export function useRecordWrite<T>(onChange: (record: T) => void) {
     const result = await write;
     if (!result.ok) {
       message.error(result.message);
+      // Somebody else moved it first: show how it stands now.
+      if (result.code === "CONFLICT") router.refresh();
       return false;
     }
     if (done) message.success(done);

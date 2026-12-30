@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Card,
@@ -35,6 +35,16 @@ export interface ReportValues {
   work_hours?: number | null;
   sub_status_id?: string;
 }
+
+const FIELDS = [
+  "cause_id",
+  "problem",
+  "solution_type_id",
+  "solution",
+  "result",
+  "work_hours",
+  "sub_status_id",
+] as const satisfies readonly (keyof ReportValues)[];
 
 /** Hours from the Work Logs, until somebody types their own. */
 const loggedHours = (ticket: TicketDetail): number | null => {
@@ -81,6 +91,11 @@ export function ReportCard({
 }) {
   const canReport = ticket.actions.includes("report");
   const base = `tickets/${ticket.id}`;
+  const removeFile = (fileId: string) =>
+    save(
+      writeTicket(`/${ticket.id}/attachments/${fileId}`, "DELETE"),
+      messages.callLogs.files.removed,
+    );
 
   if (ticket.status === "new")
     return (
@@ -102,6 +117,7 @@ export function ReportCard({
             options={options}
             form={form}
             save={save}
+            onRemoveFile={removeFile}
           />
         ) : (
           <ReportView
@@ -109,20 +125,15 @@ export function ReportCard({
             report={ticket.report}
             resultFiles={ticket.resultFiles}
             closingFiles={ticket.closingFiles}
+            onRemove={removeFile}
           />
         )}
         <WorkLogs
           ticket={ticket}
           options={options}
           canAdd={canReport}
-          onSaved={(next) => {
-            // The hours follow the Work Logs while nobody has typed over them.
-            const typed =
-              form.isFieldTouched("work_hours") ||
-              next.report.workHours !== null;
-            if (!typed) form.setFieldValue("work_hours", loggedHours(next));
-            onChange(next);
-          }}
+          onRemoveFile={removeFile}
+          onSaved={onChange}
         />
       </div>
     </Card>
@@ -134,11 +145,13 @@ function ReportForm({
   options,
   form,
   save,
+  onRemoveFile,
 }: {
   readonly ticket: TicketDetail;
   readonly options: CoordinationOptions;
   readonly form: FormInstance<ReportValues>;
   readonly save: ReturnType<typeof useRecordWrite<TicketDetail>>;
+  readonly onRemoveFile: (fileId: string) => Promise<boolean>;
 }) {
   const [busy, setBusy] = useState(false);
   const { report, subStatus } = ticket;
@@ -149,11 +162,27 @@ function ReportForm({
         : list,
     );
 
+  // The Ticket changed (a Work Log, another tab, a colleague): the form follows,
+  // except where this person has typed something not saved yet.
+  useEffect(() => {
+    const saved = reportValuesOf(ticket);
+    form.setFields(
+      FIELDS.filter((name) => !form.isFieldTouched(name)).map((name) => ({
+        name,
+        value: saved[name],
+      })),
+    );
+  }, [form, ticket]);
+
   async function submit(values: ReportValues) {
     setBusy(true);
-    await save(
+    const saved = await save(
       writeTicket(`/${ticket.id}/report`, "PATCH", {
         ...reportBody(values),
+        // Left at the Work Logs' total, the hours go on following it.
+        ...(values.work_hours === loggedHours(ticket)
+          ? { work_hours: null }
+          : {}),
         sub_status_id:
           (ticket.status === "in_progress"
             ? values.sub_status_id
@@ -161,6 +190,7 @@ function ReportForm({
       }),
       r.saved,
     );
+    if (saved) form.setFields(FIELDS.map((name) => ({ name, touched: false })));
     setBusy(false);
   }
 
@@ -243,12 +273,7 @@ function ReportForm({
         files={ticket.resultFiles}
         base={`tickets/${ticket.id}`}
         label={r.attach}
-        onRemove={(fileId) =>
-          save(
-            writeTicket(`/${ticket.id}/attachments/${fileId}`, "DELETE"),
-            messages.callLogs.files.removed,
-          )
-        }
+        onRemove={onRemoveFile}
         onAttach={(files) =>
           save(
             uploadTicketFiles(ticket.id, files, "result"),

@@ -42,7 +42,7 @@ import {
 import {
   callLogBodyOf,
   contactBodyOf,
-  customerDefaults,
+  afterPick,
   isRegistered,
   type CallLogValues,
   type PickedCustomer,
@@ -122,15 +122,8 @@ export function RecordForm({
   const registered = isRegistered(customer) ? customer : null;
 
   function pickCustomer(next: PickedCustomer | null) {
-    const before = registered?.id;
     setCustomer(next);
-    if (isRegistered(next)) form.setFieldsValue(customerDefaults(next));
-    else if (before)
-      form.setFieldsValue({
-        location_id: undefined,
-        asset_id: undefined,
-        contract_id: undefined,
-      });
+    form.setFieldsValue(afterPick(customer, next, form.getFieldsValue(true)));
   }
 
   /** The product already named on the Call log is the likely one for the Ticket. */
@@ -177,6 +170,7 @@ export function RecordForm({
       (reason) => t.form.filesFailed(ticketNo, reason),
     );
     router.push(canReadTickets ? ROUTES.ticketDetail(id) : ROUTES.callLogs);
+    router.refresh();
     return null;
   }
 
@@ -234,6 +228,7 @@ export function RecordForm({
             ? ROUTES.callLogs
             : `${ROUTES.callLogs}?tab=mine&status=all`,
     );
+    router.refresh();
     return null;
   }
 

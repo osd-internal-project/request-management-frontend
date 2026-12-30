@@ -1,16 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Tag } from "antd";
 import Text from "antd/es/typography/Text";
-import type { RecordFile } from "@/lib/api/call-logs/types";
 import type { TicketReport } from "@/lib/api/tickets/types";
 import { messages } from "@/lib/messages";
 import { FileList } from "./record-parts";
 
 const m = messages.tickets;
 const r = m.report;
-type Files = readonly Pick<RecordFile, "id" | "fileName" | "fileNo">[];
+type Files = ComponentProps<typeof FileList>["files"];
 
 /** What the work came to, read only: on the Ticket and on the Call log it came from. */
 export function ReportView({
@@ -18,11 +17,14 @@ export function ReportView({
   report,
   resultFiles,
   closingFiles,
+  onRemove,
 }: {
   readonly base: string;
   readonly report: TicketReport;
   readonly resultFiles: Files;
   readonly closingFiles: Files;
+  /** On the Ticket itself: whoever attached a file may still take it off. */
+  readonly onRemove?: (fileId: string) => Promise<boolean>;
 }) {
   const rows: [string, ReactNode][] = [];
   const text = (
@@ -43,7 +45,10 @@ export function ReportView({
   text(r.solution, report.solutionType?.name, report.solution);
   text(r.result, undefined, report.result);
   if (resultFiles.length)
-    rows.push([r.files, <FileList key="r" files={resultFiles} base={base} />]);
+    rows.push([
+      r.files,
+      <FileList key="r" files={resultFiles} base={base} onRemove={onRemove} />,
+    ]);
   if (report.workHours !== null)
     rows.push([r.workHours, messages.callLogs.hours(report.workHours)]);
   text(r.summary, undefined, report.summary);

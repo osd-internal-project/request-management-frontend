@@ -173,7 +173,7 @@ export function JobFields({
           />
         </Form.Item>
       )}
-      {repair && levels.length > 1 && (
+      {levels.length > 1 && (
         <Form.Item
           className="md:col-span-3"
           name="job_level"

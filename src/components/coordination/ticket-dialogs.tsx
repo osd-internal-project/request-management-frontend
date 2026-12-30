@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Alert, App, Form, Input, Modal, Select } from "antd";
 import Text from "antd/es/typography/Text";
 import dayjs, { type Dayjs } from "dayjs";
@@ -16,6 +17,7 @@ import { messages } from "@/lib/messages";
 import { uploadTicketFiles, writeTicket } from "./api";
 import { PendingFiles } from "./attachments";
 import { CustomerField } from "./customer-field";
+import { STAYS_OPEN } from "./dialog";
 import { choicesOf } from "./list-parts";
 import {
   AppointmentField,
@@ -28,9 +30,8 @@ import {
 import {
   contactBodyOf,
   contactValuesOf,
-  customerDefaults,
+  afterPick,
   customerOf,
-  isRegistered,
   type ContactValues,
   type PickedCustomer,
 } from "./record-values";
@@ -104,6 +105,7 @@ export function TicketDialog({
   readonly onSaved: (ticket: TicketDetail | null) => void;
 }) {
   const { message } = App.useApp();
+  const router = useRouter();
   const [form] = Form.useForm<Values>();
   const [customer, setCustomer] = useState(() => customerOf(ticket));
   const [files, setFiles] = useState<File[]>([]);
@@ -124,7 +126,7 @@ export function TicketDialog({
 
   function pickCustomer(next: PickedCustomer | null) {
     setCustomer(next);
-    if (isRegistered(next)) form.setFieldsValue(customerDefaults(next));
+    form.setFieldsValue(afterPick(customer, next, form.getFieldsValue()));
   }
 
   async function send(
@@ -183,6 +185,8 @@ export function TicketDialog({
     if (!result.ok) {
       setBusy(false);
       setError(result.message);
+      // Somebody else moved it first: the page behind shows how it stands now.
+      if (result.code === "CONFLICT") router.refresh();
       return;
     }
     message.success(
@@ -322,7 +326,8 @@ export function TicketDialog({
       cancelText={g.dismiss}
       confirmLoading={busy}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={busy ? undefined : onClose}
+      {...STAYS_OPEN}
     >
       <Form
         form={form}

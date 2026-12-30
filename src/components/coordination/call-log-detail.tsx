@@ -30,6 +30,7 @@ import {
   Staff,
   TAP,
   TimelineCard,
+  useRecord,
   useRecordWrite,
   type TimelineItem,
 } from "./record-parts";
@@ -88,9 +89,9 @@ export function CallLogDetailView({
   readonly canOpenContract: boolean;
 }) {
   const isPhone = Grid.useBreakpoint().md === false;
-  const [callLog, setCallLog] = useState(initial);
+  const { record: callLog, keep } = useRecord(initial);
   const [action, setAction] = useState<CallLogAction | null>(null);
-  const save = useRecordWrite(setCallLog);
+  const save = useRecordWrite(keep);
   const buttons = actionsOf(callLog, assignees !== null);
   const { ticket } = callLog;
 
@@ -204,7 +205,7 @@ export function CallLogDetailView({
           canSearchCustomers={canOpenCustomer}
           onClose={() => setAction(null)}
           onSaved={(next) => {
-            setCallLog(next);
+            keep(next);
             setAction(null);
           }}
         />

@@ -30,9 +30,11 @@ const MAX_BYTES = 25 * 1024 * 1024;
 function sort(
   picked: readonly File[],
   taken: readonly string[],
+  /** Already picked, going up in the same upload. */
+  waiting: number,
 ): { files: File[]; problem: string | null } {
-  if (picked.length > MAX_FILES)
-    return { files: [], problem: m.tooMany(picked.length) };
+  const together = waiting + picked.length;
+  if (together > MAX_FILES) return { files: [], problem: m.tooMany(together) };
 
   const names = new Set(taken.map((name) => name.toLowerCase()));
   const files: File[] = [];
@@ -61,12 +63,15 @@ function sort(
 /** The attach button with its rules, and what was refused last time. */
 export function AttachButton({
   taken,
+  waiting = 0,
   label = m.attach,
   busy = false,
   onPick,
 }: {
   /** Names already on the record. */
   readonly taken: readonly string[];
+  /** Files picked before these that will go up with them. */
+  readonly waiting?: number;
   readonly label?: string;
   readonly busy?: boolean;
   readonly onPick: (files: File[]) => void;
@@ -86,6 +91,7 @@ export function AttachButton({
           const { files, problem } = sort(
             [...(event.target.files ?? [])],
             taken,
+            waiting,
           );
           // Emptied so that picking the same file again still counts as a change.
           event.target.value = "";
@@ -181,6 +187,7 @@ export function PendingFiles({
       )}
       <AttachButton
         taken={[...taken, ...files.map((file) => file.name)]}
+        waiting={files.length}
         onPick={(added) => onChange([...files, ...added])}
       />
     </div>

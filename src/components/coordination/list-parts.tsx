@@ -53,9 +53,17 @@ export function useListParams<Params extends { page?: string }>(
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
+  // Two filters changed in quick succession: the second must not undo the
+  // first, whose page has not come back yet.
+  const latest = useRef(params);
+  useEffect(() => {
+    if (!pending) latest.current = params;
+  }, [params, pending]);
+
   /** Any change but the page itself goes back to page 1. */
   function change(next: Partial<Params>) {
-    const query = queryOf({ ...params, page: undefined, ...next });
+    latest.current = { ...latest.current, page: undefined, ...next };
+    const query = queryOf(latest.current);
     startTransition(() =>
       router.replace(`${route}${query.size ? `?${query}` : ""}`, {
         scroll: false,

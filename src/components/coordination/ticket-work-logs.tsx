@@ -24,11 +24,13 @@ export function WorkLogs({
   ticket,
   options,
   canAdd,
+  onRemoveFile,
   onSaved,
 }: {
   readonly ticket: TicketDetail;
   readonly options: CoordinationOptions;
   readonly canAdd: boolean;
+  readonly onRemoveFile: (fileId: string) => Promise<boolean>;
   readonly onSaved: (ticket: TicketDetail) => void;
 }) {
   const { workLogs } = ticket;
@@ -66,7 +68,11 @@ export function WorkLogs({
                     {log.note}
                   </Text>
                 )}
-                <FileList files={log.files} base={`tickets/${ticket.id}`} />
+                <FileList
+                  files={log.files}
+                  base={`tickets/${ticket.id}`}
+                  onRemove={onRemoveFile}
+                />
               </span>
               <span>{workingTime(log.minutes * MINUTE_MS)}</span>
               <span>

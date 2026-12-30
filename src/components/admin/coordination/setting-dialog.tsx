@@ -13,6 +13,7 @@ import {
 } from "antd";
 import Text from "antd/es/typography/Text";
 import { SearchSelect } from "@/components/ui/search-select";
+import { STAYS_OPEN } from "@/components/coordination/dialog";
 import { adminApi, type ClientResult } from "@/lib/api/client";
 import type {
   CoordinationSettings,
@@ -352,7 +353,8 @@ export function SettingDialog({
       confirmLoading={busy}
       okButtonProps={{ disabled: Boolean(team) && !people }}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={busy ? undefined : onClose}
+      {...STAYS_OPEN}
     >
       <Form
         form={form}

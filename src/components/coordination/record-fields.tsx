@@ -1,5 +1,6 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import { AutoComplete, DatePicker, Form, Input, InputNumber } from "antd";
 import Text from "antd/es/typography/Text";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -24,6 +25,10 @@ export const DATE_TIME = {
   showTime: { format: "HH:mm", minuteStep: 5 },
   // The picked time counts at once; an extra OK button is easy to miss.
   needConfirm: false,
+  // Enter takes the date typed; without this it would also save the whole form.
+  onKeyDown: (event: KeyboardEvent) => {
+    if (event.key === "Enter") event.preventDefault();
+  },
 } as const;
 
 /** The list, with what the record already holds if the list no longer offers it. */
@@ -95,7 +100,8 @@ export function PersonFields({
         name={`${prefix}_email`}
         label={f.email}
       >
-        <Input type="email" maxLength={255} />
+        {/* Not type="email": folded away, the browser would block saving without a word. */}
+        <Input inputMode="email" maxLength={255} />
       </Form.Item>
     </>
   );

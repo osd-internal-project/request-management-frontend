@@ -87,7 +87,8 @@ export function readJob(
   if (key !== REPAIR) {
     const jobTypeId = key.split("|")[1];
     const job = options.jobTypes.find((each) => each.id === jobTypeId);
-    const symptomId = levels[0]?.id;
+    if (levels.length > 1 && !values.job_level) return { missing: "job_level" };
+    const symptomId = values.job_level ?? levels[0]?.id;
     if (!symptomId && (job?.priorityIds.length ?? 0) > 1) {
       if (!values.job_priority_id) return { missing: "job_priority_id" };
       return {

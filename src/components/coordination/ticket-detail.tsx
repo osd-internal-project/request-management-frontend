@@ -32,6 +32,7 @@ import {
   Staff,
   TAP,
   TimelineCard,
+  useRecord,
   useRecordWrite,
   type TimelineItem,
 } from "./record-parts";
@@ -80,15 +81,14 @@ export function TicketDetailView({
 }) {
   const router = useRouter();
   const isPhone = Grid.useBreakpoint().md === false;
-  const [ticket, setTicket] = useState(initial);
-  const [now, setNow] = useState(() => Date.parse(readAt));
+  const { record: ticket, keep: show } = useRecord(initial);
+  const now = Date.parse(readAt);
   const [dialog, setDialog] = useState<TicketDialogAction | null>(null);
   const [busy, setBusy] = useState<TicketAction | null>(null);
   const [report] = Form.useForm<ReportValues>();
 
   function keep(next: TicketDetail) {
-    setTicket(next);
-    setNow(Date.now());
+    show(next);
     // The system may have picked it; the rest of what is typed stays.
     if (
       ticket.actions.includes("report") &&
@@ -237,7 +237,10 @@ export function TicketDetailView({
           onSaved={(next) => {
             setDialog(null);
             if (next) keep(next);
-            else router.push(ROUTES.tickets);
+            else {
+              router.push(ROUTES.tickets);
+              router.refresh();
+            }
           }}
         />
       )}

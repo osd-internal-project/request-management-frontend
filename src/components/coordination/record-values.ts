@@ -137,8 +137,40 @@ export const callLogBodyOf = (
   work_type_id: values.work_type_id ?? null,
 });
 
-/** The first contact and place of a customer just picked; nothing of the last one stays. */
-export function customerDefaults(customer: CustomerContext): ContactValues {
+/**
+ * What changes on the form once a customer is picked. From one registered
+ * customer to another nothing of the first stays; but a name and number typed
+ * before the customer was found are whoever is on the phone, and are kept.
+ */
+export function afterPick(
+  before: PickedCustomer | null,
+  next: PickedCustomer | null,
+  typed: ContactValues,
+): ContactValues {
+  const previous = isRegistered(before) ? before.id : null;
+  if (!isRegistered(next))
+    return previous
+      ? { location_id: undefined, asset_id: undefined, contract_id: undefined }
+      : {};
+  if (previous === next.id) return {};
+  const defaults = customerDefaults(next);
+  if (previous) return defaults;
+  const kept = PERSON_FIELDS.filter((prefix) =>
+    PERSON_PARTS.some((part) => typed[`${prefix}_${part}`]?.trim()),
+  ).flatMap((prefix) =>
+    PERSON_PARTS.map((part) => {
+      const field = `${prefix}_${part}` as const;
+      return [field, typed[field]];
+    }),
+  );
+  return { ...defaults, ...(Object.fromEntries(kept) as ContactValues) };
+}
+
+const PERSON_FIELDS = ["contact", "caller"] as const;
+const PERSON_PARTS = ["name", "phone", "email"] as const;
+
+/** The first contact and place of a customer. */
+function customerDefaults(customer: CustomerContext): ContactValues {
   const [contact] = customer.contacts;
   return {
     contact_name: contact?.name ?? "",
